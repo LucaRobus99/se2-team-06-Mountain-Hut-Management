@@ -58,6 +58,13 @@ INSERT INTO slot_tables (slot_id, table_id, seats) VALUES
     (9, 2, 4), (9, 4, 6),
     (10, 3, 4), (10, 4, 6), (10, 5, 8);
 
+-- MH-10: menus served in a slot are copies of library menus (slot 3 offers two
+-- lunch menus, slot 6 one dinner menu); the other slots have no menu yet.
+INSERT INTO slot_menus (id, slot_id, source_menu_id, name, content, position) VALUES
+    (1, 3, 2, 'Mountain lunch', 'Polenta with cheese and a dessert', 0),
+    (2, 3, 3, 'Vegetarian lunch', 'Vegetable soup and a dessert', 1),
+    (3, 6, 5, 'Hut dinner', 'Pasta, main course and dessert', 0);
+
 -- The rows above use explicit ids, which do not advance the identity
 -- sequences. Move each sequence past the seeded ids so the next INSERT
 -- without an id does not collide.
@@ -66,3 +73,4 @@ SELECT setval(pg_get_serial_sequence('dining_tables', 'id'), (SELECT max(id) FRO
 SELECT setval(pg_get_serial_sequence('meals', 'id'), (SELECT max(id) FROM meals));
 SELECT setval(pg_get_serial_sequence('menus', 'id'), (SELECT max(id) FROM menus));
 SELECT setval(pg_get_serial_sequence('slots', 'id'), (SELECT max(id) FROM slots));
+SELECT setval(pg_get_serial_sequence('slot_menus', 'id'), (SELECT max(id) FROM slot_menus));

@@ -1,154 +1,130 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { createTestDb } from '../helpers/dbHelper.js';
 import { createMenuDao } from '../../../src/dao/menuDao.js';
+import { createSlotMenuDao } from '../../../src/dao/slotMenuDao.js';
+import { createMealDao } from '../../../src/dao/mealDao.js';
+import { isUniqueMenuNameViolation } from '../../../src/db/errors.js';
 
-describe('MenuDao - Integration Tests', () => {
+describe('MH-10 menu DAOs - Integration Tests', () => {
   let db;
   let menuDao;
+  let slotMenuDao;
+  let mealDao;
 
   beforeEach(() => {
-    // Initialize a clean test database (PostgreSQL) with schema and seed data
     db = createTestDb();
     menuDao = createMenuDao(db);
+    slotMenuDao = createSlotMenuDao(db);
+    mealDao = createMealDao(db);
   });
 
   afterEach(async () => {
-    // Close the database connection after each test
     await db.close();
   });
 
-  describe('createMenu, findById, findByMealAndName, updateMenu, listByMeal and listAll', () => {
-    it('should create, retrieve, update, and list menus by meal and across all meals', async () => {
-      const { rows: meals } = await db.query('SELECT id, meal_type FROM meals ORDER BY id');
-      const lunchMeal = meals.find((m) => m.meal_type === 'lunch') ?? meals[0];
+  describe('mealDao', () => {
+    it('finds meals by id and by type', async () => {
+      await expect(mealDao.findById(2)).resolves.toEqual({ id: 2, mealType: 'lunch' });
+      await expect(mealDao.findByType('dinner')).resolves.toEqual({ id: 4, mealType: 'dinner' });
+      await expect(mealDao.findById(99)).resolves.toBeNull();
+      await expect(mealDao.findByType('brunch')).resolves.toBeNull();
+    });
+  });
 
-      const created = await menuDao.createMenu({
-        mealId: lunchMeal.id,
-        name: 'Refuge Classic',
-        content: 'Polenta e spezzatino',
-      });
+  describe('menuDao (library)', () => {
+    it('creates, finds, updates, lists and deletes templates', async () => {
+      const created = await menuDao.createMenu({ mealId: 2, name: 'Refuge Classic', content: 'Polenta' });
+      expect(created).toMatchObject({ mealId: 2, meal: 'lunch', name: 'Refuge Classic', content: 'Polenta' });
+      expect(created.updatedAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
 
-      expect(created).toMatchObject({
-        mealId: lunchMeal.id,
-        name: 'Refuge Classic',
-        content: 'Polenta e spezzatino',
-      });
-      expect(created.id).toBeDefined();
-      expect(created.updatedAt).toBeTruthy();
+      await expect(menuDao.findById(created.id)).resolves.toMatchObject({ name: 'Refuge Classic' });
+      await expect(menuDao.findByMealAndName(2, 'Refuge Classic')).resolves.toMatchObject({ id: created.id });
+      await expect(menuDao.findByMealAndName(4, 'Refuge Classic')).resolves.toBeNull();
 
-      await expect(menuDao.findById(created.id)).resolves.toMatchObject({
-        id: created.id,
-        name: 'Refuge Classic',
-      });
+      const updated = await menuDao.updateMenu(created.id, { name: 'Refuge Classic', content: 'Beef' });
+      expect(updated.content).toBe('Beef');
+      await expect(menuDao.updateMenu(99999, { name: 'x', content: 'y' })).resolves.toBeNull();
 
-      await expect(menuDao.findByMealAndName(lunchMeal.id, 'Refuge Classic')).resolves.toMatchObject({
-        id: created.id,
-      });
-
-      const updated = await menuDao.updateMenu(created.id, {
-        name: 'Refuge Updated',
-        content: null,
-      });
-      expect(updated).toMatchObject({
-        id: created.id,
-        name: 'Refuge Updated',
-        content: 'Polenta e spezzatino',
-      });
-
-      const byMeal = await menuDao.listByMeal(lunchMeal.id);
-      expect(byMeal.some((m) => m.id === created.id)).toBe(true);
-
+      expect((await menuDao.listByMeal(2)).map((m) => m.name)).toContain('Refuge Classic');
       const all = await menuDao.listAll();
-      expect(all.some((m) => m.id === created.id && m.meal === lunchMeal.meal_type)).toBe(true);
+      expect(all.length).toBeGreaterThanOrEqual(7);
+      expect(all[0]).toHaveProperty('meal');
+
+      await expect(menuDao.deleteMenu(created.id)).resolves.toBe(true);
+      await expect(menuDao.deleteMenu(created.id)).resolves.toBe(false);
     });
 
-    it('should return null when looking up or updating non-existent menus', async () => {
-      await expect(menuDao.findById(999999)).resolves.toBeNull();
-      await expect(menuDao.findByMealAndName(1, 'Non Existent Menu')).resolves.toBeNull();
-      await expect(menuDao.updateMenu(999999, { name: 'Ghost', content: 'None' })).resolves.toBeNull();
+    it('reports a duplicate name as a unique menu-name violation', async () => {
+      const error = await menuDao.createMenu({ mealId: 2, name: 'Mountain lunch', content: 'x' }).catch((e) => e);
+      expect(isUniqueMenuNameViolation(error)).toBe(true);
     });
-  });
 
-  describe('assignSlotMenu, findBySlotId and listSlotMenus', () => {
-    it('should assign library and ad-hoc/override menus to slots and filter archived slots', async () => {
-      const { rows: slots } = await db.query('SELECT id, meal_id FROM slots ORDER BY id LIMIT 2');
-      const { rows: meals } = await db.query('SELECT id, meal_type FROM meals WHERE id = $1', [slots[0].meal_id]);
-      const mealType = meals[0].meal_type;
-
-      const menu = await menuDao.createMenu({
-        mealId: slots[0].meal_id,
-        name: 'Autumn Menu',
-        content: 'Soup and cheese',
-      });
-
-      await menuDao.assignSlotMenu(slots[0].id, {
-        menuId: menu.id,
-        nameOverride: null,
-        contentOverride: null,
-      });
-
-      const slotMenu = await menuDao.findBySlotId(slots[0].id);
-      expect(slotMenu).toMatchObject({
-        slotId: slots[0].id,
-        menuId: menu.id,
-        menuName: 'Autumn Menu',
-        menuContent: 'Soup and cheese',
-        menuNameOverride: null,
-        menuContentOverride: null,
-      });
-
-      // Re-assigning to an ad-hoc override clears stale library link and sets overrides
-      await menuDao.assignSlotMenu(slots[0].id, {
-        menuId: null,
-        nameOverride: 'Custom Group Menu',
-        contentOverride: 'Pasta al ragu',
-      });
-
-      const overriddenSlot = await menuDao.findBySlotId(slots[0].id);
-      expect(overriddenSlot).toMatchObject({
-        slotId: slots[0].id,
-        menuId: null,
-        menuNameOverride: 'Custom Group Menu',
-        menuContentOverride: 'Pasta al ragu',
-      });
-
-      const dayRowsWithMeal = await menuDao.listSlotMenus(overriddenSlot.date, mealType);
-      expect(dayRowsWithMeal.some((r) => r.slotId === slots[0].id)).toBe(true);
-
-      const dayRowsAllMeals = await menuDao.listSlotMenus(overriddenSlot.date);
-      expect(dayRowsAllMeals.some((r) => r.slotId === slots[0].id)).toBe(true);
+    it('defaults updated_at in the same format the DAO writes', async () => {
+      const { rows } = await db.query(
+        "INSERT INTO menus (meal_id, name, content) VALUES (1, 'Default stamp', 'x') RETURNING updated_at"
+      );
+      expect(rows[0].updated_at).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
     });
   });
 
-  describe('listSlotsReferencingMenu and deleteMenu', () => {
-    it('should track referencing slots (including archived) and set menu_id to null on deleteMenu', async () => {
-      const { rows: slots } = await db.query('SELECT id, meal_id FROM slots ORDER BY id LIMIT 1');
-      const targetSlotId = slots[0].id;
-
-      const menu = await menuDao.createMenu({
-        mealId: slots[0].meal_id,
-        name: 'Temporary Menu',
-        content: 'Tart',
+  describe('slotMenuDao (slot copies)', () => {
+    it('finds only active slots, with their meal', async () => {
+      await expect(slotMenuDao.findActiveSlot(3)).resolves.toMatchObject({ id: 3, mealId: 2, meal: 'lunch', start_time: '12:00' });
+      await db.transaction(async (tx) => {
+        await expect(slotMenuDao.findActiveSlot(tx, 3, { forUpdate: true })).resolves.toMatchObject({ id: 3 });
       });
+      await db.query("UPDATE slots SET archived_at = '2026-11-01T00:00:00.000Z' WHERE id = 3");
+      await expect(slotMenuDao.findActiveSlot(3)).resolves.toBeNull();
+      await expect(slotMenuDao.findActiveSlot(99999)).resolves.toBeNull();
+    });
 
-      await menuDao.assignSlotMenu(targetSlotId, {
-        menuId: menu.id,
-        nameOverride: null,
-        contentOverride: null,
+    it('lists active slots of a date, optionally of one meal', async () => {
+      const all = await slotMenuDao.listActiveSlotsByDate('2026-11-15', null);
+      expect(all.map((s) => s.id)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+      const lunch = await slotMenuDao.listActiveSlotsByDate('2026-11-15', 'lunch');
+      expect(lunch.map((s) => s.id)).toEqual([3, 4]);
+    });
+
+    it('creates copies at the next position, lists, edits, links and deletes them', async () => {
+      const first = await slotMenuDao.create(9, { name: 'Copy', content: 'Soup' });
+      const second = await slotMenuDao.create(9, { sourceMenuId: 2, name: 'Mountain lunch', content: 'Polenta' });
+      expect(first).toMatchObject({ slotId: 9, sourceMenuId: null, position: 0 });
+      expect(second).toMatchObject({ sourceMenuId: 2, position: 1 });
+
+      expect((await slotMenuDao.listBySlot(9)).map((m) => m.id)).toEqual([first.id, second.id]);
+      const grouped = await slotMenuDao.listBySlotIds([3, 9]);
+      expect(grouped.map((m) => m.slotId)).toEqual([3, 3, 9, 9]);
+      await expect(slotMenuDao.listBySlotIds([])).resolves.toEqual([]);
+
+      await expect(slotMenuDao.findInSlot(9, first.id)).resolves.toMatchObject({ id: first.id });
+      await expect(slotMenuDao.findInSlot(3, first.id)).resolves.toBeNull();
+
+      const edited = await slotMenuDao.update(first.id, { name: 'Copy', content: 'Beef' });
+      expect(edited.content).toBe('Beef');
+      await expect(slotMenuDao.update(99999, { name: 'x', content: 'y' })).resolves.toBeNull();
+
+      await expect(slotMenuDao.setSource(first.id, 3)).resolves.toMatchObject({ sourceMenuId: 3 });
+      await expect(slotMenuDao.setSource(99999, 3)).resolves.toBeNull();
+
+      await expect(slotMenuDao.delete(first.id)).resolves.toBe(true);
+      await expect(slotMenuDao.delete(first.id)).resolves.toBe(false);
+    });
+
+    it('finds any slot menu with the meal of its slot', async () => {
+      await expect(slotMenuDao.findWithMeal(3)).resolves.toEqual({
+        sourceMenuId: 5, name: 'Hut dinner', content: 'Pasta, main course and dessert', mealId: 4, meal: 'dinner',
       });
+      await expect(slotMenuDao.findWithMeal(99999)).resolves.toBeNull();
+    });
 
-      await db.query('UPDATE slots SET archived_at = NOW() WHERE id = $1', [targetSlotId]);
+    it('keeps the copy when its template is deleted and drops copies with their slot', async () => {
+      await menuDao.deleteMenu(2);
+      const [copy] = await slotMenuDao.listBySlot(3);
+      expect(copy).toMatchObject({ name: 'Mountain lunch', content: 'Polenta with cheese and a dessert', sourceMenuId: null });
 
-      // Archived slots are excluded from findBySlotId, but kept in listSlotsReferencingMenu
-      await expect(menuDao.findBySlotId(targetSlotId)).resolves.toBeNull();
-      const refs = await menuDao.listSlotsReferencingMenu(menu.id);
-      expect(refs.some((r) => r.id === targetSlotId)).toBe(true);
-
-      // Deleting the menu sets slots.menu_id to NULL via ON DELETE SET NULL
-      await menuDao.deleteMenu(menu.id);
-      await expect(menuDao.findById(menu.id)).resolves.toBeNull();
-      const { rows: afterDelete } = await db.query('SELECT menu_id FROM slots WHERE id = $1', [targetSlotId]);
-      expect(afterDelete[0].menu_id).toBeNull();
+      await db.query('DELETE FROM slot_tables WHERE slot_id = 3');
+      await db.query('DELETE FROM slots WHERE id = 3');
+      await expect(slotMenuDao.listBySlot(3)).resolves.toEqual([]);
     });
   });
 });

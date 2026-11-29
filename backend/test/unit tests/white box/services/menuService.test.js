@@ -1,295 +1,179 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createMenuService } from '../../../../src/services/menuService.js';
+import { ConflictError, NotFoundError, ValidationError } from '../../../../src/errors/AppError.js';
 
-describe('menuService - White-Box Unit Tests', () => {
+const LUNCH = { id: 2, mealType: 'lunch' };
+const TEMPLATE = { id: 7, mealId: 2, meal: 'lunch', name: 'Alpine', content: '<p>Stew</p>' };
+const uniqueError = () => Object.assign(new Error('duplicate'), { code: '23505', constraint: 'menus_meal_id_name_key' });
+
+describe('menuService (library) - White-Box Unit Tests', () => {
   let menuDao;
-  let slotDao;
+  let mealDao;
   let tx;
   let db;
   let service;
 
   beforeEach(() => {
     tx = { query: vi.fn() };
-    db = {
-      query: vi.fn(),
-      transaction: vi.fn(async (cb) => cb(tx)),
-    };
+    db = { transaction: vi.fn(async (fn) => fn(tx)) };
     menuDao = {
-      createMenu: vi.fn(),
+      createMenu: vi.fn(async (_tx, input) => ({ id: 10, ...input })),
       findById: vi.fn(),
-      findByMealAndName: vi.fn(),
-      updateMenu: vi.fn(),
-      listByMeal: vi.fn(),
-      listAll: vi.fn(),
-      listSlotMenus: vi.fn(),
-      findBySlotId: vi.fn(),
-      assignSlotMenu: vi.fn(),
-      deleteMenu: vi.fn(),
-      listSlotsReferencingMenu: vi.fn(),
+      findByMealAndName: vi.fn().mockResolvedValue(null),
+      updateMenu: vi.fn(async (_tx, id, input) => ({ id, ...input })),
+      listByMeal: vi.fn().mockResolvedValue(['lunch menus']),
+      listAll: vi.fn().mockResolvedValue(['all menus']),
+      deleteMenu: vi.fn().mockResolvedValue(true),
     };
-    slotDao = {
-      findById: vi.fn(),
+    mealDao = {
+      findById: vi.fn(async (id) => (id === 2 ? LUNCH : null)),
+      findByType: vi.fn(async (type) => (type === 'lunch' ? LUNCH : null)),
     };
+    service = createMenuService({ menuDao, mealDao, db });
+  });
 
-    service = createMenuService({
-      menuDao,
-      slotDao,
-      db,
-      timeZone: 'Europe/Rome',
-      now: () => new Date('2026-11-28T10:00:00.000Z'),
+  describe('resolveMeal', () => {
+    it('accepts a meal id (number or digits) or a meal type in any case', async () => {
+      await expect(service.resolveMeal(2)).resolves.toBe(LUNCH);
+      await expect(service.resolveMeal('2')).resolves.toBe(LUNCH);
+      await expect(service.resolveMeal('LUNCH')).resolves.toBe(LUNCH);
+    });
+
+    it('rejects missing or invalid meals and reports unknown ones as 404', async () => {
+      await expect(service.resolveMeal(undefined)).rejects.toBeInstanceOf(ValidationError);
+      await expect(service.resolveMeal('brunch')).rejects.toBeInstanceOf(ValidationError);
+      await expect(service.resolveMeal({})).rejects.toBeInstanceOf(ValidationError);
+      await expect(service.resolveMeal(99)).rejects.toMatchObject({ code: 'MEAL_NOT_FOUND' });
+      mealDao.findByType.mockResolvedValueOnce(null);
+      await expect(service.resolveMeal('dinner')).rejects.toBeInstanceOf(NotFoundError);
     });
   });
 
-  describe('createMenu & listMenus & getMenuById & updateMenu', () => {
-    it('resolves numeric and string meal identifiers and runs createMenu inside db.transaction', async () => {
-      db.query
-        .mockResolvedValueOnce({ rows: [{ id: 2, mealType: 'lunch' }] })
-        .mockResolvedValueOnce({ rows: [{ id: 4, mealType: 'dinner' }] });
-      menuDao.findByMealAndName.mockResolvedValue(null);
-      menuDao.createMenu.mockResolvedValue({
-        id: 1,
-        mealId: 2,
-        name: 'Alpine Lunch',
-        content: 'Polenta',
-      });
-
-      const created = await service.createMenu({
-        meal: 'LUNCH',
-        name: 'Alpine Lunch',
-        content: 'Polenta',
-      });
-      expect(created).toEqual({ id: 1, mealId: 2, name: 'Alpine Lunch', content: 'Polenta' });
-      expect(db.transaction).toHaveBeenCalledTimes(1);
-      expect(menuDao.createMenu).toHaveBeenCalledWith(tx, {
-        mealId: 2,
-        name: 'Alpine Lunch',
-        content: 'Polenta',
-      });
-
-      menuDao.listByMeal.mockResolvedValue([created]);
-      await expect(service.listMenus({ mealId: '4' })).resolves.toEqual([created]);
+  describe('createMenu', () => {
+    it('validates, resolves the meal and creates the template in a transaction', async () => {
+      const created = await service.createMenu({ meal: 'lunch', name: ' Alpine ', content: '<p onclick="x">Stew</p>' });
+      expect(menuDao.createMenu).toHaveBeenCalledWith(tx, { mealId: 2, name: 'Alpine', content: '<p>Stew</p>' });
+      expect(created.id).toBe(10);
+      await service.createMenu({ mealId: 2, name: 'B', content: 'x' });
+      expect(menuDao.createMenu).toHaveBeenLastCalledWith(tx, { mealId: 2, name: 'B', content: 'x' });
     });
 
-    it('checks name uniqueness only when name changes during updateMenu', async () => {
-      menuDao.findById.mockResolvedValue({
-        id: 5,
-        mealId: 2,
-        name: 'Same Name',
-        content: 'Old',
-      });
-      menuDao.updateMenu.mockResolvedValue({
-        id: 5,
-        mealId: 2,
-        name: 'Same Name',
-        content: 'New',
-      });
+    it('returns 409 when the name exists, also when the insert loses a race', async () => {
+      menuDao.findByMealAndName.mockResolvedValueOnce(TEMPLATE);
+      await expect(service.createMenu({ meal: 'lunch', name: 'Alpine', content: 'x' })).rejects.toMatchObject({ code: 'MENU_CONFLICT' });
 
-      await expect(service.updateMenu(5, { content: 'New' })).resolves.toEqual({
-        id: 5,
-        mealId: 2,
-        name: 'Same Name',
-        content: 'New',
-      });
-      expect(menuDao.findByMealAndName).not.toHaveBeenCalled();
-      expect(menuDao.updateMenu).toHaveBeenCalledWith(tx, 5, {
-        name: 'Same Name',
-        content: 'New',
-      });
+      menuDao.createMenu.mockRejectedValueOnce(uniqueError());
+      await expect(service.createMenu({ meal: 'lunch', name: 'Alpine', content: 'x' })).rejects.toBeInstanceOf(ConflictError);
+
+      const other = new Error('boom');
+      menuDao.createMenu.mockRejectedValueOnce(other);
+      await expect(service.createMenu({ meal: 'lunch', name: 'Alpine', content: 'x' })).rejects.toBe(other);
+    });
+
+    it('rejects invalid input before touching the database', async () => {
+      await expect(service.createMenu()).rejects.toBeInstanceOf(ValidationError);
+      expect(mealDao.findById).not.toHaveBeenCalled();
     });
   });
 
-  describe('assignMenuToSlot', () => {
-    const futureSlot = {
-      id: 10,
-      date: '2027-06-15',
-      start_time: '12:00',
-      meal: 'lunch',
-    };
+  describe('updateMenu', () => {
+    it('keeps fields that are not sent and only touches the template', async () => {
+      menuDao.findById.mockResolvedValue(TEMPLATE);
+      const updated = await service.updateMenu('7', { content: '<p>Beef</p>' });
+      expect(menuDao.updateMenu).toHaveBeenCalledWith(tx, 7, { name: 'Alpine', content: '<p>Beef</p>' });
+      expect(updated).toMatchObject({ id: 7, name: 'Alpine' });
 
-    it('generates unique variant name "(2)" when saveVariant is true and name already exists', async () => {
-      slotDao.findById.mockResolvedValue(futureSlot);
-      menuDao.findById.mockResolvedValue({
-        id: 3,
-        mealId: 2,
-        name: 'Base Menu',
-        content: 'Original',
-      });
-      db.query.mockResolvedValueOnce({ rows: [{ mealType: 'lunch' }] });
+      await service.updateMenu(7, { name: 'Renamed' });
+      expect(menuDao.findByMealAndName).toHaveBeenCalledWith(2, 'Renamed');
+      expect(menuDao.updateMenu).toHaveBeenLastCalledWith(tx, 7, { name: 'Renamed', content: '<p>Stew</p>' });
+
+      await service.updateMenu(7);
+      expect(menuDao.updateMenu).toHaveBeenLastCalledWith(tx, 7, { name: 'Alpine', content: '<p>Stew</p>' });
+    });
+
+    it('returns 409 on a rename clash, but not when the clash is the same menu', async () => {
+      menuDao.findById.mockResolvedValue(TEMPLATE);
+      menuDao.findByMealAndName.mockResolvedValueOnce({ id: 8 });
+      await expect(service.updateMenu(7, { name: 'Taken' })).rejects.toMatchObject({ code: 'MENU_CONFLICT' });
+
+      menuDao.findByMealAndName.mockResolvedValueOnce({ id: 7 });
+      await expect(service.updateMenu(7, { name: 'Same row' })).resolves.toBeTruthy();
+
+      menuDao.updateMenu.mockRejectedValueOnce(uniqueError());
+      await expect(service.updateMenu(7, { name: 'Raced' })).rejects.toBeInstanceOf(ConflictError);
+    });
+
+    it('validates the id and reports a missing menu', async () => {
+      await expect(service.updateMenu('abc', {})).rejects.toBeInstanceOf(ValidationError);
+      menuDao.findById.mockResolvedValue(null);
+      await expect(service.updateMenu(7, {})).rejects.toMatchObject({ code: 'MENU_NOT_FOUND' });
+    });
+  });
+
+  describe('getMenuById, listMenus, getMenuOrThrow', () => {
+    it('reads one template or 404', async () => {
+      menuDao.findById.mockResolvedValueOnce(TEMPLATE);
+      await expect(service.getMenuById('7')).resolves.toBe(TEMPLATE);
+      await expect(service.getMenuById('0')).rejects.toBeInstanceOf(ValidationError);
+      menuDao.findById.mockResolvedValueOnce(null);
+      await expect(service.getMenuById(7)).rejects.toBeInstanceOf(NotFoundError);
+    });
+
+    it('uses the given executor when one is passed', async () => {
+      menuDao.findById.mockResolvedValueOnce(TEMPLATE);
+      await service.getMenuOrThrow(7, tx);
+      expect(menuDao.findById).toHaveBeenCalledWith(tx, 7);
+    });
+
+    it('lists all templates or those of one meal', async () => {
+      await expect(service.listMenus()).resolves.toEqual(['all menus']);
+      await expect(service.listMenus({ meal: '' })).resolves.toEqual(['all menus']);
+      await expect(service.listMenus({ meal: 'lunch' })).resolves.toEqual(['lunch menus']);
+      await expect(service.listMenus({ mealId: '2' })).resolves.toEqual(['lunch menus']);
+      expect(menuDao.listByMeal).toHaveBeenCalledWith(2);
+    });
+
+    it('parseMenuId names the field it validates', () => {
+      expect(service.parseMenuId('3')).toBe(3);
+      try {
+        service.parseMenuId('x', 'sourceMenuId');
+      } catch (err) {
+        expect(err.details[0].field).toBe('sourceMenuId');
+      }
+    });
+  });
+
+  describe('deleteMenu', () => {
+    it('always deletes (slots keep their copies) and 404s on a missing menu', async () => {
+      await expect(service.deleteMenu('7')).resolves.toBeUndefined();
+      expect(menuDao.deleteMenu).toHaveBeenCalledWith(tx, 7);
+      menuDao.deleteMenu.mockResolvedValueOnce(false);
+      await expect(service.deleteMenu(7)).rejects.toMatchObject({ code: 'MENU_NOT_FOUND' });
+      await expect(service.deleteMenu('x')).rejects.toBeInstanceOf(ValidationError);
+    });
+  });
+
+  describe('saveAsTemplate', () => {
+    it('suffixes the name until it is unique for the meal', async () => {
       menuDao.findByMealAndName
-        .mockResolvedValueOnce({ id: 3, name: 'Base Menu' })
+        .mockResolvedValueOnce({ id: 1 })
+        .mockResolvedValueOnce({ id: 2 })
         .mockResolvedValueOnce(null);
-      menuDao.createMenu.mockResolvedValue({
-        id: 99,
-        mealId: 2,
-        name: 'Base Menu (2)',
-        content: 'Modified',
-      });
-
-      const res = await service.assignMenuToSlot(10, {
-        menuId: 3,
-        content: 'Modified',
-        saveVariant: true,
-      });
-
-      expect(res).toEqual({
-        slotId: 10,
-        menuId: 99,
-        saved: true,
-        success: true,
-      });
-      expect(menuDao.createMenu).toHaveBeenCalledWith(tx, {
-        mealId: 2,
-        name: 'Base Menu (2)',
-        content: 'Modified',
-      });
-      expect(menuDao.assignSlotMenu).toHaveBeenCalledWith(10, {
-        menuId: 99,
-        nameOverride: null,
-        contentOverride: null,
-      });
+      const saved = await service.saveAsTemplate(tx, { mealId: 2, name: 'Alpine', content: 'x' });
+      expect(saved.name).toBe('Alpine (3)');
+      expect(menuDao.findByMealAndName).toHaveBeenCalledWith(tx, 2, 'Alpine (2)');
     });
 
-    it('assigns unsaved variant overrides when menuId is provided without saveVariant', async () => {
-      slotDao.findById.mockResolvedValue(futureSlot);
-      menuDao.findById.mockResolvedValue({
-        id: 3,
-        mealId: 2,
-        name: 'Base Menu',
-        content: 'Original',
-      });
-      db.query.mockResolvedValueOnce({ rows: [{ mealType: 'lunch' }] });
-
-      const res = await service.assignMenuToSlot(10, {
-        menuId: 3,
-        name: 'Custom Slot Name',
-        saveVariant: false,
-      });
-
-      expect(res).toEqual({
-        slotId: 10,
-        menuId: 3,
-        saved: false,
-        name: 'Custom Slot Name',
-        content: 'Original',
-        success: true,
-      });
-      expect(db.transaction).not.toHaveBeenCalled();
-      expect(menuDao.assignSlotMenu).toHaveBeenCalledWith(10, {
-        menuId: 3,
-        nameOverride: 'Custom Slot Name',
-        contentOverride: 'Original',
-      });
+    it('keeps the suffixed name within 100 characters', async () => {
+      menuDao.findByMealAndName.mockResolvedValueOnce({ id: 1 }).mockResolvedValueOnce(null);
+      const saved = await service.saveAsTemplate(tx, { mealId: 2, name: 'a'.repeat(100), content: 'x' });
+      expect(saved.name).toHaveLength(100);
+      expect(saved.name.endsWith(' (2)')).toBe(true);
     });
 
-    it('assigns ad-hoc menu without menuId when name and content are provided', async () => {
-      slotDao.findById.mockResolvedValue(futureSlot);
-      db.query.mockResolvedValueOnce({ rows: [{ id: 2 }] });
-
-      const res = await service.assignMenuToSlot(10, {
-        name: 'Ad-hoc',
-        content: 'Soup',
-      });
-
-      expect(res).toEqual({
-        slotId: 10,
-        menuId: null,
-        saved: false,
-        name: 'Ad-hoc',
-        content: 'Soup',
-        success: true,
-      });
-      expect(menuDao.assignSlotMenu).toHaveBeenCalledWith(10, {
-        menuId: null,
-        nameOverride: 'Ad-hoc',
-        contentOverride: 'Soup',
-      });
-    });
-  });
-
-  describe('deleteMenu, publicSlotMenus & publicSlotMenu', () => {
-    it('deletes menu when referencing slots are all in the future', async () => {
-      menuDao.findById.mockResolvedValue({ id: 4, mealId: 2, name: 'Future Only' });
-      menuDao.listSlotsReferencingMenu.mockResolvedValue([
-        { id: 20, date: '2027-07-01', start_time: '12:00' },
-      ]);
-
-      await service.deleteMenu('4');
-
-      expect(menuDao.deleteMenu).toHaveBeenCalledWith(tx, 4);
-    });
-
-    it('maps override, saved menu, and null menu in publicSlotMenus', async () => {
-      menuDao.listSlotMenus.mockResolvedValue([
-        {
-          slotId: 1,
-          date: '2026-12-01',
-          startTime: '12:00',
-          endTime: '13:00',
-          meal: 'lunch',
-          menuId: 2,
-          menuName: 'Base',
-          menuContent: 'Base dishes',
-          menuNameOverride: 'Override Name',
-          menuContentOverride: 'Override dishes',
-        },
-        {
-          slotId: 2,
-          date: '2026-12-01',
-          startTime: '19:00',
-          endTime: '20:00',
-          meal: 'dinner',
-          menuId: 5,
-          menuName: 'Dinner Lib',
-          menuContent: 'Steak',
-          menuNameOverride: null,
-          menuContentOverride: null,
-        },
-        {
-          slotId: 3,
-          date: '2026-12-01',
-          startTime: '08:00',
-          endTime: '09:00',
-          meal: 'breakfast',
-          menuId: null,
-          menuName: null,
-          menuContent: null,
-          menuNameOverride: null,
-          menuContentOverride: null,
-        },
-      ]);
-
-      const result = await service.publicSlotMenus({ date: '2026-12-01' });
-
-      expect(result).toEqual({
-        date: '2026-12-01',
-        meal: null,
-        slots: [
-          {
-            slotId: 1,
-            date: '2026-12-01',
-            startTime: '12:00',
-            endTime: '13:00',
-            meal: 'lunch',
-            menu: { id: 2, name: 'Override Name', content: 'Override dishes', saved: false },
-          },
-          {
-            slotId: 2,
-            date: '2026-12-01',
-            startTime: '19:00',
-            endTime: '20:00',
-            meal: 'dinner',
-            menu: { id: 5, name: 'Dinner Lib', content: 'Steak', saved: true },
-          },
-          {
-            slotId: 3,
-            date: '2026-12-01',
-            startTime: '08:00',
-            endTime: '09:00',
-            meal: 'breakfast',
-            menu: null,
-          },
-        ],
-      });
+    it('maps a lost race to 409', async () => {
+      menuDao.createMenu.mockRejectedValueOnce(uniqueError());
+      await expect(service.saveAsTemplate(tx, { mealId: 2, name: 'A', content: 'x' })).rejects.toBeInstanceOf(ConflictError);
     });
   });
 });

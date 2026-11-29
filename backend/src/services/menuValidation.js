@@ -1,41 +1,44 @@
 import { ValidationError } from '../errors/AppError.js';
 
+export const MAX_MENU_NAME_LENGTH = 100;
+export const MAX_MENU_CONTENT_LENGTH = 20_000;
+
 /**
- * Validates and sanitizes menu name and rich-text content.
- * Approved structure: bold, italic, lists (ul, ol, li), and plain text.
- * No script execution, dangerous tags, or event handlers.
+ * Rich-text subset allowed in a menu (MH-10: bold, italic, item lists with
+ * sub-items, paragraphs, line breaks). Everything else is removed.
  */
-export function validateMenuInput({ name, content, mealId }) {
+const ALLOWED_TAGS = new Set(['p', 'br', 'b', 'strong', 'i', 'em', 'ul', 'ol', 'li']);
+
+/** Elements removed together with everything inside them. */
+const DROP_WITH_CONTENT = ['script', 'style', 'iframe', 'object', 'embed', 'svg', 'math', 'template', 'noscript', 'textarea', 'title'];
+
+/**
+ * Validates a menu name and content (shared by library menus and slot menus).
+ * `partial: true` accepts a missing name/content (for updates); a field that is
+ * present must still be valid. Returns the trimmed name and sanitized content.
+ */
+export function validateMenuInput({ name, content } = {}, { partial = false } = {}) {
   const errors = [];
 
-  if (mealId !== undefined && mealId !== null) {
-    const parsedMealId = Number(mealId);
-    if (!Number.isInteger(parsedMealId) || parsedMealId <= 0) {
-      errors.push({ field: 'mealId', message: 'Meal ID must be a positive integer.' });
-    }
+  if (name === undefined && partial) {
+    // keep the current name
+  } else if (typeof name !== 'string' || name.trim() === '') {
+    errors.push({ field: 'name', rule: 'required', message: 'Menu name is required.' });
+  } else if (name.trim().length > MAX_MENU_NAME_LENGTH) {
+    errors.push({ field: 'name', rule: 'too_long', message: `Menu name cannot exceed ${MAX_MENU_NAME_LENGTH} characters.` });
   }
 
-  if (!name || typeof name !== 'string' || name.trim() === '') {
-    errors.push({ field: 'name', message: 'Menu name is required.' });
-  } else if (name.length > 100) {
-    errors.push({ field: 'name', message: 'Menu name cannot exceed 100 characters.' });
-  }
-
-  if (!content || typeof content !== 'string' || content.trim() === '') {
-    errors.push({ field: 'content', message: 'Menu content is required.' });
+  let sanitized;
+  if (content === undefined && partial) {
+    // keep the current content
+  } else if (typeof content !== 'string' || content.trim() === '') {
+    errors.push({ field: 'content', rule: 'required', message: 'Menu content is required.' });
+  } else if (content.length > MAX_MENU_CONTENT_LENGTH) {
+    errors.push({ field: 'content', rule: 'too_long', message: `Menu content cannot exceed ${MAX_MENU_CONTENT_LENGTH} characters.` });
   } else {
-    // Check for forbidden executable tags or script injection patterns
-    const lowerContent = content.toLowerCase();
-    if (
-      lowerContent.includes('<script') ||
-      lowerContent.includes('javascript:') ||
-      lowerContent.includes('onerror') ||
-      lowerContent.includes('onload') ||
-      lowerContent.includes('<iframe') ||
-      lowerContent.includes('<object') ||
-      lowerContent.includes('<embed')
-    ) {
-      errors.push({ field: 'content', message: 'Menu content contains disallowed or unsafe HTML/scripts.' });
+    sanitized = sanitizeRichText(content.trim());
+    if (stripTags(sanitized).trim() === '') {
+      errors.push({ field: 'content', rule: 'required', message: 'Menu content is required.' });
     }
   }
 
@@ -44,32 +47,38 @@ export function validateMenuInput({ name, content, mealId }) {
   }
 
   return {
-    name: name.trim(),
-    content: sanitizeRichText(content.trim()),
-    mealId: mealId !== undefined && mealId !== null ? Number(mealId) : undefined,
+    name: typeof name === 'string' ? name.trim() : undefined,
+    content: sanitized,
   };
 }
 
 /**
- * Basic robust sanitization for rich text supporting approved subset:
- * bold, italic, lists, paragraphs, line breaks.
+ * Allow-list sanitizer: keeps only ALLOWED_TAGS, always without attributes
+ * (so no event handlers, links or styles can survive), drops dangerous
+ * elements with their content, removes comments, and escapes any remaining
+ * `<` / `>` that is not part of an allowed tag.
  */
-function sanitizeRichText(htmlOrText) {
-  // If input appears to contain HTML tags, strip disallowed tags while keeping allowed ones.
-  // Allowed tags: b, strong, i, em, ul, ol, li, p, br
-  // For safety and simplicity, we can escape everything except an explicit approved set,
-  // or use a clean tag filter.
+export function sanitizeRichText(html) {
+  let out = String(html);
+  out = out.replace(/<!--[\s\S]*?(-->|$)/g, '');
+  for (const tag of DROP_WITH_CONTENT) {
+    out = out.replace(new RegExp(`<${tag}\\b[\\s\\S]*?(<\\/${tag}\\s*>|$)`, 'gi'), '');
+  }
+  // Any tag-like token: keep allowed tags bare, drop everything else.
+  out = out.replace(/<\/?([a-zA-Z][a-zA-Z0-9-]*)\b[^>]*>/g, (match, tagName) => {
+    const tag = tagName.toLowerCase();
+    if (!ALLOWED_TAGS.has(tag)) return '';
+    if (tag === 'br') return '<br>';
+    return match.startsWith('</') ? `</${tag}>` : `<${tag}>`;
+  });
+  // Escape leftover angle brackets in the text between allowed tags, so no
+  // partial or malformed tag reaches a client.
+  return out
+    .split(/(<\/?(?:p|b|strong|i|em|ul|ol|li)>|<br>)/g)
+    .map((part, index) => (index % 2 === 1 ? part : part.replace(/</g, '&lt;').replace(/>/g, '&gt;')))
+    .join('');
+}
 
-  // Let's replace dangerous tags or strip tags not in the allowed list.
-  // Allowed regex tag pattern: </?(b|strong|i|em|ul|ol|li|p|br)(\s+[^>]*)?>/gi
-
-  const allowedTagsRegex = /<\/?(b|strong|i|em|ul|ol|li|p|br)(\s+[^>]*)?>/gi;
-
-  // To prevent injection via malformed HTML, we can extract or replace.
-  // Alternatively, if it's plain text with markdown or simple HTML, we ensure no on* attributes or href javascript.
-  let sanitized = htmlOrText
-    .replace(/on\w+\s*=/gi, 'data-removed=')
-    .replace(/href\s*=\s*["']?\s*javascript:/gi, 'href="about:blank"');
-
-  return sanitized;
+function stripTags(html) {
+  return html.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ');
 }

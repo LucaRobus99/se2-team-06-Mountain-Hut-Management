@@ -1,102 +1,123 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import express from 'express';
+import request from 'supertest';
 import { createMenuRouter, createSlotMenuRouter } from '../../../../src/routes/menuRoutes.js';
 import { STAFF_ONLY_MESSAGE, STAFF_ROLES } from '../../../../src/auth/roles.js';
 
+function routesOf(router) {
+  return router.stack
+    .filter((layer) => layer.route)
+    .map((layer) => ({
+      path: layer.route.path,
+      methods: Object.keys(layer.route.methods),
+      handlers: layer.route.stack.map((s) => s.handle),
+    }));
+}
+
+function appWith(path, router) {
+  const app = express();
+  app.use(express.json());
+  app.use(path, router);
+  app.use((err, _req, res, _next) => res.status(599).json({ message: err.message }));
+  return app;
+}
+
 describe('menuRoutes - White-Box Tests', () => {
-  let menuService;
+  let guard;
   let requireAuth;
-  let guardMiddleware;
 
   beforeEach(() => {
-    menuService = {
-      createMenu: vi.fn(),
-      listMenus: vi.fn(),
-      getMenuById: vi.fn(),
-      updateMenu: vi.fn(),
-      deleteMenu: vi.fn(),
-      assignMenuToSlot: vi.fn(),
-    };
-    guardMiddleware = vi.fn((_req, _res, next) => next());
-    requireAuth = vi.fn(() => guardMiddleware);
+    guard = vi.fn((_req, _res, next) => next());
+    requireAuth = vi.fn(() => guard);
   });
 
-  describe('createMenuRouter', () => {
-    it('registers staffOnly middleware on every menu route', () => {
-      const router = createMenuRouter(menuService, requireAuth);
+  describe('createMenuRouter (library)', () => {
+    let menuService;
 
-      expect(requireAuth).toHaveBeenCalledTimes(1);
+    beforeEach(() => {
+      menuService = {
+        createMenu: vi.fn().mockResolvedValue({ id: 3, name: 'A' }),
+        listMenus: vi.fn().mockResolvedValue([]),
+        getMenuById: vi.fn().mockResolvedValue({ id: 3 }),
+        updateMenu: vi.fn().mockResolvedValue({ id: 3 }),
+        deleteMenu: vi.fn().mockResolvedValue(undefined),
+      };
+    });
+
+    it('puts the staff guard first on every route', () => {
+      const routes = routesOf(createMenuRouter(menuService, requireAuth));
       expect(requireAuth).toHaveBeenCalledWith(STAFF_ROLES, STAFF_ONLY_MESSAGE);
-
-      const routes = router.stack
-        .filter((layer) => layer.route)
-        .map((layer) => ({
-          path: layer.route.path,
-          methods: Object.keys(layer.route.methods),
-          handlers: layer.route.stack.map((s) => s.handle),
-        }));
-
-      expect(routes).toHaveLength(5);
-      for (const route of routes) {
-        expect(route.handlers[0]).toBe(guardMiddleware);
-        expect(typeof route.handlers[1]).toBe('function');
-      }
-
-      expect(routes.map(({ path, methods }) => ({ path, methods }))).toEqual([
-        { path: '/', methods: ['post'] },
-        { path: '/', methods: ['get'] },
-        { path: '/:id', methods: ['get'] },
-        { path: '/:id', methods: ['put'] },
-        { path: '/:id', methods: ['delete'] },
+      expect(routes.map(({ path, methods }) => `${methods[0]} ${path}`)).toEqual([
+        'post /', 'get /', 'get /:id', 'put /:id', 'delete /:id',
       ]);
+      for (const route of routes) expect(route.handlers[0]).toBe(guard);
     });
 
-    it('forwards errors rejected by menuService to next(err)', async () => {
-      const boom = new Error('Database failure');
-      menuService.createMenu.mockRejectedValueOnce(boom);
-      const router = createMenuRouter(menuService, requireAuth);
+    it('maps each route to the service with the right status', async () => {
+      const app = appWith('/api/menus', createMenuRouter(menuService, requireAuth));
 
-      const postLayer = router.stack.find(
-        (layer) => layer.route && layer.route.path === '/' && layer.route.methods.post
-      );
-      const routeHandler = postLayer.route.stack[postLayer.route.stack.length - 1].handle;
-      const next = vi.fn();
+      const created = await request(app).post('/api/menus').send({ name: 'A' });
+      expect(created.status).toBe(201);
+      expect(created.headers.location).toBe('/api/menus/3');
+      expect(menuService.createMenu).toHaveBeenCalledWith({ name: 'A' });
 
-      await routeHandler({ body: { name: 'Test' } }, {}, next);
+      expect((await request(app).get('/api/menus?meal=lunch')).status).toBe(200);
+      expect(menuService.listMenus).toHaveBeenCalledWith({ meal: 'lunch' });
+      expect((await request(app).get('/api/menus/3')).status).toBe(200);
+      expect(menuService.getMenuById).toHaveBeenCalledWith('3');
+      expect((await request(app).put('/api/menus/3').send({ content: 'x' })).status).toBe(200);
+      expect(menuService.updateMenu).toHaveBeenCalledWith('3', { content: 'x' });
+      expect((await request(app).delete('/api/menus/3')).status).toBe(204);
+      expect(menuService.deleteMenu).toHaveBeenCalledWith('3');
+    });
 
-      expect(next).toHaveBeenCalledTimes(1);
-      expect(next).toHaveBeenCalledWith(boom);
+    it('forwards service errors to the error middleware', async () => {
+      menuService.createMenu.mockRejectedValueOnce(new Error('boom'));
+      const app = appWith('/api/menus', createMenuRouter(menuService, requireAuth));
+      const res = await request(app).post('/api/menus').send({});
+      expect(res.status).toBe(599);
+      expect(res.body.message).toBe('boom');
     });
   });
 
-  describe('createSlotMenuRouter', () => {
-    it('registers staffOnly middleware on PUT /:slotId/menu', () => {
-      const router = createSlotMenuRouter(menuService, requireAuth);
+  describe('createSlotMenuRouter (slot copies)', () => {
+    let slotMenuService;
 
-      expect(requireAuth).toHaveBeenCalledTimes(1);
-      expect(requireAuth).toHaveBeenCalledWith(STAFF_ROLES, STAFF_ONLY_MESSAGE);
-
-      const putSlotMenu = router.stack.find(
-        (layer) => layer.route && layer.route.path === '/:slotId/menu' && layer.route.methods.put
-      );
-      expect(putSlotMenu).toBeDefined();
-      expect(putSlotMenu.route.stack[0].handle).toBe(guardMiddleware);
+    beforeEach(() => {
+      slotMenuService = {
+        listSlotMenus: vi.fn().mockResolvedValue({ slotId: 5, menus: [] }),
+        addSlotMenu: vi.fn().mockResolvedValue({ id: 30 }),
+        updateSlotMenu: vi.fn().mockResolvedValue({ id: 30 }),
+        removeSlotMenu: vi.fn().mockResolvedValue(undefined),
+      };
     });
 
-    it('forwards errors rejected by assignMenuToSlot to next(err)', async () => {
-      const err = new Error('Invalid slot');
-      menuService.assignMenuToSlot.mockRejectedValueOnce(err);
-      const router = createSlotMenuRouter(menuService, requireAuth);
+    it('puts the staff guard first on every route', () => {
+      const routes = routesOf(createSlotMenuRouter(slotMenuService, requireAuth));
+      expect(routes.map(({ path, methods }) => `${methods[0]} ${path}`)).toEqual([
+        'get /:slotId/menus', 'post /:slotId/menus', 'put /:slotId/menus/:slotMenuId', 'delete /:slotId/menus/:slotMenuId',
+      ]);
+      for (const route of routes) expect(route.handlers[0]).toBe(guard);
+    });
 
-      const putSlotMenu = router.stack.find(
-        (layer) => layer.route && layer.route.path === '/:slotId/menu' && layer.route.methods.put
-      );
-      const routeHandler = putSlotMenu.route.stack[putSlotMenu.route.stack.length - 1].handle;
-      const next = vi.fn();
+    it('maps each route to the service with the right status', async () => {
+      const app = appWith('/api/slots', createSlotMenuRouter(slotMenuService, requireAuth));
 
-      await routeHandler({ params: { slotId: '10' }, body: { menuId: 2 } }, {}, next);
+      expect((await request(app).get('/api/slots/5/menus')).body).toEqual({ slotId: 5, menus: [] });
+      const created = await request(app).post('/api/slots/5/menus').send({ sourceMenuId: 7 });
+      expect(created.status).toBe(201);
+      expect(created.headers.location).toBe('/api/slots/5/menus/30');
+      expect(slotMenuService.addSlotMenu).toHaveBeenCalledWith('5', { sourceMenuId: 7 });
+      expect((await request(app).put('/api/slots/5/menus/30').send({ content: 'x' })).status).toBe(200);
+      expect(slotMenuService.updateSlotMenu).toHaveBeenCalledWith('5', '30', { content: 'x' });
+      expect((await request(app).delete('/api/slots/5/menus/30')).status).toBe(204);
+      expect(slotMenuService.removeSlotMenu).toHaveBeenCalledWith('5', '30');
+    });
 
-      expect(next).toHaveBeenCalledTimes(1);
-      expect(next).toHaveBeenCalledWith(err);
+    it('forwards service errors to the error middleware', async () => {
+      slotMenuService.removeSlotMenu.mockRejectedValueOnce(new Error('started'));
+      const app = appWith('/api/slots', createSlotMenuRouter(slotMenuService, requireAuth));
+      expect((await request(app).delete('/api/slots/5/menus/30')).status).toBe(599);
     });
   });
 });

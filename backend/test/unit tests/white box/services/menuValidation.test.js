@@ -1,83 +1,77 @@
 import { describe, it, expect } from 'vitest';
-import { validateMenuInput } from '../../../../src/services/menuValidation.js';
+import {
+  validateMenuInput,
+  sanitizeRichText,
+  MAX_MENU_CONTENT_LENGTH,
+} from '../../../../src/services/menuValidation.js';
 import { ValidationError } from '../../../../src/errors/AppError.js';
 
+function fieldsOf(fn) {
+  try {
+    fn();
+  } catch (err) {
+    expect(err).toBeInstanceOf(ValidationError);
+    return err.details.map((d) => `${d.field}:${d.rule}`);
+  }
+  throw new Error('expected a ValidationError');
+}
+
 describe('menuValidation - White-Box Tests', () => {
-  it('trims name and content and preserves mealId when provided as positive integer or numeric string', () => {
-    expect(
-      validateMenuInput({
-        name: '  Alpine Lunch  ',
-        content: '  <p><strong>Polenta</strong> e funghi</p>  ',
-        mealId: '2',
-      })
-    ).toEqual({
-      name: 'Alpine Lunch',
-      content: '<p><strong>Polenta</strong> e funghi</p>',
-      mealId: 2,
+  describe('validateMenuInput', () => {
+    it('trims the name and sanitizes the content', () => {
+      expect(validateMenuInput({ name: '  Alpine  ', content: '  <p>Soup</p>  ' }))
+        .toEqual({ name: 'Alpine', content: '<p>Soup</p>' });
     });
 
-    expect(
-      validateMenuInput({
-        name: 'Breakfast',
-        content: 'Brioche',
-        mealId: null,
-      })
-    ).toEqual({
-      name: 'Breakfast',
-      content: 'Brioche',
-      mealId: undefined,
+    it('collects every invalid field at once', () => {
+      expect(fieldsOf(() => validateMenuInput({}))).toEqual(['name:required', 'content:required']);
+      expect(fieldsOf(() => validateMenuInput({ name: 5, content: '   ' }))).toEqual(['name:required', 'content:required']);
+      expect(fieldsOf(() => validateMenuInput())).toEqual(['name:required', 'content:required']);
+    });
+
+    it('applies the length limits', () => {
+      expect(fieldsOf(() => validateMenuInput({ name: 'a'.repeat(101), content: 'x' }))).toEqual(['name:too_long']);
+      expect(validateMenuInput({ name: ` ${'a'.repeat(100)} `, content: 'x' }).name).toHaveLength(100);
+      expect(fieldsOf(() => validateMenuInput({ name: 'a', content: 'x'.repeat(MAX_MENU_CONTENT_LENGTH + 1) })))
+        .toEqual(['content:too_long']);
+    });
+
+    it('rejects content that is empty once unsafe markup is removed', () => {
+      expect(fieldsOf(() => validateMenuInput({ name: 'a', content: '<script>alert(1)</script>' }))).toEqual(['content:required']);
+      expect(fieldsOf(() => validateMenuInput({ name: 'a', content: '<p>&nbsp;</p>' }))).toEqual(['content:required']);
+    });
+
+    it('in partial mode accepts missing fields but still validates present ones', () => {
+      expect(validateMenuInput({}, { partial: true })).toEqual({ name: undefined, content: undefined });
+      expect(validateMenuInput({ content: '<b>x</b>' }, { partial: true })).toEqual({ name: undefined, content: '<b>x</b>' });
+      expect(fieldsOf(() => validateMenuInput({ name: '' }, { partial: true }))).toEqual(['name:required']);
+      expect(fieldsOf(() => validateMenuInput({ content: null }, { partial: true }))).toEqual(['content:required']);
     });
   });
 
-  it('collects multiple field errors in a single ValidationError when multiple checks fail', () => {
-    let caught;
-    try {
-      validateMenuInput({
-        name: '   ',
-        content: '<script>alert(1)</script>',
-        mealId: -3,
-      });
-    } catch (err) {
-      caught = err;
-    }
-
-    expect(caught).toBeInstanceOf(ValidationError);
-    expect(caught.details).toEqual([
-      { field: 'mealId', message: 'Meal ID must be a positive integer.' },
-      { field: 'name', message: 'Menu name is required.' },
-      { field: 'content', message: 'Menu content contains disallowed or unsafe HTML/scripts.' },
-    ]);
-  });
-
-  it('enforces the 100-character limit on menu name and checks case-insensitive unsafe patterns', () => {
-    const tooLongName = 'a'.repeat(101);
-    expect(() =>
-      validateMenuInput({ name: tooLongName, content: 'Valid content' })
-    ).toThrow(ValidationError);
-
-    const unsafePatterns = [
-      '<SCRIPT src="x.js"></SCRIPT>',
-      '<a href="JaVaScRiPt:alert(1)">link</a>',
-      '<img src="x" OnError="alert(1)">',
-      '<body OnLoAd="init()">',
-      '<IFRAME src="evil.html"></IFRAME>',
-      '<OBJECT data="evil.swf"></OBJECT>',
-      '<EMBED src="evil.swf"></EMBED>',
-    ];
-
-    for (const badContent of unsafePatterns) {
-      expect(() =>
-        validateMenuInput({ name: 'Valid Name', content: badContent })
-      ).toThrow(ValidationError);
-    }
-  });
-
-  it('sanitizes event handler attributes that pass the initial blocklist in sanitizeRichText', () => {
-    const res = validateMenuInput({
-      name: 'Sanitized Menu',
-      content: '<p onclick="steal()"><ul><li>Item</li></ul></p>',
+  describe('sanitizeRichText (allow-list)', () => {
+    it('keeps the allowed formatting tags and drops their attributes', () => {
+      expect(sanitizeRichText('<P class="x">a</P><Strong style="c">b</Strong><br/><ul><li><em>c</em></li></ul><ol><li><i>d</i></li></ol><b>e</b>'))
+        .toBe('<p>a</p><strong>b</strong><br><ul><li><em>c</em></li></ul><ol><li><i>d</i></li></ol><b>e</b>');
     });
 
-    expect(res.content).toBe('<p data-removed="steal()"><ul><li>Item</li></ul></p>');
+    it('removes dangerous elements with their content, other tags and comments', () => {
+      expect(sanitizeRichText('a<script>x()</script>b<style>p{}</style>c<iframe src=y></iframe>d<svg onload=z><circle/></svg>e'))
+        .toBe('abcde');
+      expect(sanitizeRichText('<a href="javascript:alert(1)">link</a><img src=x onerror=alert(1)><!-- note -->ok'))
+        .toBe('linkok');
+      expect(sanitizeRichText('<script>never closed')).toBe('');
+    });
+
+    it('cannot be bypassed with attributes, case or malformed tags', () => {
+      expect(sanitizeRichText('<p onclick="a>b">x</p>')).toBe('<p>b"&gt;x</p>');
+      expect(sanitizeRichText('<ScRiPt>x</sCrIpT>ok')).toBe('ok');
+      expect(sanitizeRichText('1 < 2 and 3 > 2')).toBe('1 &lt; 2 and 3 &gt; 2');
+      expect(sanitizeRichText('<<b>>')).toBe('&lt;<b>&gt;');
+    });
+
+    it('leaves plain text and entities unchanged', () => {
+      expect(sanitizeRichText('Polenta &amp; funghi')).toBe('Polenta &amp; funghi');
+    });
   });
 });
