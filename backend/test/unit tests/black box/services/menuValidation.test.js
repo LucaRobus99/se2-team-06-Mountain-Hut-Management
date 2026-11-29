@@ -3,39 +3,26 @@ import { validateMenuInput } from '../../../../src/services/menuValidation.js';
 import { ValidationError } from '../../../../src/errors/AppError.js';
 
 describe('menuValidation - Black-Box Tests', () => {
-  it('accepts valid menu name and rich-text content', () => {
-    const output = validateMenuInput({
-      name: 'Refuge Dinner',
-      content: '<ul><li>Polenta</li><li><em>Spezzatino</em></li></ul>',
+  it('accepts a menu with bold, italic and nested lists', () => {
+    const content = '<p><strong>STARTERS</strong></p><ul><li>Cured meats<ul><li><em>Speck</em></li></ul></li></ul>';
+    expect(validateMenuInput({ name: 'Alpine lunch', content })).toEqual({ name: 'Alpine lunch', content });
+  });
+
+  it('accepts plain text', () => {
+    expect(validateMenuInput({ name: 'Plain', content: 'Bread and jam' }).content).toBe('Bread and jam');
+  });
+
+  it('rejects a missing or blank name or content', () => {
+    expect(() => validateMenuInput({ name: '', content: 'x' })).toThrow(ValidationError);
+    expect(() => validateMenuInput({ name: 'x', content: '  ' })).toThrow(ValidationError);
+    expect(() => validateMenuInput({ name: 'x' })).toThrow(ValidationError);
+  });
+
+  it('removes scripts, event handlers and links instead of storing them', () => {
+    const { content } = validateMenuInput({
+      name: 'x',
+      content: '<p onmouseover="steal()">Soup</p><script>alert(1)</script><a href="javascript:x">y</a>',
     });
-
-    expect(output.name).toBe('Refuge Dinner');
-    expect(output.content).toContain('Polenta');
-    expect(output.content).toContain('Spezzatino');
-  });
-
-  it('rejects missing or blank menu name', () => {
-    expect(() => validateMenuInput({ name: '', content: 'Soup' })).toThrow(ValidationError);
-    expect(() => validateMenuInput({ name: '   ', content: 'Soup' })).toThrow(ValidationError);
-  });
-
-  it('rejects missing or blank menu content', () => {
-    expect(() => validateMenuInput({ name: 'Lunch', content: '' })).toThrow(ValidationError);
-    expect(() => validateMenuInput({ name: 'Lunch', content: '   ' })).toThrow(ValidationError);
-  });
-
-  it('rejects non-positive or non-integer mealId values', () => {
-    expect(() => validateMenuInput({ name: 'Lunch', content: 'Soup', mealId: 0 })).toThrow(ValidationError);
-    expect(() => validateMenuInput({ name: 'Lunch', content: 'Soup', mealId: -1 })).toThrow(ValidationError);
-    expect(() => validateMenuInput({ name: 'Lunch', content: 'Soup', mealId: 'abc' })).toThrow(ValidationError);
-  });
-
-  it('rejects content containing script tags or event handlers', () => {
-    expect(() =>
-      validateMenuInput({ name: 'Lunch', content: '<script>evil()</script>' })
-    ).toThrow(ValidationError);
-    expect(() =>
-      validateMenuInput({ name: 'Lunch', content: '<p onload="evil()">Ok</p>' })
-    ).toThrow(ValidationError);
+    expect(content).toBe('<p>Soup</p>y');
   });
 });

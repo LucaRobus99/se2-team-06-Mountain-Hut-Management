@@ -74,65 +74,54 @@ describe('AvailabilityRoutes - Integration Tests', () => {
     });
   });
 
-  describe('GET /api/availability/menus', () => {
-    it('should return public slot menus for a date without requiring login', async () => {
-      const { rows: slots } = await db.query(
-        `SELECT id, meal_id FROM slots WHERE date = '2026-11-15' ORDER BY id LIMIT 1`
-      );
-
-      if (slots.length > 0) {
-        const menuRes = await db.query(
-          `INSERT INTO menus (meal_id, name, content, updated_at)
-           VALUES ($1, 'Hut Lunch', 'Polenta e funghi', to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))
-           RETURNING id`,
-          [slots[0].meal_id]
-        );
-        await db.query('UPDATE slots SET menu_id = $1 WHERE id = $2', [menuRes.rows[0].id, slots[0].id]);
-      }
-
+  describe('GET /api/availability/menus (MH-10, public)', () => {
+    it('returns every active slot of the date with its menus, without login', async () => {
       const response = await request(app)
         .get('/api/availability/menus')
         .query({ date: '2026-11-15' });
 
       expect(response.status).toBe(200);
-      expect(response.body).toMatchObject({
-        date: '2026-11-15',
-        meal: null,
-      });
-      expect(Array.isArray(response.body.slots)).toBe(true);
+      expect(response.body).toMatchObject({ date: '2026-11-15', meal: null });
+      const byId = new Map(response.body.slots.map((s) => [s.slotId, s]));
+      // Seed: slot 3 serves two lunch menus, slot 6 one dinner menu, slot 1 none.
+      expect(byId.get(3).menus.map((m) => m.name)).toEqual(['Mountain lunch', 'Vegetarian lunch']);
+      expect(byId.get(6).menus).toHaveLength(1);
+      expect(byId.get(1).menus).toEqual([]);
+      // Slot 7 is switched off: not served, so hikers do not see it.
+      expect(byId.has(7)).toBe(false);
+      expect(byId.get(3)).not.toHaveProperty('editable');
     });
 
-    it('should filter by meal and return 400 when date is missing or invalid', async () => {
-      const filteredRes = await request(app)
-        .get('/api/availability/menus')
-        .query({ date: '2026-11-15', meal: 'lunch' });
+    it('hides archived slots, filters by meal and validates the query', async () => {
+      await db.query("UPDATE slots SET archived_at = '2026-11-01T00:00:00.000Z' WHERE id = 4");
+      const lunch = await request(app).get('/api/availability/menus').query({ date: '2026-11-15', meal: 'lunch' });
+      expect(lunch.status).toBe(200);
+      expect(lunch.body.meal).toBe('lunch');
+      expect(lunch.body.slots.map((s) => s.slotId)).toEqual([3]);
 
-      expect(filteredRes.status).toBe(200);
-      expect(filteredRes.body.meal).toBe('lunch');
-
-      const invalidRes = await request(app).get('/api/availability/menus');
-      expect(invalidRes.status).toBe(400);
-      expect(invalidRes.body).toHaveProperty('error');
+      expect((await request(app).get('/api/availability/menus')).status).toBe(400);
+      expect((await request(app).get('/api/availability/menus').query({ date: '2026-02-30' })).status).toBe(400);
+      expect((await request(app).get('/api/availability/menus').query({ date: '2026-11-15', meal: 'brunch' })).status).toBe(400);
     });
   });
 
-  describe('GET /api/availability/:slotId/menu', () => {
-    it('should return slot menu details with menu: null when no menu is assigned', async () => {
-      const { rows: slots } = await db.query('SELECT id FROM slots ORDER BY id LIMIT 1');
-      const slotId = slots[0]?.id ?? 1;
+  describe('GET /api/availability/:slotId/menus (MH-10, public)', () => {
+    it('returns one slot with its menus, or an empty list when it has none', async () => {
+      const withMenus = await request(app).get('/api/availability/3/menus');
+      expect(withMenus.status).toBe(200);
+      expect(withMenus.body).toMatchObject({ slotId: 3, meal: 'lunch' });
+      expect(withMenus.body).not.toHaveProperty('editable');
+      expect(withMenus.body.menus).toHaveLength(2);
 
-      const response = await request(app).get(`/api/availability/${slotId}/menu`);
-
-      expect(response.status).toBe(200);
-      expect(response.body).toMatchObject({ slotId });
-      expect(response.body).toHaveProperty('menu');
+      const empty = await request(app).get('/api/availability/1/menus');
+      expect(empty.status).toBe(200);
+      expect(empty.body.menus).toEqual([]);
     });
 
-    it('should return 404 when requesting menu for a non-existent slotId', async () => {
-      const response = await request(app).get('/api/availability/99999/menu');
-
-      expect(response.status).toBe(404);
-      expect(response.body).toHaveProperty('error');
+    it('returns 404 for an unknown slot and 400 for an invalid id', async () => {
+      expect((await request(app).get('/api/availability/99999/menus')).status).toBe(404);
+      expect((await request(app).get('/api/availability/7/menus')).status).toBe(404);
+      expect((await request(app).get('/api/availability/abc/menus')).status).toBe(400);
     });
   });
 });

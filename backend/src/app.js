@@ -17,7 +17,10 @@ import { createBookingRouter } from './routes/bookingRoutes.js';
 import { createSlotRouter } from './routes/slotRoutes.js';
 import { createStaffRouter } from './routes/staffRoutes.js';
 import { createMenuDao } from './dao/menuDao.js';
+import { createMealDao } from './dao/mealDao.js';
+import { createSlotMenuDao } from './dao/slotMenuDao.js';
 import { createMenuService } from './services/menuService.js';
+import { createSlotMenuService } from './services/slotMenuService.js';
 import { createMenuRouter, createSlotMenuRouter } from './routes/menuRoutes.js';
 import { configurePassport } from './auth/passport.js';
 import { sessionMiddleware } from './auth/session.js';
@@ -42,6 +45,8 @@ export function createApp({ db, timeZone = config.hutTimeZone, now = () => new D
   const bookingDao = createBookingDao(db);
   const passwordResetDao = createPasswordResetDao(db);
   const menuDao = createMenuDao(db);
+  const mealDao = createMealDao(db);
+  const slotMenuDao = createSlotMenuDao(db);
 
   // Passport local strategy + Express session (cookie `sid`).
   const auth = configurePassport({ userDao });
@@ -77,7 +82,8 @@ export function createApp({ db, timeZone = config.hutTimeZone, now = () => new D
     appBaseUrl: config.appBaseUrl,
     now,
   });
-  const menuService = createMenuService({ menuDao, slotDao, db, timeZone, now });
+  const menuService = createMenuService({ menuDao, mealDao, db });
+  const slotMenuService = createSlotMenuService({ slotMenuDao, menuService, db, timeZone, now });
 
   // Health check
   app.use('/api/health', createHealthRouter(db));
@@ -93,9 +99,9 @@ export function createApp({ db, timeZone = config.hutTimeZone, now = () => new D
   }));
 
   // Public availability, then authenticated bookings
-  app.use('/api/availability', createAvailabilityRouter(slotService, menuService));
+  app.use('/api/availability', createAvailabilityRouter(slotService, slotMenuService));
   app.use('/api/slots', createSlotRouter(slotService, requireAuth));
-  app.use('/api/slots', createSlotMenuRouter(menuService, requireAuth));
+  app.use('/api/slots', createSlotMenuRouter(slotMenuService, requireAuth));
   app.use('/api/menus', createMenuRouter(menuService, requireAuth));
   app.use('/api/bookings', createBookingRouter(bookingService, requireAuth));
   // MH-07: staff-only search, availability and bookings on someone's behalf.

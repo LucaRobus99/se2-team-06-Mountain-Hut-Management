@@ -22,7 +22,7 @@ const SCRIPTS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 
 const TABLES = [
   'password_reset_tokens', 'booking_requirements', 'booking_seats', 'bookings',
-  'slot_tables', 'slots', 'menus', 'meals', 'dining_tables', 'users',
+  'slot_tables', 'slot_menus', 'slots', 'menus', 'meals', 'dining_tables', 'users',
 ];
 
 const RESET_SQL = `TRUNCATE ${TABLES.join(', ')} RESTART IDENTITY CASCADE;\n`
