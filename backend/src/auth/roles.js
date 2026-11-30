@@ -17,6 +17,9 @@ export const HIKER_BOOKING_MESSAGE =
 /** 403 message for the hiker cancellation endpoint (DELETE /api/bookings/:id, MH-08). */
 export const HIKER_CANCEL_MESSAGE = 'Only hiker accounts can cancel their bookings.';
 
+/** 403 message for the planned-hike endpoints (MH-20): only hiker accounts register hikes. */
+export const HIKER_HIKE_MESSAGE = 'Only hiker accounts can register planned hikes.';
+
 export function isStaff(user) {
   return STAFF_ROLES.includes(user?.role);
 }
