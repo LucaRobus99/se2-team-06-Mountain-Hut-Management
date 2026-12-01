@@ -16,3 +16,28 @@ export async function createMenu(input) {
   }
   return body;
 }
+
+export async function getPublicMenus({ date, meal, signal }) {
+  const query = new URLSearchParams({ date, meal });
+  const response = await fetch(`/api/availability/menus?${query}`, { signal });
+  const body = await response.json().catch(() => null);
+  if (!response.ok || !Array.isArray(body?.slots)) {
+    throw new Error(body?.error?.message || 'Unable to load menus. Please try again.');
+  }
+  return body.slots;
+}
+
+async function staffMenuRequest(path, method = 'GET', input) {
+  const response = await fetch(path, { method, credentials: 'include', ...(input === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) }) });
+  if (response.status === 204) return null;
+  const body = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(body?.error?.message || 'Unable to complete the menu request.');
+  return body;
+}
+export const listMenus = () => staffMenuRequest('/api/menus');
+export const updateMenu = (id, input) => staffMenuRequest(`/api/menus/${id}`, 'PUT', input);
+export const deleteMenu = id => staffMenuRequest(`/api/menus/${id}`, 'DELETE');
+export const listSlotMenus = id => staffMenuRequest(`/api/slots/${id}/menus`);
+export const addSlotMenu = (id, input) => staffMenuRequest(`/api/slots/${id}/menus`, 'POST', input);
+export const updateSlotMenu = (id, menuId, input) => staffMenuRequest(`/api/slots/${id}/menus/${menuId}`, 'PUT', input);
+export const deleteSlotMenu = (id, menuId) => staffMenuRequest(`/api/slots/${id}/menus/${menuId}`, 'DELETE');

@@ -457,3 +457,5 @@
   .eh-account-info-card strong,
   .eh-account-detail-card p { font-size: 1rem; }
 }
+
+.eh-account-portrait { box-shadow:0 0 0 2px #a4baa3,0 6px 18px rgba(0,0,0,.13); }

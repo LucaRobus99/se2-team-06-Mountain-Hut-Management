@@ -10,6 +10,7 @@ const icons = {
   calendar: <><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/></>,
   reservations: <><path d="M8 4h9a2 2 0 0 1 2 2v15H5V6a2 2 0 0 1 2-2h1"/><path d="M9 3h6v4H9zM9 12h6M9 16h6"/></>,
   book: <><path d="M12 5v16M3 4c4-1 7 0 9 2 2-2 5-3 9-2v15c-4-1-7 0-9 2-2-2-5-3-9-2Z"/></>,
+  account: <><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></>,
   exit: <><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/></>,
   menu: <path d="M4 7h16M4 12h16M4 17h16"/>,
 };
@@ -57,6 +58,7 @@ export default function StaffLayout() {
           <NavLink to="/staff/menus" onClick={() => setMenuOpen(false)} className={({ isActive }) => `staff-navigation-link ${isActive ? 'active' : ''}`}>
             <StaffIcon name="book" /> Manage menus
           </NavLink>
+          <NavLink to="/staff/account" onClick={() => setMenuOpen(false)} className={({ isActive }) => `staff-navigation-link ${isActive ? 'active' : ''}`}><StaffIcon name="account" /> My account</NavLink>
         </nav>
         <div className="staff-sidebar-bottom">
           <div className="staff-user"><span className="staff-avatar">{initials}</span><span><strong>{user?.displayName || 'Staff'}</strong><small>{user?.role === 'warden' ? 'Warden' : 'Employee'}</small></span></div>
@@ -67,7 +69,7 @@ export default function StaffLayout() {
       <div className="staff-main-column">
         <header className="staff-topbar">
           <button className="staff-mobile-toggle" type="button" onClick={() => setMenuOpen((value) => !value)} aria-label="Toggle staff navigation" aria-expanded={menuOpen}><StaffIcon name="menu" /></button>
-          <div className="staff-topbar-greeting">Welcome, <strong>{firstName}</strong><span className="staff-topbar-avatar">{initials}</span></div>
+          <NavLink to="/staff/account" className="staff-topbar-greeting staff-account-link" aria-label="My account">Welcome, <strong>{firstName}</strong><span className="staff-topbar-avatar">{initials}</span></NavLink>
         </header>
         {error && <Alert variant="danger" role="alert" className="m-3">{error}</Alert>}
         <main className="staff-content"><Outlet /></main>

@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import StaffDashboardPage from '../../../src/pages/StaffDashboardPage.jsx';
+import { listSlotMenus } from '../../../src/api/menus.js';
 import { listStaffSlots } from '../../../src/api/slots.js';
 import userEvent from '@testing-library/user-event';
 
@@ -12,13 +13,19 @@ vi.mock('../../../src/api/slots.js', () => ({
   todayInHut: vi.fn(() => '2026-11-15'),
 }));
 
+vi.mock('../../../src/api/menus.js', () => ({
+  listSlotMenus: vi.fn(async () => ({ menus: [], editable: true })),
+}));
+
 describe('StaffDashboardPage Component Integration Tests', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    listSlotMenus.mockReset().mockResolvedValue({ menus: [], editable: true });
   });
 
   it('should render page headings, stats overview, and slots schedule list', async () => {
+    listSlotMenus.mockResolvedValueOnce({ menus: [{ id: 7, name: 'Mountain lunch' }], editable: true });
     listStaffSlots.mockResolvedValueOnce({
       slots: [
         { id: 1, meal: 'lunch', status: 'available', startTime: '12:00', endTime: '13:00', tables: [{ tableId: 10, tableIdentifier: 'T1', seats: 4 }] }
@@ -41,8 +48,10 @@ describe('StaffDashboardPage Component Integration Tests', () => {
     expect(screen.getByText(/configured seats/i)).toBeInTheDocument();
 
     // Verify slot details are rendered successfully after loading
-    expect(await screen.findByText('12:00 – 13:00')).toBeInTheDocument();
-    expect(screen.getByText(/lunch/i)).toBeInTheDocument();
+    expect(await screen.findByText((_, el) => el.tagName === 'H3' && el.textContent === '12:00 – 13:00')).toBeInTheDocument();
+    expect(screen.getByText('Lunch')).toBeInTheDocument();
+    expect(await screen.findByText('Mountain lunch')).toBeInTheDocument();
+    expect(listSlotMenus).toHaveBeenCalledWith(1);
     
     // Target the specific status badge element to avoid matching "Available slots" text
     const statusBadge = screen.getByText('Available', { selector: '.staff-status' });
@@ -110,12 +119,12 @@ describe('StaffDashboardPage Component Integration Tests', () => {
       </MemoryRouter>
     );
 
-    expect(await screen.findByText('12:00 – 13:00')).toBeInTheDocument();
-    expect(screen.getByText('19:00 – 20:30')).toBeInTheDocument();
+    expect(await screen.findByText((_, el) => el.tagName === 'H3' && el.textContent === '12:00 – 13:00')).toBeInTheDocument();
+    expect(screen.getByText((_, el) => el.tagName === 'H3' && el.textContent === '19:00 – 20:30')).toBeInTheDocument();
 
     // Off slot renders 'Off' badge and still shows its own table seats in the row
     expect(screen.getByText('Off', { selector: '.staff-status' })).toBeInTheDocument();
-    expect(screen.getByText(/1 tables · 6 total seats/i)).toBeInTheDocument();
+    expect(screen.getByText(/1 tables · 6 seats/i)).toBeInTheDocument();
 
     // Stats: 2 scheduled slots, 1 available slot, 6 configured seats (only from available slot)
     const statValues = screen.getAllByText(/^(2|1|6)$/).map((el) => el.textContent);
@@ -145,20 +154,19 @@ describe('StaffDashboardPage Component Integration Tests', () => {
       </MemoryRouter>
     );
 
-    expect(await screen.findByText('08:00 – 09:30')).toBeInTheDocument();
+    expect(await screen.findByText((_, el) => el.tagName === 'H3' && el.textContent === '08:00 – 09:30')).toBeInTheDocument();
 
-    // Open StaffDatePicker ("Choose schedule date") and pick another day if available
+    // The mocked hut date is 15 Nov 2026; select a different day.
     const dateButton = screen.getByRole('button', { name: /choose schedule date/i });
     await user.click(dateButton);
 
-    const dayButtons = screen.queryAllByRole('button').filter((btn) => /^\d+$/.test(btn.textContent?.trim() || ''));
-    const differentDay = dayButtons.find((btn) => btn.textContent?.trim() === '20' && !btn.disabled);
+    const differentDay = screen.getByRole('button', { name: '20 Nov 2026' });
 
-    if (differentDay) {
-      await user.click(differentDay);
-      await waitFor(() => expect(listStaffSlots).toHaveBeenCalledTimes(2));
-      expect(await screen.findByText(/no slots configured/i)).toBeInTheDocument();
-    }
+    expect(differentDay).toBeDefined();
+    await user.click(differentDay);
+    await waitFor(() => expect(listStaffSlots).toHaveBeenCalledTimes(2));
+    expect(listStaffSlots).toHaveBeenLastCalledWith('2026-11-20');
+    expect(await screen.findByText(/no slots configured/i)).toBeInTheDocument();
   });
 
 });

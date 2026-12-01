@@ -39,7 +39,17 @@ export function createMenuDao(db) {
     async findByMealAndName(...args) {
       const { db: exec, args: a } = executorOf(args);
       const [mealId, name] = a;
-      return selectOne(exec, 'm.meal_id = $1 AND m.name = $2', [mealId, name]);
+      return selectOne(exec, 'm.meal_id = $1 AND lower(btrim(m.name)) = lower(btrim($2))', [mealId, name]);
+    },
+
+    async hasConflictingSlotName(...args) {
+      const { db: exec, args: a } = executorOf(args);
+      const [mealId, name, content] = a;
+      const { rows } = await exec.query(
+        `SELECT 1 FROM slot_menus sm JOIN slots s ON s.id = sm.slot_id
+         WHERE s.meal_id = $1 AND lower(btrim(sm.name)) = lower(btrim($2))
+           AND sm.content <> $3 LIMIT 1`, [mealId, name, content]);
+      return rows.length > 0;
     },
 
     async updateMenu(...args) {

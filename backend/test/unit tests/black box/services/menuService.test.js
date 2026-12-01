@@ -24,7 +24,8 @@ function fakeStore(now) {
       return row;
     },
     findById: async (...a) => menus.get(a.at(-1)) ?? null,
-    findByMealAndName: async (...a) => [...menus.values()].find((m) => m.mealId === a.at(-2) && m.name === a.at(-1)) ?? null,
+    findByMealAndName: async (...a) => [...menus.values()].find((m) => m.mealId === a.at(-2) && m.name.toLowerCase() === a.at(-1).toLowerCase()) ?? null,
+    hasConflictingSlotName: async (_tx, mealId, name, content) => [...copies.values()].some(c=>slots.get(c.slotId).mealId===mealId && c.name.toLowerCase()===name.toLowerCase() && c.content!==content),
     updateMenu: async (_tx, id, input) => Object.assign(menus.get(id), input),
     listByMeal: async (mealId) => [...menus.values()].filter((m) => m.mealId === mealId),
     listAll: async () => [...menus.values()],
@@ -41,6 +42,7 @@ function fakeStore(now) {
     findActiveSlot: async (...a) => slots.get(typeof a[0] === 'object' ? a[1] : a[0]) ?? null,
     listActiveSlotsByDate: async (date) => [...slots.values()].filter((s) => s.date === date),
     listBySlot: async (slotId) => [...copies.values()].filter((c) => c.slotId === slotId),
+    listByMealAndName: async (_tx, mealId, name) => [...copies.values()].filter(c => slots.get(c.slotId).mealId===mealId && c.name.toLowerCase()===name.toLowerCase()),
     listBySlotIds: async (ids) => [...copies.values()].filter((c) => ids.includes(c.slotId)),
     findInSlot: async (_tx, slotId, id) => (copies.get(id)?.slotId === slotId ? copies.get(id) : null),
     findWithMeal: async (_tx, id) => {
@@ -73,6 +75,16 @@ describe('MH-10 menus - Black-Box Unit Tests', () => {
     ({ menuService, slotMenuService, copies } = fakeStore(new Date('2026-11-29T09:00:00.000Z')));
   });
 
+  it('rejects duplicate slot names and changed content under an existing name', async () => {
+    const a = await slotMenuService.addSlotMenu(10, {sourceMenuId:1});
+    await expect(slotMenuService.addSlotMenu(10, {sourceMenuId:1})).rejects.toMatchObject({code:'MENU_CONFLICT'});
+    await expect(slotMenuService.addSlotMenu(11, {name:' alpine ',content:'Soup'})).rejects.toMatchObject({code:'MENU_CONFLICT'});
+    await expect(slotMenuService.updateSlotMenu(10, a.id, {content:'Soup'})).rejects.toMatchObject({code:'MENU_CONFLICT'});
+    await expect(slotMenuService.addSlotMenu(11, {sourceMenuId:1})).resolves.toMatchObject({name:'Alpine'});
+    await slotMenuService.updateSlotMenu(10, a.id, {name:'Alpine special',content:'Soup'});
+    expect((await slotMenuService.listSlotMenus(10)).menus[0]).toMatchObject({variant:true,name:'Alpine special'});
+  });
+
   it('a slot starts with no menu and can serve several', async () => {
     expect((await slotMenuService.listSlotMenus(10)).menus).toEqual([]);
     await slotMenuService.addSlotMenu(10, { sourceMenuId: 1 });
@@ -83,7 +95,7 @@ describe('MH-10 menus - Black-Box Unit Tests', () => {
   it('modifying a menu shared by two slots changes only the edited slot', async () => {
     const a = await slotMenuService.addSlotMenu(10, { sourceMenuId: 1 });
     await slotMenuService.addSlotMenu(11, { sourceMenuId: 1 });
-    await slotMenuService.updateSlotMenu(10, a.id, { content: 'Beef' });
+    await slotMenuService.updateSlotMenu(10, a.id, { name:'Alpine special', content: 'Beef' });
 
     expect((await slotMenuService.listSlotMenus(10)).menus[0].content).toBe('Beef');
     expect((await slotMenuService.listSlotMenus(11)).menus[0].content).toBe('Stew');
@@ -110,8 +122,8 @@ describe('MH-10 menus - Black-Box Unit Tests', () => {
   });
 
   it('a template can be reused and changed for one slot', async () => {
-    const copy = await slotMenuService.addSlotMenu(10, { sourceMenuId: 1, content: 'Stew <b>and</b> polenta' });
-    expect(copy).toMatchObject({ sourceMenuId: 1, name: 'Alpine', content: 'Stew <b>and</b> polenta' });
+    const copy = await slotMenuService.addSlotMenu(10, { sourceMenuId: 1, name:'Alpine special', content: 'Stew <b>and</b> polenta' });
+    expect(copy).toMatchObject({ sourceMenuId: 1, name: 'Alpine special', content: 'Stew <b>and</b> polenta' });
     expect((await menuService.getMenuById(1)).content).toBe('Stew');
   });
 
@@ -133,8 +145,8 @@ describe('MH-10 menus - Black-Box Unit Tests', () => {
 
   it('a menu served in a past slot can be reused (and changed) for a future one', async () => {
     copies.set(50, { id: 50, slotId: 12, sourceMenuId: null, name: 'Last week', content: 'Gnocchi', position: 0 });
-    const copy = await slotMenuService.addSlotMenu(10, { fromSlotMenuId: 50, content: 'Gnocchi <i>al burro</i>' });
-    expect(copy).toMatchObject({ name: 'Last week', content: 'Gnocchi <i>al burro</i>' });
+    const copy = await slotMenuService.addSlotMenu(10, { fromSlotMenuId: 50, name:'Last week special', content: 'Gnocchi <i>al burro</i>' });
+    expect(copy).toMatchObject({ name: 'Last week special', content: 'Gnocchi <i>al burro</i>' });
     expect(copies.get(50).content).toBe('Gnocchi');
   });
 });
