@@ -172,4 +172,41 @@ describe('menuService (library) - White-Box Unit Tests', () => {
       await expect(service.saveAsTemplate(tx, { mealId: 2, name: 'A', content: 'x' })).rejects.toBeInstanceOf(ConflictError);
     });
   });
+
+  it('rejects when hasConflictingSlotName returns true on createMenu', async () => {
+      menuDao.hasConflictingSlotName.mockResolvedValueOnce(true);
+
+      await expect(
+        service.createMenu({ meal: 'lunch', name: 'Alpine', content: 'New text' })
+      ).rejects.toMatchObject({ code: 'MENU_CONFLICT' });
+
+      expect(menuDao.hasConflictingSlotName).toHaveBeenCalledWith(tx, 2, 'Alpine', 'New text');
+      expect(menuDao.createMenu).not.toHaveBeenCalled();
+    });
+
+    it('checks hasConflictingSlotName when renaming with different normalized name, and delegates findByName', async () => {
+      menuDao.findById.mockResolvedValue(TEMPLATE);
+      menuDao.hasConflictingSlotName.mockResolvedValueOnce(true);
+
+      await expect(
+        service.updateMenu(7, { name: 'New Name', content: 'Updated' })
+      ).rejects.toMatchObject({ code: 'MENU_CONFLICT' });
+
+      expect(menuDao.hasConflictingSlotName).toHaveBeenCalledWith(tx, 2, 'New Name', 'Updated');
+
+      menuDao.findByMealAndName.mockResolvedValueOnce(TEMPLATE);
+      await expect(service.findByName(tx, 2, 'Alpine')).resolves.toBe(TEMPLATE);
+      expect(menuDao.findByMealAndName).toHaveBeenCalledWith(tx, 2, 'Alpine');
+    });
+
+    it('rejects saveAsTemplate when hasConflictingSlotName returns true', async () => {
+      menuDao.hasConflictingSlotName.mockResolvedValueOnce(true);
+
+      await expect(
+        service.saveAsTemplate(tx, { mealId: 2, name: 'Alpine', content: 'Variant' })
+      ).rejects.toMatchObject({ code: 'MENU_CONFLICT' });
+
+      expect(menuDao.createMenu).not.toHaveBeenCalled();
+    });
+    
 });

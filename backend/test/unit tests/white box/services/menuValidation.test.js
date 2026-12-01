@@ -74,4 +74,28 @@ describe('menuValidation - White-Box Tests', () => {
       expect(sanitizeRichText('Polenta &amp; funghi')).toBe('Polenta &amp; funghi');
     });
   });
+
+  it('accepts content at exact MAX_MENU_CONTENT_LENGTH boundary', () => {
+      const exact = 'a'.repeat(MAX_MENU_CONTENT_LENGTH);
+      expect(validateMenuInput({ name: 'Exact', content: exact })).toEqual({
+        name: 'Exact',
+        content: exact,
+      });
+    });
+
+    it('drops all remaining DROP_WITH_CONTENT elements and unclosed HTML comments', () => {
+      const dangerous = [
+        '<object data="x">bad</object>',
+        '<embed src="x">',
+        '<math><mi>x</mi></math>',
+        '<template><p>hidden</p></template>',
+        '<noscript>fallback</noscript>',
+        '<textarea>secret</textarea>',
+        '<title>Doc</title>',
+        '<!-- unclosed comment',
+      ].join('');
+
+      expect(sanitizeRichText(dangerous)).toBe('');
+    });
+    
 });

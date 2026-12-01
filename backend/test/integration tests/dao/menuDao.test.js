@@ -127,4 +127,54 @@ describe('MH-10 menu DAOs - Integration Tests', () => {
       await expect(slotMenuDao.listBySlot(3)).resolves.toEqual([]);
     });
   });
+
+  it('detects conflicting slot menu names case-insensitively and ignores matching content or other meals', async () => {
+      await expect(
+        menuDao.findByMealAndName(2, '  REFUGE CLASSIC  ')
+      ).resolves.toBeNull();
+
+      const created = await menuDao.createMenu({
+        mealId: 2,
+        name: 'Alpine Special',
+        content: 'Polenta',
+      });
+
+      await expect(
+        menuDao.findByMealAndName(2, '  alpine special  ')
+      ).resolves.toMatchObject({ id: created.id });
+
+      await slotMenuDao.create(3, {
+        sourceMenuId: created.id,
+        name: 'Alpine Special',
+        content: 'Different dishes',
+      });
+
+      await expect(
+        menuDao.hasConflictingSlotName(2, '  alpine special  ', 'Polenta')
+      ).resolves.toBe(true);
+
+      await expect(
+        menuDao.hasConflictingSlotName(2, 'Alpine Special', 'Different dishes')
+      ).resolves.toBe(false);
+
+      await expect(
+        menuDao.hasConflictingSlotName(4, 'Alpine Special', 'Polenta')
+      ).resolves.toBe(false);
+
+      await menuDao.deleteMenu(created.id);
+    });
+
+    it('supports passing an explicit transaction executor to menuDao methods', async () => {
+      await db.transaction(async (tx) => {
+        const created = await menuDao.createMenu(tx, {
+          mealId: 2,
+          name: 'Tx Menu',
+          content: 'Soup',
+        });
+        await expect(menuDao.findById(tx, created.id)).resolves.toMatchObject({ name: 'Tx Menu' });
+        await menuDao.updateMenu(tx, created.id, { name: 'Tx Menu', content: 'Updated Soup' });
+        await expect(menuDao.deleteMenu(tx, created.id)).resolves.toBe(true);
+      });
+    });
+    
 });

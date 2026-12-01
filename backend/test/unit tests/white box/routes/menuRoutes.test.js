@@ -78,6 +78,28 @@ describe('menuRoutes - White-Box Tests', () => {
       expect(res.status).toBe(599);
       expect(res.body.message).toBe('boom');
     });
+
+    it('forwards errors from read, update and delete routes, and skips service when guard rejects', async () => {
+      const app = appWith('/api/menus', createMenuRouter(menuService, requireAuth));
+
+      menuService.listMenus.mockRejectedValueOnce(new Error('list err'));
+      expect((await request(app).get('/api/menus')).status).toBe(599);
+
+      menuService.getMenuById.mockRejectedValueOnce(new Error('get err'));
+      expect((await request(app).get('/api/menus/3')).status).toBe(599);
+
+      menuService.updateMenu.mockRejectedValueOnce(new Error('put err'));
+      expect((await request(app).put('/api/menus/3').send({})).status).toBe(599);
+
+      menuService.deleteMenu.mockRejectedValueOnce(new Error('del err'));
+      expect((await request(app).delete('/api/menus/3')).status).toBe(599);
+
+      guard.mockImplementationOnce((_req, _res, next) => next(new Error('forbidden')));
+      const blocked = await request(app).get('/api/menus');
+      expect(blocked.status).toBe(599);
+      expect(blocked.body.message).toBe('forbidden');
+      expect(menuService.listMenus).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('createSlotMenuRouter (slot copies)', () => {
@@ -118,6 +140,19 @@ describe('menuRoutes - White-Box Tests', () => {
       slotMenuService.removeSlotMenu.mockRejectedValueOnce(new Error('started'));
       const app = appWith('/api/slots', createSlotMenuRouter(slotMenuService, requireAuth));
       expect((await request(app).delete('/api/slots/5/menus/30')).status).toBe(599);
+    });
+
+    it('forwards errors from list, add and update routes on slot menus', async () => {
+      const app = appWith('/api/slots', createSlotMenuRouter(slotMenuService, requireAuth));
+
+      slotMenuService.listSlotMenus.mockRejectedValueOnce(new Error('slot list err'));
+      expect((await request(app).get('/api/slots/5/menus')).status).toBe(599);
+
+      slotMenuService.addSlotMenu.mockRejectedValueOnce(new Error('slot add err'));
+      expect((await request(app).post('/api/slots/5/menus').send({})).status).toBe(599);
+
+      slotMenuService.updateSlotMenu.mockRejectedValueOnce(new Error('slot put err'));
+      expect((await request(app).put('/api/slots/5/menus/30').send({})).status).toBe(599);
     });
   });
 });

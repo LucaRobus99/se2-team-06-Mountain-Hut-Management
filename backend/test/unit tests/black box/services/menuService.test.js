@@ -149,4 +149,55 @@ describe('MH-10 menus - Black-Box Unit Tests', () => {
     expect(copy).toMatchObject({ name: 'Last week special', content: 'Gnocchi <i>al burro</i>' });
     expect(copies.get(50).content).toBe('Gnocchi');
   });
+
+  it('supports meal and mealId in createMenu and listMenus, and rejects invalid or unknown meals', async () => {
+    const byIdMeal = await menuService.createMenu({
+      mealId: 4,
+      name: 'Hut Supper',
+      content: 'Polenta',
+    });
+    expect(byIdMeal).toMatchObject({ mealId: 4, name: 'Hut Supper', content: 'Polenta' });
+
+    const byTypeMeal = await menuService.createMenu({
+      meal: 'LUNCH',
+      name: 'Midday Plate',
+      content: 'Pasta',
+    });
+    expect(byTypeMeal).toMatchObject({ mealId: 2, name: 'Midday Plate' });
+
+    const all = await menuService.listMenus();
+    expect(all.length).toBeGreaterThanOrEqual(3);
+
+    const dinnerOnly = await menuService.listMenus({ meal: 'dinner' });
+    expect(dinnerOnly.map((m) => m.name)).toContain('Hut Supper');
+
+    await expect(menuService.createMenu({})).rejects.toBeInstanceOf(ValidationError);
+    await expect(menuService.createMenu({ meal: 'brunch', name: 'x', content: 'y' })).rejects.toBeInstanceOf(ValidationError);
+    await expect(menuService.createMenu({ mealId: 999, name: 'x', content: 'y' })).rejects.toBeInstanceOf(NotFoundError);
+    await expect(menuService.listMenus({ meal: 'invalid' })).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  it('supports partial updates, checks rename conflicts, and validates ids on update and delete', async () => {
+    const created = await menuService.createMenu({
+      meal: 'lunch',
+      name: 'Trail Snack',
+      content: 'Sandwich',
+    });
+
+    const onlyContent = await menuService.updateMenu(created.id, { content: 'Wraps' });
+    expect(onlyContent).toMatchObject({ id: created.id, name: 'Trail Snack', content: 'Wraps' });
+
+    const onlyName = await menuService.updateMenu(created.id, { name: 'Trail Snack Plus' });
+    expect(onlyName).toMatchObject({ id: created.id, name: 'Trail Snack Plus', content: 'Wraps' });
+
+    await expect(
+      menuService.updateMenu(created.id, { name: 'Alpine' })
+    ).rejects.toMatchObject({ code: 'MENU_CONFLICT' });
+
+    await expect(menuService.updateMenu('abc', { name: 'x' })).rejects.toBeInstanceOf(ValidationError);
+    await expect(menuService.updateMenu(999, { name: 'x' })).rejects.toBeInstanceOf(NotFoundError);
+    await expect(menuService.deleteMenu('abc')).rejects.toBeInstanceOf(ValidationError);
+    await expect(menuService.deleteMenu(999)).rejects.toBeInstanceOf(NotFoundError);
+  });
+  
 });

@@ -91,4 +91,35 @@ describe('menu DAOs - White-Box Tests', () => {
       expect(tx.query).toHaveBeenCalledTimes(1);
     });
   });
+
+  it('queries findById, findByMealAndName, listByMeal, listAll, and hasConflictingSlotName with expected SQL and params', async () => {
+      const dao = createMenuDao(db);
+
+      db.query.mockResolvedValueOnce({ rows: [{ id: 2, mealId: 2, meal: 'lunch', name: 'A', content: 'x', updatedAt: '2026-12-01T00:00:00.000Z' }] });
+      await expect(dao.findById(2)).resolves.toMatchObject({ id: 2, name: 'A' });
+      expect(db.query.mock.calls[0][1]).toEqual([2]);
+
+      db.query.mockResolvedValueOnce({ rows: [] });
+      await expect(dao.findByMealAndName(2, '  Lunch  ')).resolves.toBeNull();
+      expect(db.query.mock.calls[1][0]).toContain('lower(btrim(m.name)) = lower(btrim($2))');
+      expect(db.query.mock.calls[1][1]).toEqual([2, '  Lunch  ']);
+
+      db.query.mockResolvedValueOnce({ rows: [{ id: 1 }] });
+      await expect(dao.listByMeal(2)).resolves.toEqual([{ id: 1 }]);
+      expect(db.query.mock.calls[2][0]).toContain('WHERE m.meal_id = $1');
+      expect(db.query.mock.calls[2][1]).toEqual([2]);
+
+      db.query.mockResolvedValueOnce({ rows: [{ id: 1 }, { id: 2 }] });
+      await expect(dao.listAll()).resolves.toHaveLength(2);
+      expect(db.query.mock.calls[3][0]).toContain('ORDER BY me.id, m.name, m.id');
+
+      db.query.mockResolvedValueOnce({ rows: [{ '?column?': 1 }] });
+      await expect(dao.hasConflictingSlotName(2, 'Lunch', 'Old')).resolves.toBe(true);
+      expect(db.query.mock.calls[4][0]).toContain('sm.content <> $3');
+      expect(db.query.mock.calls[4][1]).toEqual([2, 'Lunch', 'Old']);
+
+      db.query.mockResolvedValueOnce({ rows: [] });
+      await expect(dao.hasConflictingSlotName(2, 'Lunch', 'Old')).resolves.toBe(false);
+    });
+    
 });

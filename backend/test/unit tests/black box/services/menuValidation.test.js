@@ -25,4 +25,42 @@ describe('menuValidation - Black-Box Tests', () => {
     });
     expect(content).toBe('<p>Soup</p>y');
   });
+
+  it('supports partial updates and still rejects invalid fields when present', () => {
+    expect(validateMenuInput({ name: '  New Name  ' }, { partial: true })).toEqual({
+      name: 'New Name',
+      content: undefined,
+    });
+    expect(validateMenuInput({ content: '<p>Updated</p>' }, { partial: true })).toEqual({
+      name: undefined,
+      content: '<p>Updated</p>',
+    });
+    expect(validateMenuInput({}, { partial: true })).toEqual({
+      name: undefined,
+      content: undefined,
+    });
+    expect(() => validateMenuInput({ name: '   ' }, { partial: true })).toThrow(ValidationError);
+    expect(() => validateMenuInput({ content: '   ' }, { partial: true })).toThrow(ValidationError);
+  });
+
+  it('rejects names or content exceeding maximum allowed length', () => {
+    expect(() =>
+      validateMenuInput({ name: 'a'.repeat(101), content: 'Valid dish' })
+    ).toThrow(ValidationError);
+
+    expect(() =>
+      validateMenuInput({ name: 'Valid name', content: 'a'.repeat(20_001) })
+    ).toThrow(ValidationError);
+  });
+
+  it('rejects content that becomes empty after stripping tags', () => {
+    expect(() =>
+      validateMenuInput({ name: 'Empty dish', content: '<script>alert(1)</script>' })
+    ).toThrow(ValidationError);
+
+    expect(() =>
+      validateMenuInput({ name: 'Blank paragraph', content: '<p>   </p><br>' })
+    ).toThrow(ValidationError);
+  });
+  
 });

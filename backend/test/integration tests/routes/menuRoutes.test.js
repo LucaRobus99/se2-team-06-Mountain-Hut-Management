@@ -303,4 +303,29 @@ describe('MH-10 menu library and slot menus - Integration Tests', () => {
       expect((await staff.put(`${path}/${a.body.id}`).send({})).status).toBe(400);
     });
   });
+
+  it('allows warden role and validates query/path params on GET, PUT and DELETE', async () => {
+      const warden = request.agent(app);
+      const wardenLogin = await warden.post('/api/auth/login').send({
+        email: 'warden@hut.test',
+        password: 'password',
+      });
+      expect(wardenLogin.status).toBe(200);
+      expect((await warden.get('/api/menus')).status).toBe(200);
+
+      expect((await staff.get('/api/menus')).status).toBe(200);
+      expect((await staff.get('/api/menus?meal=brunch')).status).toBe(400);
+      expect((await staff.put('/api/menus/abc').send({ name: 'x' })).status).toBe(400);
+      expect((await staff.delete('/api/menus/abc')).status).toBe(400);
+
+      expect((await staff.get('/api/slots/abc/menus')).status).toBe(400);
+      expect((await staff.delete(`/api/slots/${futureLunchA}/menus/abc`)).status).toBe(400);
+
+      const created = await createTemplate();
+      const slotMenu = await staff
+        .post(`/api/slots/${futureLunchA}/menus`)
+        .send({ sourceMenuId: created.id });
+      expect((await staff.delete(`/api/slots/${futureDinner}/menus/${slotMenu.body.id}`)).status).toBe(404);
+    });
+    
 });
