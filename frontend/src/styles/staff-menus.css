@@ -59,3 +59,296 @@
 .staff-menu-editor-footer small { color:#657269; font-size:.78rem; }
 .staff-menu-example { background:transparent; color:#304d3c; border:1px solid #cbd9cc; border-radius:7px; padding:7px 12px; font-size:.82rem; font-weight:650; }
 .staff-menu-example:hover { background:#edf3e9; }
+
+/* Shared library and slot assignment UI, using the existing staff palette. */
+.staff-menu-operations { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; }
+.staff-menu-library-list,.staff-assignment-sources,.staff-menu-picker-list { display:grid; gap:12px; align-content:start; }
+.staff-menu-filters { margin-bottom:18px; }
+.staff-menu-library-card { background:#fffefa; border:1px solid #dce5d8; border-radius:14px; padding:18px; display:grid; gap:14px; }
+.staff-menu-library-top,.staff-menu-library-actions,.staff-menu-actions { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+.staff-menu-library-top h3,.staff-assignment-selected h3,.staff-menu-dialog-name { font:700 1.25rem Georgia,serif; color:#22382b; margin:5px 0; overflow-wrap:anywhere; }
+.staff-menu-library-actions { border-top:1px solid #e0e7dc; padding-top:12px; }
+.staff-menu-link { background:transparent; color:#304d3c; border:0; font-weight:650; padding:7px 0; text-align:left; }
+.staff-menu-link:hover { text-decoration:underline; }
+.staff-menu-danger { background:#fff9f7; color:#a93e35; border:1px solid #e6bcb5; border-radius:8px; padding:9px 13px; font-weight:650; }
+.staff-menu-danger:hover { background:#fbe8e4; }
+.staff-menu-info { background:#f0f4ed; color:#526459; border:1px solid #dce5d8; border-radius:10px; padding:13px 15px; margin:12px 0; }
+.staff-assignment-grid { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(0,1fr); gap:20px; align-items:start; }
+.staff-assignment-selected { min-width:0; background:#f6f8f3; border:1px solid #dce5d8; border-radius:14px; padding:16px; display:grid; gap:12px; }
+.staff-assignment-selected:only-child { grid-column:1/-1; }
+.staff-source-tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
+.staff-menu-search { width:100%; min-height:46px; border:1px solid #cbd9cc; border-radius:10px; background:#f7faf6; padding:10px 14px; color:#22382b; }
+.staff-menu-list-item { display:flex; gap:12px; justify-content:space-between; align-items:center; background:#fff; border:1px solid #dce5d8; border-radius:12px; padding:14px; min-width:0; overflow-wrap:anywhere; }
+.staff-menu-list-item p,.staff-menu-list-item small { color:#657269; margin:5px 0 0; font-size:.85rem; }
+.staff-menu-list-item strong { color:#22382b; }
+.staff-menu-stacked { display:grid; justify-content:stretch; align-items:start; }
+.staff-menu-stacked details { color:#304d3c; font-size:.9rem; }
+.staff-menu-stacked .menu-rich-content { margin:14px 0; }
+.staff-menu-steps { display:flex; align-items:center; gap:14px; flex-wrap:wrap; color:#304d3c; margin-bottom:20px; font-weight:650; }
+.staff-menu-step-line { width:45px; height:2px; background:#9caf9b; }
+.staff-menu-steps small { background:#e8eee3; padding:4px 10px; border-radius:20px; }
+.staff-menu-pick { display:flex; gap:12px; align-items:center; border:1px solid #dce5d8; border-radius:10px; padding:12px; background:#f7faf6; }
+.staff-menu-pick input { accent-color:#304d3c; }
+.staff-menu-pick small { display:block; color:#657269; }
+.staff-menu-picker-list { margin-top:16px; }
+.staff-slot-menu-summary { border-top:1px solid #dce5d8; margin-top:14px; padding-top:12px; }
+.staff-slot-menu-summary p { margin:5px 0; font-size:.85rem; }
+.staff-menu-daily-wrapper { display:grid; gap:25px; }
+.staff-menu-daily-wrapper[hidden] { display:none; }
+.staff-assignment-panel .staff-menu-editor-host { margin-top:22px; }
+.staff-assignment-panel .staff-menu-editor-host > .staff-panel { box-shadow:none; border:1px solid #b9cdb9; }
+@media(max-width:850px) { .staff-assignment-grid { grid-template-columns:minmax(0,1fr); } }
+@media(max-width:560px) { .staff-menu-operations { gap:8px; } .staff-menu-operations .staff-operation-card { flex-wrap:wrap; } .staff-menu-operations .staff-operation-copy { flex-basis:100%; } .staff-source-tabs button { padding:7px 3px; font-size:.75rem; } .staff-menu-library-card { padding:12px; } }
+
+/* Menu library refinements — shared staff navigation and modal-safe controls. */
+.staff-menus-page .staff-menu-operations .staff-operation-card { padding:clamp(12px,2vw,22px); gap:clamp(8px,1.2vw,18px); }
+.staff-menus-page .staff-menu-operations .staff-operation-icon { width:44px; height:44px; }
+.staff-menus-page .staff-menu-operations .staff-operation-icon svg { width:25px; height:25px; }
+.staff-menus-page .staff-menu-operations .staff-operation-copy strong { font-size:1.32rem; }
+.staff-menus-page .staff-menu-operations .staff-operation-copy small { font-size:.935rem; }
+.staff-menu-library-card { padding:18px 20px; gap:12px; background:#fffefa; border-color:#d6e0d2; transition:border-color .18s,box-shadow .18s; }
+.staff-menu-library-card:has(.staff-menu-toggle[aria-expanded=true]) { border-color:#a9c1aa; box-shadow:0 6px 20px #304d3c09; }
+.staff-menu-library-top h3 { margin:5px 0 0; }
+.staff-menu-library-actions { padding-top:12px; }
+.staff-shell .staff-menu-action { display:inline-flex; align-items:center; justify-content:center; gap:7px; padding:9px 13px; min-height:38px; border:1px solid #c8d8c6; border-radius:9px; background:#f3f7f0; color:#304d3c; font-size:.85rem; font-weight:650; transition:background .18s,border-color .18s; cursor:pointer; }
+.staff-menu-action svg,.staff-menu-assign-button svg,.staff-menu-assign-dialog .modal-footer svg { width:17px; height:17px; flex:none; }
+.staff-shell .staff-menu-action:hover { background:#e5eee1; border-color:#91ad93; }
+.staff-shell .staff-menu-action-delete { background:#fffafa; color:#a3443b; border-color:#e4c5bf; }
+.staff-shell .staff-menu-action-delete:hover { background:#f9eae6; border-color:#c8897e; }
+.staff-shell .staff-menu-toggle { background:#fffefa; }
+.staff-menu-toggle svg { transition:transform .18s; }
+.staff-menu-toggle[aria-expanded=true] svg { transform:rotate(90deg); }
+.staff-shell .staff-menu-toggle[aria-expanded=true] { background:#e7efe4; border-color:#a9c1aa; }
+.staff-shell .staff-menu-assign-button { font-size:.86rem; font-weight:700; gap:10px; }
+.staff-menu-library-card > .staff-menu-preview { padding:14px; }
+.staff-menu-library-card > .staff-menu-preview .staff-menu-paper { max-width:650px; margin-inline:auto; }
+/* Bootstrap modals render outside .staff-shell: repeat only the scoped trigger styling. */
+.modal-dialog.staff-menu-assign-dialog .modal-body { display:grid; gap:16px; }
+.staff-assign-intro { display:flex; align-items:center; gap:13px; padding:14px; background:#f0f5ed; border:1px solid #dce5d8; border-radius:12px; }
+.staff-assign-intro-icon { display:grid; place-items:center; width:44px; height:44px; flex:none; background:#e1ebdd; color:#304d3c; border-radius:11px; }
+.staff-assign-intro-icon svg { width:25px; height:25px; }
+.staff-assign-intro p { margin:0; color:#657269; font-size:.84rem; }
+.staff-assign-date label { display:block; font-size:.81rem; font-weight:700; color:#304d3c; margin-bottom:6px; }
+.staff-menu-assign-dialog .staff-date-trigger { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; min-height:50px; border:1px solid #d3e0d6; border-radius:12px; padding:11px 14px; color:#274130; background:#fcfdfb; text-align:left; font:570 .9rem system-ui,sans-serif; cursor:pointer; }
+.staff-menu-assign-dialog .staff-date-trigger:hover:not(:disabled),.staff-menu-assign-dialog .staff-date-picker.is-open .staff-date-trigger { background:#f5faf3; border-color:#98b8a1; }
+.staff-menu-assign-dialog .staff-date-picker.is-open .staff-calendar { position:relative; top:auto; bottom:auto; left:auto; margin-top:8px; width:304px; max-width:100%; box-shadow:0 6px 20px #304d3c12; }
+.staff-assign-section-heading { display:flex; justify-content:space-between; align-items:center; color:#304d3c; font-size:.85rem; }
+.staff-assign-section-heading span,.staff-assign-footer-count { color:#657269; font-size:.8rem; }
+.staff-menu-assign-dialog .staff-menu-picker-list { margin-top:0; gap:9px; }
+.staff-menu-assign-dialog .staff-menu-picker-list:empty { display:none; }
+.staff-menu-assign-dialog .staff-menu-pick { padding:12px; gap:11px; border:1px solid #dce5d8; background:#fffefa; cursor:pointer; transition:background .18s,border-color .18s; }
+.staff-menu-assign-dialog .staff-menu-pick:not(.is-unavailable):hover { background:#f0f5ed; border-color:#a9c1aa; }
+.staff-menu-assign-dialog .staff-menu-pick.is-selected { background:#eaf3e7; border-color:#739b78; box-shadow:inset 3px 0 #52765c; }
+.staff-menu-assign-dialog .staff-menu-pick.is-unavailable { background:#f2f3ef; color:#657269; cursor:default; }
+.staff-menu-assign-dialog .staff-menu-pick input { width:17px; height:17px; flex:none; margin:0; }
+.staff-assign-clock { display:grid; place-items:center; width:35px; height:35px; flex:none; border-radius:9px; background:#edf2e8; color:#52765c; }
+.staff-assign-clock svg,.staff-assign-check svg { width:19px; height:19px; }
+.staff-assign-service { flex:1; min-width:0; }
+.staff-assign-service strong { color:#304d3c; font-size:.95rem; }
+.staff-assign-check { color:#52765c; }
+.staff-assign-empty { display:grid; justify-items:center; gap:5px; background:#f6f8f3; border:1px dashed #cbd9cc; border-radius:10px; padding:20px; color:#657269; text-align:center; font-size:.85rem; }
+.staff-assign-empty svg { width:26px; height:26px; color:#78917c; }
+.staff-assign-empty strong { color:#304d3c; }
+.staff-assign-footer-count { margin-right:auto; }
+.modal-dialog.staff-menu-assign-dialog .modal-footer .staff-primary-button { display:inline-flex; align-items:center; gap:8px; }
+.modal-dialog.staff-menu-assign-dialog button:focus-visible { outline:2px solid #63836a; outline-offset:2px; }
+@media(max-width:560px) {
+  .staff-menus-page .staff-menu-operations .staff-operation-card { padding:12px; gap:7px; }
+  .staff-menus-page .staff-menu-operations .staff-operation-copy { order:2; flex:1 0 100%; }
+  .staff-menus-page .staff-menu-operations .staff-operation-arrow { order:1; margin-left:auto; width:29px; height:29px; }
+  .staff-menus-page .staff-menu-operations .staff-operation-copy strong { font-size:1.05rem; }
+  .staff-menus-page .staff-menu-operations .staff-operation-copy small { font-size:.78rem; }
+  .staff-menu-library-card { padding:12px; }
+  .staff-assign-footer-count { flex-basis:100%; }
+}
+
+/* Three-step slot creation: preserve the existing staff visual language. */
+.staff-slot-wizard-steps { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin:0 0 26px; padding:12px; background:#f0f4ee; border:1px solid #dce5d8; border-radius:14px; }
+.staff-wizard-step { display:flex; align-items:center; gap:10px; padding:10px; color:#657269; font-size:.92rem; border-radius:10px; }
+.staff-wizard-step > span { display:grid; place-items:center; width:30px; height:30px; flex:none; border:1px solid #b9cbb8; border-radius:50%; font-weight:700; }
+.staff-wizard-step.is-current { background:#fffefa; color:#304d3c; box-shadow:0 1px 5px #304d3c12; }
+.staff-wizard-step.is-current > span,.staff-wizard-step.is-complete > span { background:#304d3c; color:white; border-color:#304d3c; }
+.staff-wizard-heading { margin:0 0 18px; color:#22382b; }
+.staff-wizard-menus { padding:0; border:0; box-shadow:none; }
+.staff-wizard-footer { justify-content:flex-end; }
+.staff-wizard-footer > small { margin-right:auto; }
+.staff-wizard-review-menus { margin-top:20px; padding:16px; background:#eff4ed; border:1px solid #d7e3d3; border-radius:12px; color:#304d3c; }
+.staff-wizard-review-menus h3 { font-size:1.05rem; margin:0 0 8px; }
+.staff-wizard-review-menus p,.staff-wizard-review-menus ul { margin:0; }
+.staff-assign-rule { display:block; color:#657269; font-size:.85rem; line-height:1.45; margin-top:8px; font-weight:400; }
+@media(max-width:600px){.staff-slot-wizard-steps{gap:4px;padding:6px}.staff-wizard-step{flex-direction:column;text-align:center;padding:8px 3px;font-size:.76rem}.staff-wizard-footer>small{width:100%}}
+
+/* Compact schedule and a single, predictable action hierarchy. */
+.staff-daily-slot-content .staff-daily-scroll { display:grid; grid-auto-flow:column; grid-template-columns:none; grid-auto-columns:clamp(240px,27%,310px); overflow-x:auto; scroll-snap-type:x proximity; padding:2px 2px 14px; scrollbar-width:thin; scrollbar-color:#91aa96 #edf1eb; }
+.staff-daily-scroll .staff-slot-card { scroll-snap-align:start; display:flex; flex-direction:column; }
+.staff-daily-scroll .staff-slot-menu-summary { margin-top:auto; padding-top:14px; }
+.staff-daily-scroll .staff-slot-tables { margin-bottom:12px; }
+.staff-shell .staff-slot-menu-action,.staff-shell .staff-navigation-back { display:inline-flex; align-items:center; justify-content:center; gap:8px; border:1px solid #c5d5c6; background:#fff; color:#304d3c; border-radius:9px; padding:10px 14px; font-size:.86rem; font-weight:650; }
+.staff-shell .staff-slot-menu-action { width:100%; margin-top:9px; background:#edf3e9; }
+.staff-shell .staff-navigation-back:hover,.staff-shell .staff-slot-menu-action:hover { background:#e4ede1; border-color:#8fae94; }
+.staff-readonly-note { background:#edf0f2; border-left:3px solid #82929a; color:#46555c; padding:14px 18px; border-radius:8px; margin:0 0 20px; }
+.staff-menu-step-intro { color:#657269; margin:0 0 22px; line-height:1.55; }
+.staff-assignment-heading { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
+.staff-assignment-heading h3 { font:700 1.15rem Georgia,serif; color:#22382b; margin:0; }
+.staff-assignment-panel .staff-source-tabs { grid-template-columns:repeat(2,minmax(0,1fr)); background:#f2f4f1; }
+.staff-assignment-panel .staff-source-tabs button[aria-pressed=true] { background:#fff; color:#304d3c; box-shadow:0 1px 5px #304d3c20; }
+.staff-assignment-panel .staff-assignment-selected { background:#f2f5ef; border-color:#d6e0d3; }
+.staff-assignment-panel .staff-assignment-selected > p { margin:0 0 6px; }
+.staff-assignment-panel .staff-menu-list-item { padding:13px 15px; }
+.staff-assignment-panel .staff-menu-list-item button { min-height:36px; padding:8px 13px; font-size:.85rem; }
+.staff-assignment-panel .staff-menu-stacked .staff-menu-actions { justify-content:flex-start; }
+.staff-assignment-preview summary { list-style:none; display:inline-flex; align-items:center; gap:8px; padding:7px 10px; border:1px solid #ccd9ca; border-radius:7px; background:#f4f7f2; cursor:pointer; font-weight:600; }
+.staff-assignment-preview summary::-webkit-details-marker { display:none; }
+.staff-assignment-preview summary svg { width:15px; height:15px; }
+.staff-assignment-preview[open] summary svg { transform:rotate(90deg); }
+.staff-assignment-preview .preview-close,.staff-assignment-preview[open] .preview-open { display:none; }
+.staff-assignment-preview[open] .preview-close { display:inline; }
+.staff-slot-wizard-steps { background:#fff; border:0; padding:0 0 17px; border-bottom:1px solid #dfe7dd; border-radius:0; }
+.staff-wizard-step { color:#7a827b; border:1px solid transparent; }
+.staff-wizard-step.is-current { background:#f0f5ed; border-color:#b9cbb8; box-shadow:none; }
+.staff-wizard-step.is-complete > span { background:#e4ede1; color:#52765c; border-color:#d2dfd0; }
+.staff-wizard-step.is-complete { color:#657269; }
+.staff-create-panel .staff-catalog-table.selected { background:#f6f8f4; border-color:#8da78f; box-shadow:none; }
+.staff-create-panel .staff-mode-picker label.selected { background:#f6f8f4; border-color:#8da78f; }
+.staff-wizard-footer { justify-content:space-between; }
+.staff-wizard-footer > small { margin:0 auto 0 0; }
+.staff-wizard-table-footer .staff-capacity-summary { margin-left:auto; }
+.staff-assignment-footer { justify-content:flex-end; }
+.staff-assignment-footer small { margin-right:auto; }
+@media(max-width:600px){.staff-daily-slot-content .staff-daily-scroll{grid-auto-columns: min(85%,280px)}.staff-wizard-table-footer .staff-capacity-summary{margin-left:0}.staff-wizard-footer>small{width:auto}.staff-wizard-step{gap:5px}}
+.staff-shell .staff-slot-menu-action.is-readonly { background:#f0f2f3; color:#526168; border-color:#d6dde0; }
+.staff-shell .staff-slot-menu-action:disabled { opacity:.55; cursor:default; }
+.staff-daily-scroll:focus-visible { outline:2px solid #72937c; outline-offset:3px; }
+.staff-assignment-panel .staff-menu-editor-host { margin-top:0; }
+.staff-assignment-panel .staff-menu-editor-host > .staff-panel { padding:clamp(16px,2vw,28px); }
+
+/* Keep the carousel inside the workspace, never widen the page. */
+.staff-shell .staff-main-column,.staff-shell .staff-content,.staff-shell .staff-page,
+.staff-slots-page .staff-slot-workspace,.staff-slots-page .staff-slot-operation-detail,
+.staff-slots-page .staff-slot-operation-detail > div,.staff-menu-daily-wrapper,
+.staff-menu-daily-wrapper > .staff-panel,.staff-page > .staff-panel { min-width:0; }
+.staff-shell .staff-page,.staff-menu-daily-wrapper { grid-template-columns:minmax(0,1fr); }
+.staff-slots-page .staff-daily-slot-content { width:100%; max-width:100%; margin:0; }
+.staff-shell .staff-panel .staff-daily-scroll { display:grid; grid-auto-flow:column; grid-template-columns:none; grid-auto-columns:clamp(225px,27%,285px); gap:13px; width:100%; min-width:0; max-width:100%; overflow-x:auto; scroll-snap-type:x proximity; padding:2px 2px 14px; scrollbar-width:thin; scrollbar-color:#91aa96 #edf1eb; }
+.staff-daily-scroll > .staff-slot-card { min-width:0; overflow-wrap:anywhere; }
+.staff-shell .staff-content { width:100%; box-sizing:border-box; }
+.staff-assignment-panel .staff-choice-card { display:grid; gap:9px; background:#fffefa; }
+.staff-choice-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.staff-choice-heading strong { min-width:0; overflow-wrap:anywhere; }
+.staff-choice-heading .staff-primary-button { flex:none; }
+.staff-shell .staff-choice-heading .is-added { background:#e6eee2; color:#42654c; border-color:#c5d6c1; opacity:1; }
+.staff-choice-preview { margin-top:10px; padding:14px; border:1px solid #e1e4d8; background:#faf8f1; border-radius:9px; overflow-wrap:anywhere; }
+.staff-assignment-preview { min-width:0; }
+.staff-assignment-preview summary { color:#304d3c; font-size:.8rem; width:max-content; max-width:100%; }
+.staff-assignment-preview[open] summary { background:#e7efe4; }
+.staff-assignment-panel .staff-assignment-selected { background:#edf2e9; }
+.staff-assignment-panel .staff-assignment-selected .staff-menu-list-item { background:#fff; }
+.staff-assignment-panel .staff-wizard-footer > .staff-primary-button { margin-left:auto; }
+.staff-assignment-panel .staff-menu-step-intro { margin-bottom:22px; }
+.staff-assignment-panel .is-slot-editor > .staff-panel { background:#f7f9f5; border-color:#d4dfd0; }
+.is-slot-editor .staff-menu-fields { padding:16px; border-radius:12px; background:#fff; border:1px solid #dce5d8; }
+.staff-slot-editor-footer { margin-top:22px; padding-top:18px; border-top:1px solid #d6e0d3; display:grid; gap:16px; }
+.staff-save-template-option { display:flex; align-items:center; gap:12px; padding:14px 16px; border:1px solid #d0ddcc; border-radius:10px; background:#eaf1e6; color:#304d3c; cursor:pointer; }
+.staff-save-template-option input { flex:none; width:18px; height:18px; accent-color:#304d3c; }
+.staff-save-template-option span { display:grid; gap:3px; }
+.staff-save-template-option small,.staff-slot-editor-actions small { color:#657269; font-size:.8rem; }
+.staff-slot-editor-actions { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+.staff-slot-editor-actions > div { display:flex; gap:10px; margin-left:auto; flex-wrap:wrap; }
+@media(max-width:600px){.staff-shell .staff-panel .staff-daily-scroll {grid-auto-columns:min(85%,270px)} .staff-slot-editor-actions > div {width:100%;justify-content:flex-end;} .is-slot-editor .staff-menu-fields {padding:10px;} }
+
+
+/* Shared side panels — keep the underlying schedule and library in place. */
+.staff-menu-drawer.offcanvas { --bs-offcanvas-width:min(100vw,520px); background:#f6f7f4; color:#22382b; }
+.staff-menu-drawer.is-editor { --bs-offcanvas-width:min(100vw,1000px); }
+.staff-menu-drawer .offcanvas-header { background:#304737; color:#fffefa; padding:24px clamp(18px,3vw,30px); border-bottom:1px solid #304737; }
+.staff-menu-drawer .offcanvas-title { font:700 clamp(1.35rem,2.5vw,1.8rem) Georgia,serif; }
+.staff-drawer-eyebrow { color:#ded9c5; text-transform:uppercase; font:700 .72rem system-ui,sans-serif; letter-spacing:.12em; margin:0 0 6px; }
+.staff-menu-drawer .btn-close { filter:invert(1) grayscale(1); opacity:.9; }
+.staff-menu-drawer .offcanvas-body { padding:clamp(14px,2.5vw,26px); overscroll-behavior:contain; }
+.staff-drawer-theme.staff-shell { display:block; min-height:0; background:transparent; width:100%; min-width:0; }
+.staff-drawer-theme .staff-menu-preview { background:#eeeae0; padding:12px; }
+.staff-drawer-theme .staff-drawer-preview .staff-menu-paper { min-height:0; padding:32px 22px; }
+.staff-drawer-theme .staff-menu-editor-host > .staff-panel { padding:clamp(15px,2vw,24px); box-shadow:none; background:#fff; }
+.staff-drawer-theme .staff-menu-editor-host .staff-panel-heading { margin-bottom:18px; }
+.staff-drawer-theme .staff-menu-editor-host .staff-panel-heading h2 { font-size:1.35rem; }
+.staff-drawer-theme .staff-menu-editor textarea { min-height:300px; }
+.staff-drawer-theme .staff-menu-footer { justify-content:flex-end; }
+.staff-drawer-theme .staff-menu-footer > small { flex:1 1 200px; margin-right:auto; }
+.staff-drawer-theme .staff-slot-editor-actions { justify-content:space-between; }
+.staff-drawer-theme .staff-slot-editor-actions > div { display:flex; gap:10px; margin-left:auto; justify-content:flex-end; }
+.staff-drawer-theme .staff-save-template-option { background:#f2f5ef; border-color:#d6e0d3; }
+.staff-drawer-theme .staff-menu-fields { padding:0; background:transparent; border:0; }
+.staff-menu-library-card { background:#fff; }
+.staff-shell .staff-assignment-panel .staff-assignment-grid { grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); gap:24px; }
+.staff-assignment-panel .staff-assignment-sources { min-width:0; gap:12px; }
+.staff-assignment-panel .staff-choice-card { display:block; background:#fff; padding:14px 16px; }
+.staff-assignment-panel .staff-choice-heading { display:flex; width:100%; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; }
+.staff-choice-actions { display:flex; align-items:center; gap:8px; margin-left:auto; flex-wrap:wrap; }
+.staff-shell .staff-assignment-panel .staff-menu-preview-button { background:#fff; border-color:#d3ded2; color:#304d3c; }
+.staff-shell .staff-assignment-panel .staff-menu-preview-button:hover { background:#eef4eb; }
+.staff-assignment-panel .staff-assignment-selected { background:#fff; border:1px solid #dce5d8; padding:16px; gap:12px; }
+.staff-assignment-panel .staff-menu-stacked { background:#f8faf7; border-left:3px solid #9db29c; justify-items:start; }
+.staff-assignment-panel .staff-menu-info { background:#f6f7f4; border:1px dashed #d6dfd3; margin:0; color:#657269; }
+.staff-selected-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.staff-selected-heading h3 { margin:0; }
+.staff-selected-heading > span { border-radius:999px; padding:5px 11px; color:#304d3c; background:#e9efe5; font-weight:700; font-size:.8rem; }
+.staff-shell .staff-table-action { display:inline-flex; align-items:center; justify-content:center; min-height:42px; padding:10px 15px; border:1px solid #bfd0be; border-radius:9px; background:#f2f6ef; color:#304d3c; font-size:.88rem; font-weight:650; }
+.staff-shell .staff-table-action-remove { background:#fff9f7; border-color:#e1c4bb; color:#934b3e; }
+.staff-shell .staff-table-action-add:hover:not(:disabled) { background:#e3ede0; }
+.staff-shell .staff-table-action-remove:hover:not(:disabled),.staff-shell .staff-table-action-remove[aria-pressed=true] { background:#f3e5e0; }
+.staff-shell .staff-table-action:disabled { opacity:.55; cursor:not-allowed; }
+.staff-weekly-copy-dialog .alert-warning { --bs-alert-color:#765025; --bs-alert-bg:#f5ead9; --bs-alert-border-color:#ddc39e; color:#765025; background:#f5ead9; border-color:#ddc39e; }
+.staff-shell .staff-page > .staff-panel,.staff-slots-page .staff-slot-operation-detail,.staff-menu-daily-wrapper { width:100%; max-width:100%; box-sizing:border-box; min-width:0; }
+.staff-shell .staff-panel .staff-daily-scroll { contain:inline-size; grid-auto-columns:clamp(225px,27%,285px); }
+.staff-daily-scroll .staff-slot-menu-summary { margin-top:auto; }
+.staff-menu-footer:has(> .staff-outline-button) { justify-content:flex-end; }
+.staff-menu-footer:has(> .staff-navigation-back) > small { margin-right:auto; }
+@media(max-width:850px) { .staff-shell .staff-assignment-panel .staff-assignment-grid { grid-template-columns:minmax(0,1fr); } }
+@media(max-width:600px) { .staff-shell .staff-panel .staff-daily-scroll { grid-auto-columns:min(85%,270px); } .staff-choice-actions { margin-left:0; } .staff-drawer-theme .staff-menu-fields { grid-template-columns:minmax(0,1fr); } }
+
+/* Final staff polish: quiet sage surfaces, clear actions and warm optional settings. */
+.staff-shell .staff-assignment-panel .staff-assignment-service-label {
+  color:#54735e; font-size:.88rem; font-weight:700; letter-spacing:.045em;
+  margin-top:8px; line-height:1.55;
+}
+.staff-shell .staff-assignment-panel .staff-assignment-grid {
+  grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);
+}
+.staff-shell .staff-assignment-panel .staff-choice-card {
+  background:#f3f7f0; border-color:#d1dfcd;
+}
+.staff-shell .staff-assignment-panel .staff-assignment-selected {
+  background:#f8faf6; border-color:#d5dfd1;
+}
+.staff-shell .staff-assignment-panel .staff-menu-stacked {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
+  gap:10px; background:#edf3e9; border:1px solid #d0decb; border-left:3px solid #8da78f;
+}
+.staff-assignment-panel .staff-menu-stacked > strong { flex:1 1 100px; min-width:0; }
+.staff-shell .staff-assignment-panel .staff-menu-stacked .staff-menu-actions {
+  display:flex; flex:0 1 auto; gap:6px; justify-content:flex-end; margin-left:auto;
+}
+.staff-shell .staff-assignment-panel .staff-menu-stacked button {
+  font-size:.78rem; padding:7px 9px; min-height:34px; white-space:nowrap;
+}
+.staff-shell .staff-assignment-panel .staff-menu-stacked .staff-menu-preview-button svg { width:13px; height:13px; }
+.staff-shell .staff-menu-library-card { background:#f8faf6; border-color:#d4dfd0; }
+.staff-drawer-theme .staff-save-template-option { background:#faf7f0; border-color:#e2d8c6; transition:background .15s,border-color .15s; }
+.staff-drawer-theme .staff-save-template-option.is-selected { background:#eee2cd; border-color:#b99a70; box-shadow:inset 3px 0 #a58153; color:#684b2d; }
+.staff-menu-assign-dialog .staff-menu-pick.is-unavailable { background:#eef0ef; border-color:#d3d9d5; }
+.staff-menu-assign-dialog .staff-menu-pick.is-unavailable .staff-assign-service strong { color:#59635e; }
+.staff-menu-assign-dialog .staff-menu-pick.is-unavailable .staff-assign-service small { color:#626c66; }
+.staff-menu-assign-dialog .staff-menu-pick:not(.is-unavailable):not(.is-selected) { background:#f6faf3; border-color:#cddcc9; }
+.staff-menu-assign-dialog .staff-menu-pick.is-selected { background:#e5efdf; border-color:#739b78; }
+@media(max-width:1050px) { .staff-shell .staff-assignment-panel .staff-assignment-grid { grid-template-columns:minmax(0,1fr); } }
+@media(max-width:480px) { .staff-shell .staff-assignment-panel .staff-menu-stacked .staff-menu-actions { margin-left:0; justify-content:flex-start; } }
+
+/* Align the divider and menu heading across the horizontal schedule, regardless of menu count. */
+.staff-daily-scroll .staff-slot-menu-summary { margin-top:14px; }
+.staff-daily-scroll > .staff-slot-card > .staff-slot-tables { align-content:start; }
+@supports (grid-template-rows: subgrid) {
+  .staff-shell .staff-panel .staff-daily-scroll { grid-template-rows:repeat(5,auto); row-gap:0; align-items:stretch; }
+  .staff-daily-scroll > .staff-slot-card { display:grid; grid-row:1 / span 5; grid-template-rows:subgrid; row-gap:0; align-content:start; }
+}
+.staff-catalog-in-use { font-size:.78rem; color:#657269; padding:7px 4px; display:block; }
+.staff-menu-variant { display:inline-block; font-size:.72rem; color:#775334; background:#f3eadc; border-radius:5px; padding:3px 6px; margin-left:6px; }

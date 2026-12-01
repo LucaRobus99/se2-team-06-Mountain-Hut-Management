@@ -405,7 +405,7 @@ describe('slotService - Black-Box Tests', () => {
       await expect(slotService.listCatalog(mockHiker)).rejects.toThrow();
 
       const catalog = await slotService.listCatalog(mockStaff);
-      expect(catalog.tables).toEqual([{ tableId: 1, tableIdentifier: 'T1', seats: 4 }]);
+      expect(catalog.tables).toEqual([{ tableId: 1, tableIdentifier: 'T1', seats: 4, removable: true }]);
       expect(catalog.timePatterns).toHaveLength(1);
     });
 

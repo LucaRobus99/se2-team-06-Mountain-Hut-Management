@@ -4,7 +4,7 @@ import { weekRange } from '../utils/staffWeek.js';
 export default function WeeklyCopyModal({ review, loading, busy, error, onCancel, onConfirm }) {
   const preview = review?.preview;
   return (
-    <Modal show={Boolean(review)} onHide={() => { if (!busy) onCancel(); }} centered scrollable backdrop="static" keyboard={!busy} aria-labelledby="weekly-copy-title" dialogClassName="staff-confirm-modal eh-dialog" backdropClassName="eh-cancel-backdrop">
+    <Modal show={Boolean(review)} onHide={() => { if (!busy) onCancel(); }} centered scrollable backdrop="static" keyboard={!busy} aria-labelledby="weekly-copy-title" dialogClassName="staff-confirm-modal eh-dialog staff-weekly-copy-dialog" backdropClassName="eh-cancel-backdrop">
       <Modal.Header closeButton={!busy}>
         <div><p className="eh-dialog-eyebrow">Service planning</p><Modal.Title as="h2" id="weekly-copy-title">Confirm weekly schedule copy</Modal.Title></div>
       </Modal.Header>

@@ -1,3 +1,4 @@
+import { PasswordEye } from '../components/PasswordInput.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { AlpineDatePicker, AlpineMealSelect } from '../components/AlpineBookingFields.jsx';
 import AvailabilitySlotCard from '../components/AvailabilitySlotCard.jsx';
@@ -70,7 +71,7 @@ function ReservationReceipt({ receipt, onNew }) {
       <h3>New hiker account</h3><p>Communicate this temporary password privately to the guest. It is displayed only here and must be changed at first login.</p>
       <span className="sr-account-email">{receipt.account?.email}</span>
       <div className="sr-password-row"><code>{reveal ? initialPassword : '••••••••••••'}</code>
-        <button type="button" className="eh-edit-cancel" onClick={() => setReveal(v => !v)}>{reveal ? 'Hide' : 'Show password'}</button>
+        <button type="button" className="eh-edit-cancel eh-receipt-password-toggle" aria-pressed={reveal} onClick={() => setReveal(v => !v)}><PasswordEye visible={reveal}/>{reveal ? 'Hide' : 'Show password'}</button>
         <button type="button" className="eh-edit-cancel" onClick={async () => { try { await navigator.clipboard.writeText(initialPassword); setCopied(true); } catch { setReveal(true); } }}>{copied ? 'Copied' : 'Copy'}</button>
       </div>
     </div>}

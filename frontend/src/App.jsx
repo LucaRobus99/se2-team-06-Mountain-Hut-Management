@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router';
 import MainLayout from './layouts/MainLayout.jsx';
 import StaffLayout from './layouts/StaffLayout.jsx';
+import StaffAccountPage from './pages/StaffAccountPage.jsx';
 import StaffDashboardPage from './pages/StaffDashboardPage.jsx';
 import StaffMenusPage from './pages/StaffMenusPage.jsx';
 import StaffReservationsPage from './pages/StaffReservationsPage.jsx';
@@ -70,6 +71,7 @@ export default function App() {
       <Route element={<ProtectedRoute staffOnly />}>
         <Route path="staff" element={<StaffLayout />}>
           <Route index element={<StaffDashboardPage />} />
+          <Route path="account" element={<StaffAccountPage />} />
           <Route path="slots" element={<SlotManagementPage />} />
           <Route path="menus" element={<StaffMenusPage />} />
           <Route path="reservations" element={<StaffReservationsPage />} />

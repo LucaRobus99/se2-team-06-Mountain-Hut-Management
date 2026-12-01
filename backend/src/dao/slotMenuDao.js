@@ -36,7 +36,7 @@ export function createSlotMenuDao(db) {
       const [date, mealType] = a;
       const params = mealType ? [date, mealType] : [date];
       const { rows } = await exec.query(
-        `SELECT s.id, s.date, s.start_time, s.end_time, s.status, m.meal_type AS meal
+        `SELECT s.id, s.date, s.start_time, s.end_time, s.status, s.meal_id AS "mealId", m.meal_type AS meal
          FROM slots s
          JOIN meals m ON m.id = s.meal_id
          WHERE s.date = $1 AND s.archived_at IS NULL ${mealType ? 'AND m.meal_type = $2' : ''}
@@ -63,6 +63,17 @@ export function createSlotMenuDao(db) {
         `SELECT ${SLOT_MENU_COLUMNS} FROM slot_menus WHERE slot_id = ANY($1::int[]) ORDER BY slot_id, position, id`,
         [slotIds]
       );
+      return rows;
+    },
+
+    /** All copies sharing a name, including historical copies. */
+    async listByMealAndName(...args) {
+      const { db: exec, args: a } = executorOf(args);
+      const [mealId, name] = a;
+      const { rows } = await exec.query(
+        `SELECT sm.id, sm.slot_id AS "slotId", sm.name, sm.content, sm.source_menu_id AS "sourceMenuId"
+         FROM slot_menus sm JOIN slots s ON s.id = sm.slot_id
+         WHERE s.meal_id = $1 AND lower(btrim(sm.name)) = lower(btrim($2))`, [mealId, name]);
       return rows;
     },
 

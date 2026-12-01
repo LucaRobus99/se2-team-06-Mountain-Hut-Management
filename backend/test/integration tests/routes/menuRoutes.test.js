@@ -137,12 +137,27 @@ describe('MH-10 menu library and slot menus - Integration Tests', () => {
       expect(list.body.menus.map((m) => m.name)).toEqual(['Alpine lunch', 'Veggie']);
     });
 
+    it('rejects duplicate names but preserves independent copies and labels legacy variants', async () => {
+      const template = await createTemplate();
+      const copy = await staff.post(`/api/slots/${futureLunchA}/menus`).send({sourceMenuId:template.id});
+      expect(copy.status).toBe(201);
+      expect((await staff.post(`/api/slots/${futureLunchA}/menus`).send({sourceMenuId:template.id})).status).toBe(409);
+      expect((await staff.post(`/api/slots/${futureLunchB}/menus`).send({name:' ALPINE LUNCH ',content:'Soup'})).status).toBe(409);
+      expect((await staff.post(`/api/slots/${futureLunchB}/menus`).send({sourceMenuId:template.id})).status).toBe(201);
+      expect((await staff.put(`/api/slots/${futureLunchA}/menus/${copy.body.id}`).send({content:'Soup'})).status).toBe(409);
+      const legacy = await createTemplate({name:'Alpine lunch (2)',content:'Soup'});
+      await db.query(`INSERT INTO slot_menus (slot_id, source_menu_id, name, content) VALUES ($1,$2,'Alpine lunch','Soup')`, [futureLunchA,legacy.id]);
+      const result = await staff.get(`/api/slots/${futureLunchA}/menus`);
+      expect(result.body.menus[0].name).toBe('Alpine lunch');
+      expect(result.body.menus[1]).toMatchObject({name:'Alpine lunch',displayName:'Alpine lunch (2)',variant:true});
+    });
+
     it('reuses and changes a template in one step without touching the template', async () => {
       const template = await createTemplate();
       const res = await staff.post(`/api/slots/${futureLunchA}/menus`)
-        .send({ sourceMenuId: template.id, content: '<p>Braised beef</p>' });
+        .send({ sourceMenuId: template.id, name:'Alpine special', content: '<p>Braised beef</p>' });
       expect(res.status).toBe(201);
-      expect(res.body).toMatchObject({ name: 'Alpine lunch', content: '<p>Braised beef</p>', sourceMenuId: template.id });
+      expect(res.body).toMatchObject({ name: 'Alpine special', content: '<p>Braised beef</p>', sourceMenuId: template.id });
       expect((await staff.get(`/api/menus/${template.id}`)).body.content).toBe('<ul><li>Venison stew</li></ul>');
     });
 
@@ -151,7 +166,7 @@ describe('MH-10 menu library and slot menus - Integration Tests', () => {
       const a = await staff.post(`/api/slots/${futureLunchA}/menus`).send({ sourceMenuId: template.id });
       await staff.post(`/api/slots/${futureLunchB}/menus`).send({ sourceMenuId: template.id });
 
-      const edit = await staff.put(`/api/slots/${futureLunchA}/menus/${a.body.id}`).send({ content: '<p>Braised beef</p>' });
+      const edit = await staff.put(`/api/slots/${futureLunchA}/menus/${a.body.id}`).send({ name:'Alpine special', content: '<p>Braised beef</p>' });
       expect(edit.status).toBe(200);
       expect(edit.body.content).toBe('<p>Braised beef</p>');
 
@@ -220,9 +235,9 @@ describe('MH-10 menu library and slot menus - Integration Tests', () => {
         [pastLunch]
       );
       const res = await staff.post(`/api/slots/${futureLunchA}/menus`)
-        .send({ fromSlotMenuId: rows[0].id, content: '<p>Gnocchi al burro</p>' });
+        .send({ fromSlotMenuId: rows[0].id, name:'Last week special', content: '<p>Gnocchi al burro</p>' });
       expect(res.status).toBe(201);
-      expect(res.body).toMatchObject({ name: 'Last week lunch', content: '<p>Gnocchi al burro</p>' });
+      expect(res.body).toMatchObject({ name: 'Last week special', content: '<p>Gnocchi al burro</p>' });
 
       const { rows: past } = await db.query('SELECT content FROM slot_menus WHERE id = $1', [rows[0].id]);
       expect(past[0].content).toBe('<p>Gnocchi</p>');
@@ -247,11 +262,15 @@ describe('MH-10 menu library and slot menus - Integration Tests', () => {
 
     it('saveAsTemplate stores the slot menu in the library with a unique name', async () => {
       await createTemplate();
-      const res = await staff.post(`/api/slots/${futureLunchA}/menus`)
+      const conflict = await staff.post(`/api/slots/${futureLunchA}/menus`)
         .send({ name: 'Alpine lunch', content: '<p>Variant</p>', saveAsTemplate: true });
+      expect(conflict.status).toBe(409);
+      const res = await staff.post(`/api/slots/${futureLunchA}/menus`)
+        .send({ name: 'Alpine special', content: '<p>Variant</p>', saveAsTemplate: true });
       expect(res.status).toBe(201);
+      expect(res.body.name).toBe('Alpine special');
       const saved = await staff.get(`/api/menus/${res.body.sourceMenuId}`);
-      expect(saved.body).toMatchObject({ name: 'Alpine lunch (2)', content: '<p>Variant</p>' });
+      expect(saved.body).toMatchObject({ name: 'Alpine special', content: '<p>Variant</p>' });
 
       const edit = await staff.put(`/api/slots/${futureLunchA}/menus/${res.body.id}`)
         .send({ name: 'Weekend lunch', saveAsTemplate: true });

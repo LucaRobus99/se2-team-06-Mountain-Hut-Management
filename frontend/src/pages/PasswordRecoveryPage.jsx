@@ -1,3 +1,4 @@
+import PasswordInput from '../components/PasswordInput.jsx';
 import { useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 import { useAuth } from '../auth/AuthContext.jsx';
@@ -22,7 +23,8 @@ export default function PasswordRecoveryPage({ mode }) {
   const forgot = mode === 'forgot';
   if (loadingAuth) return <div className="eh-route-loading" role="status">Loading…</div>;
   if (first && !user) return <Navigate to="/login" replace />;
-  if (first && !user.passwordChangeRequired) return <Navigate to="/my-bookings" replace />;
+  const accountDestination = user?.role === 'employee' || user?.role === 'warden' ? '/staff' : '/my-bookings';
+  if (first && !user.passwordChangeRequired) return <Navigate to={accountDestination} replace />;
   const title = first ? 'Choose your own password.' : forgot ? 'Forgot your password?' : 'Reset your password.';
   async function submit(event) {
     event.preventDefault();
@@ -34,7 +36,7 @@ export default function PasswordRecoveryPage({ mode }) {
     setBusy(true);
     try {
       if (forgot) { await requestPasswordReset(email.trim()); setSuccess(true); }
-      else if (first) { await changeMyPassword({ currentPassword: current, newPassword: password }); await refreshUser(); navigate('/my-bookings', { replace: true }); }
+      else if (first) { await changeMyPassword({ currentPassword: current, newPassword: password }); await refreshUser(); navigate(accountDestination, { replace: true }); }
       else { await resetPassword(token, password); setPassword(''); setConfirm(''); setSuccess(true); navigate('/login', { replace: true, state: { notice: 'Your password has been reset. Log in with your new password.' } }); }
     } catch (err) { setError(err.message || 'Unable to complete the request. Please try again.'); }
     finally { setBusy(false); }
@@ -47,9 +49,9 @@ export default function PasswordRecoveryPage({ mode }) {
         <form className="eh-login-form" noValidate onSubmit={submit}>
           {error && <p className="alert alert-danger" role="alert">{error}</p>}
           {forgot ? <><label htmlFor="recovery-email">Email</label><input id="recovery-email" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} required disabled={busy} /></> : <>
-            {first && <><label htmlFor="temporary-password">Temporary password</label><input id="temporary-password" type="password" autoComplete="current-password" value={current} onChange={e => setCurrent(e.target.value)} required disabled={busy} /></>}
-            <label htmlFor="recovery-new">New password</label><input id="recovery-new" type="password" minLength={8} maxLength={128} autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} required disabled={busy} />
-            <label htmlFor="recovery-confirm">Confirm new password</label><input id="recovery-confirm" type="password" autoComplete="new-password" value={confirm} onChange={e => setConfirm(e.target.value)} required disabled={busy} />
+            {first && <><label htmlFor="temporary-password">Temporary password</label><PasswordInput id="temporary-password" autoComplete="current-password" value={current} onChange={e => setCurrent(e.target.value)} required disabled={busy} /></>}
+            <label htmlFor="recovery-new">New password</label><PasswordInput id="recovery-new" minLength={8} maxLength={128} autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} required disabled={busy} />
+            <label htmlFor="recovery-confirm">Confirm new password</label><PasswordInput id="recovery-confirm" autoComplete="new-password" value={confirm} onChange={e => setConfirm(e.target.value)} required disabled={busy} />
           </>}
           <button className="eh-button eh-button--green eh-login-submit" disabled={busy} type="submit">{busy ? 'Please wait…' : forgot ? 'Send reset link' : 'Set new password'}</button>
         </form>}

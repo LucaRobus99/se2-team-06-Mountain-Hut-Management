@@ -1,131 +1,73 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, Modal } from 'react-bootstrap';
+import { listMenus, deleteMenu, updateMenu, listSlotMenus, addSlotMenu } from '../api/menus.js';
+import { listStaffSlots, mealLabel, todayInHut } from '../api/slots.js';
+import { StaffMenuEditor } from '../components/StaffMenuEditor.jsx';
+import { MenuDrawer, MenuPreviewDrawer } from '../components/MenuDrawer.jsx';
+import StaffDatePicker from '../components/StaffDatePicker.jsx';
 import StaffSelect from '../components/StaffSelect.jsx';
-import MenuContent from '../components/MenuContent.jsx';
-import { createMenu } from '../api/menus.js';
-import { mealLabel } from '../api/slots.js';
-import { menuToHtml } from '../utils/menuContent.js';
 import '../styles/staff-menus.css';
 
-const meals = ['breakfast', 'lunch', 'aperitivo', 'dinner'].map(value => ({ value, label: mealLabel(value) }));
-const tools = [ ['Bold', 'B', '**'], ['Italic', 'I', '*'], ['Bullet list', '• ≡', '- '], ['Sub-item (nested list)', 'Sub-item', '  - '] ];
+function MenuIcon({ name }) {
+  const paths = {
+    create: <><path d="M4 5h10a2 2 0 0 1 2 2v3M4 5v14a2 2 0 0 0 2 2h7M8 5v16M11 9h2M11 13h2"/><circle cx="18" cy="16" r="5"/><path d="M18 13.5v5m-2.5-2.5h5"/></>,
+    library: <><rect x="3" y="4" width="6" height="16" rx="1.5"/><rect x="9" y="4" width="6" height="16" rx="1.5"/><rect x="15" y="4" width="6" height="16" rx="1.5"/><path d="M5 8h2m4 0h2m4 0h2"/></>,
+    edit: <><path d="m14 5 5 5M4 20l5-1L20 8a2 2 0 0 0-5-5L4 14z"/></>,
+    delete: <><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></>,
+    chevron: <path d="m9 5 7 7-7 7"/>,
+    arrow: <path d="M5 12h14m-6-6 6 6-6 6"/>,
+    check: <path d="m5 12 4 4L19 6"/>,
+    calendar: <><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></>,
+    clock: <><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></>,
+  };
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>;
+}
 
-const menuExample = `// Add a course heading, list the dishes and leave a blank line between courses.
-**STARTERS**
-- Cured meat selection
-  - *Speck, salami and mountain cheese*
-- Rustic bruschetta
-  - *Toasted bread, cherry tomatoes and basil*
-
-**FIRST COURSES**
-- Polenta concia with venison stew
-  - *Slow-cooked venison, melted alpine cheese and butter*
-- Porcini risotto
-  - *Carnaroli rice, porcini mushrooms and parsley*
-
-**MAIN COURSES**
-- Braised beef cheek
-  - *Red wine jus and rosemary potatoes*
-- Grilled sausage trio
-  - *Homemade sausages with mustard sauce*
-
-**SIDE DISHES**
-- Seasonal vegetables
-- French fries
-
-**DESSERTS**
-- Apple strudel
-  - *Served warm with vanilla cream*`;
-
-export default function StaffMenusPage() {
-  const [name, setName] = useState('');
-  const [meal, setMeal] = useState('');
-  const [text, setText] = useState('');
-  const [mode, setMode] = useState('both');
-  const [guide, setGuide] = useState(false);
-  const [error, setError] = useState('');
-  const [saved, setSaved] = useState('');
-  const [confirm, setConfirm] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const lock = useRef(false);
-  const editor = useRef(null);
-  const html = menuToHtml(text);
-  function format(marker) {
-    const field = editor.current;
-    if (!field) return;
-    const { selectionStart: start, selectionEnd: end } = field;
-    const selected = text.slice(start, end);
-    let from = start, to = end, replacement;
-    if (marker === '*' || marker === '**') {
-      replacement = marker + (selected || 'text') + marker;
-    } else {
-      from = text.lastIndexOf('\n', start - 1) + 1;
-      const next = text.indexOf('\n', end);
-      to = next === -1 ? text.length : next;
-      replacement = text.slice(from, to).split('\n').map(line => marker + line.replace(/^\s*(?:[-*]|\d+\.)\s+/, '')).join('\n');
-    }
-    setText(text.slice(0, from) + replacement + text.slice(to));
-    requestAnimationFrame(() => { field.focus(); field.setSelectionRange(from, from + replacement.length); });
+function AssignTemplate({ menu, onClose }) {
+  const [date,setDate]=useState(todayInHut);
+  const [slots,setSlots]=useState([]);
+  const [selected,setSelected]=useState([]);
+  const [error,setError]=useState('');
+  const [notice,setNotice]=useState('');
+  const [loading,setLoading]=useState(true);
+  const [busy,setBusy]=useState(false);
+  const lock=useRef(false);
+  const [refresh,setRefresh]=useState(0);
+  useEffect(()=>{let active=true;setLoading(true);setSlots([]);setSelected([]);setError('');listStaffSlots(date).then(data=>Promise.all(data.slots.filter(s=>s.meal===menu.meal).map(s=>listSlotMenus(s.id)))).then(rows=>{if(active)setSlots(rows);}).catch(e=>{if(active)setError(e.message);}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;};},[date,menu.id,menu.meal,refresh]);
+  async function save(){
+    if(lock.current)return;lock.current=true;setBusy(true);setError('');setNotice('');let count=0;
+    try {for(const id of selected){await addSlotMenu(id,{sourceMenuId:menu.id});count++;setSelected(old=>old.filter(x=>x!==id));}setNotice(`Menu assigned to ${count} service${count===1?'':'s'}.`);}
+    catch(e){setError(`${count ? `${count} saved. ` : ''}${e.message}`);}
+    finally {try {const rows=await Promise.all(slots.map(s=>listSlotMenus(s.slotId)));setSlots(rows);}catch(e){setError(old=>[old,e.message].filter(Boolean).join(' '));}lock.current=false;setBusy(false);}
   }
-  function review(event) {
-    event.preventDefault(); setError(''); setSaved('');
-    if (!name.trim() || !meal || !text.trim() || !html) { setError('Enter a menu name, select a meal and write the menu content.'); return; }
-    setConfirm(true);
-  }
-  async function save() {
-    if (lock.current) return;
-    lock.current = true; setBusy(true); setError('');
-    try {
-      const result = await createMenu({ name: name.trim(), meal, content: html });
-      setSaved(`${result.name} was saved to the menu library.`);
-      setConfirm(false); setName(''); setMeal(''); setText('');
-    } catch (err) {
-      setError([err.message, ...(err.details || []).map(d => d.message).filter(Boolean)].join(' '));
-    } finally { lock.current = false; setBusy(false); }
-  }
-  return <div className="staff-page staff-menus-page">
-    <header className="staff-page-heading"><div><p className="staff-eyebrow">Service planning</p><h1>Menu management</h1><p>Create and organize menus for your hut’s services.</p></div></header>
-    <section className="staff-panel">
-      <div className="staff-panel-heading"><div><h2>Create a new menu</h2><p>Compose a reusable menu for your guests.</p></div><span className="staff-menu-kicker">MENU EDITOR</span></div>
-      {saved && <Alert variant="success">{saved}</Alert>}
-      <form onSubmit={review} noValidate>
-        <div className="staff-menu-fields">
-          <div className="staff-field"><label htmlFor="menu-name">Menu name</label><input id="menu-name" value={name} onChange={e => setName(e.target.value)} maxLength={100} placeholder="e.g. Traditional Alpine Menu" required /></div>
-          <div className="staff-field"><label htmlFor="menu-meal">Meal</label><StaffSelect id="menu-meal" value={meal} onChange={setMeal} options={meals} placeholder="Choose a meal" /></div>
-        </div>
-        <div className="staff-menu-editor-heading"><h3>Menu content</h3><div className="staff-menu-tabs" aria-label="Editor view">{['editor', 'both', 'preview'].map(view => <button key={view} type="button" aria-pressed={mode === view} onClick={() => setMode(view)}>{view[0].toUpperCase()+view.slice(1)}</button>)}</div></div>
-        <div className={`staff-menu-workspace ${mode === 'both' ? 'is-split' : ''}`}>
-          {mode !== 'preview' && <div className="staff-menu-editor">
-            <div className="staff-menu-toolbar" role="group" aria-label="Text formatting">
-              {tools.map(([label, symbol, marker]) => <button key={label} type="button" title={label} aria-label={label} onMouseDown={e => e.preventDefault()} onClick={() => format(marker)}>{symbol}</button>)}
-              <button type="button" className="staff-menu-help" title="Formatting guide" aria-label="Formatting guide" aria-expanded={guide} aria-controls="menu-formatting-guide" onClick={() => setGuide(value => !value)}><span aria-hidden="true">?</span></button>
-            </div>
-            {guide && <section id="menu-formatting-guide" className="staff-menu-guide" aria-label="Formatting guide">
-              <h4>How to write your menu</h4>
-              <p>Give each course a heading, add the dishes and write ingredients or variations underneath. Leave a blank line between courses.</p>
-              <dl>
-                <div><dt>Course heading</dt><dd><code>**STARTERS**</code><span>Use bold uppercase headings.</span></dd></div>
-                <div><dt>Dish name</dt><dd><code>- Cured meat selection</code><span>Use one bullet per dish; bullets are hidden in the menu.</span></dd></div>
-                <div><dt>Ingredients or notes</dt><dd><code>{'  - *Speck, salami and mountain cheese*'}</code><span>Use Sub-item and Italic to keep details close to the dish.</span></dd></div>
-                <div><dt>Editing comment</dt><dd><code>// Your note</code><span>Comments stay in the editor and are not saved to the menu.</span></dd></div>
-              </dl>
-            </section>}
-            <textarea ref={editor} aria-label="Menu content" value={text} onChange={e => setText(e.target.value)} placeholder={menuExample} />
-            <div className="staff-menu-editor-footer">
-              <small>{text.length} characters</small>
-              <button type="button" className="staff-menu-example" onClick={() => setText(current => current.trim() ? current.trimEnd() + '\n\n' + menuExample : menuExample)}>+ Insert example</button>
-            </div>
-          </div>}
-          {mode !== 'editor' && <div className="staff-menu-preview"><div className="staff-menu-paper"><svg viewBox="0 0 32 28" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M2 25 12 5l5 10 5-7 8 17H2Z"/></svg><p className="staff-menu-kicker">EDELWEISS HUT{meal ? ` · ${mealLabel(meal).toUpperCase()}` : ''}</p><h3>{name.trim() || 'Untitled menu'}</h3><hr/>{html ? <MenuContent content={html}/> : <p className="staff-menu-empty">Your formatted menu will appear here.</p>}</div></div>}
-        </div>
-        {error && !confirm && <Alert variant="danger" className="mt-3">{error}</Alert>}
-        <div className="staff-menu-footer"><small>Saved menus can be assigned to service slots.</small><button type="submit" className="staff-primary-button">Save menu <span aria-hidden="true">→</span></button></div>
-      </form>
-    </section>
-    <Modal show={confirm} onHide={() => !busy && setConfirm(false)} centered scrollable backdrop="static" keyboard={!busy} dialogClassName="staff-confirm-modal eh-dialog" backdropClassName="eh-cancel-backdrop" aria-labelledby="menu-confirm-title">
-      <Modal.Header closeButton={!busy}><div><p className="eh-dialog-eyebrow">Service planning</p><Modal.Title as="h2" id="menu-confirm-title">Confirm new menu</Modal.Title></div></Modal.Header>
-      <Modal.Body><p className="staff-confirm-intro">Save this menu to the reusable menu library.</p><dl className="staff-confirm-details"><div><dt>Menu name</dt><dd>{name}</dd></div><div><dt>Meal</dt><dd>{mealLabel(meal)}</dd></div></dl><MenuContent content={html}/>{error && <Alert variant="danger" className="mt-3">{error}</Alert>}</Modal.Body>
-      <Modal.Footer><button type="button" className="staff-outline-button" disabled={busy} onClick={() => setConfirm(false)}>Cancel</button><button type="button" className="staff-primary-button" disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Confirm'}</button></Modal.Footer>
-    </Modal>
+  return <Modal show onHide={()=>!busy&&onClose()} centered scrollable backdrop="static" keyboard={!busy} dialogClassName="staff-confirm-modal eh-dialog staff-menu-assign-dialog" backdropClassName="eh-cancel-backdrop">
+    <Modal.Header closeButton={!busy}><div><p className="eh-dialog-eyebrow">Service planning</p><Modal.Title as="h2">Assign to slots</Modal.Title></div></Modal.Header>
+    <Modal.Body>
+      <div className="staff-assign-intro"><span className="staff-assign-intro-icon"><MenuIcon name="library"/></span><div><span className="staff-menu-kicker">{mealLabel(menu.meal).toUpperCase()}</span><h3 className="staff-menu-dialog-name">{menu.name}</h3><p>Each selected service receives an independent copy.</p></div></div>
+      <div className="staff-assign-date"><label htmlFor="assign-template-date">Service date</label><StaffDatePicker id="assign-template-date" ariaLabel="Choose service date" value={date} onChange={v=>{setDate(v);setNotice('');}} min={todayInHut()} disabled={busy}/><small className="staff-assign-rule">Menus can be assigned or changed only before the service starts.</small></div>
+      {loading&&<p role="status" className="staff-assign-empty">Loading services…</p>}{error&&<Alert variant="danger">{error} <button type="button" className="staff-menu-link" disabled={busy} onClick={()=>setRefresh(n=>n+1)}>Retry</button></Alert>}{notice&&<Alert variant="success">{notice}</Alert>}
+      {!loading&&!error&&!slots.length&&<div className="staff-assign-empty"><MenuIcon name="calendar"/><strong>No compatible services</strong><span>Choose another date to assign this menu.</span></div>}
+      {!!slots.length&&<div className="staff-assign-section-heading"><strong>Select services</strong><span>{selected.length} selected</span></div>}
+      <div className="staff-menu-picker-list">{slots.map(s=>{const assigned=s.menus.some(m=>m.sourceMenuId===menu.id || m.name.trim().toLowerCase()===menu.name.trim().toLowerCase());const checked=selected.includes(s.slotId)&&!assigned;return <label className={`staff-menu-pick ${checked?'is-selected':''} ${!s.editable||assigned?'is-unavailable':''}`} key={s.slotId}><input type="checkbox" disabled={busy||!s.editable||assigned} checked={checked} onChange={e=>setSelected(old=>e.target.checked?[...old,s.slotId]:old.filter(x=>x!==s.slotId))}/><span className="staff-assign-service"><strong>{s.startTime} – {s.endTime}</strong><small>{assigned?'Already assigned':!s.editable?'Read only · service started':`${s.menus.length} menus assigned`}</small></span>{checked&&<span className="staff-assign-check"><MenuIcon name="check"/></span>}</label>;})}</div>
+    </Modal.Body><Modal.Footer><span className="staff-assign-footer-count">{selected.length} service{selected.length===1?'':'s'} selected</span><button className="staff-outline-button" disabled={busy} onClick={onClose}>Close</button><button className="staff-primary-button" disabled={busy||loading||!selected.length} onClick={save}>{busy?'Saving…':'Confirm assignment'}<MenuIcon name="arrow"/></button></Modal.Footer>
+  </Modal>;
+}
+
+export default function StaffMenusPage(){
+  const [tab,setTab]=useState('create');const [menus,setMenus]=useState([]);const [search,setSearch]=useState('');const [meal,setMeal]=useState('');const [expanded,setExpanded]=useState(null);const [editing,setEditing]=useState(null);const [remove,setRemove]=useState(null);const [assign,setAssign]=useState(null);const [busy,setBusy]=useState(false);const [error,setError]=useState('');const [notice,setNotice]=useState('');const [loading,setLoading]=useState(false);const [revision,setRevision]=useState(0);const lock=useRef(false);
+  useEffect(()=>{if(tab!=='library')return;let active=true;setLoading(true);setError('');listMenus().then(rows=>{if(active)setMenus(rows);}).catch(e=>{if(active)setError(e.message);}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;};},[tab,revision]);
+  async function confirmDelete(){if(lock.current)return;lock.current=true;setBusy(true);setError('');try{await deleteMenu(remove.id);setNotice(`${remove.name} was removed from the library.`);setRemove(null);setRevision(n=>n+1);}catch(e){setError(e.message);}finally{lock.current=false;setBusy(false);}}
+  const filtered=menus.filter(m=>(!meal||m.meal===meal)&&m.name.toLowerCase().includes(search.toLowerCase()));
+  return <div className="staff-page staff-menus-page"><header className="staff-page-heading"><div><p className="staff-eyebrow">Service planning</p><h1>Menu management</h1><p>Create and organize menus for your hut’s services.</p></div></header>
+    <div className="staff-slot-operations staff-menu-operations">{[['create','Create a menu','Compose a reusable menu.'],['library','Menu library','Manage and assign saved menus.']].map(([id,title,description])=><button type="button" key={id} className={`staff-operation-card ${tab===id?'is-selected':''}`} aria-pressed={tab===id} onClick={()=>{if(tab!==id){setEditing(null);setTab(id);setNotice('');}}}><span className="staff-operation-icon" aria-hidden="true"><MenuIcon name={id}/></span><span className="staff-operation-copy"><strong>{title}</strong><small>{description}</small></span><span className="staff-operation-arrow" aria-hidden="true"><MenuIcon name="chevron"/></span></button>)}</div>
+    {notice&&<Alert variant="success">{notice}</Alert>}
+    {tab==='create'?<StaffMenuEditor/>:<section className="staff-panel"><div className="staff-panel-heading"><div><h2>Your menu library</h2><p>Browse, adapt or assign your reusable menus.</p></div><span className="staff-menu-kicker">{menus.length} MENUS</span></div>
+    <div className="staff-menu-fields staff-menu-filters"><input aria-label="Search menus" placeholder="Search menus…" value={search} onChange={e=>setSearch(e.target.value)}/><StaffSelect id="menu-library-meal" value={meal} onChange={setMeal} options={[{value:'',label:'All meals'},...['breakfast','lunch','aperitivo','dinner'].map(value=>({value,label:mealLabel(value)}))]} placeholder="All meals"/></div>
+    {loading&&<p role="status">Loading menus…</p>}{error&&!remove&&<Alert variant="danger">{error} <button className="staff-menu-link" onClick={()=>setRevision(n=>n+1)}>Retry</button></Alert>}{!loading&&!error&&!filtered.length&&<div className="staff-empty"><h3>No matching menus</h3><p>Create a menu or change your filters.</p></div>}
+    <div className="staff-menu-library-list">{filtered.map(m=><article className="staff-menu-library-card" key={m.id}><div className="staff-menu-library-top"><div><span className="staff-menu-kicker">{mealLabel(m.meal).toUpperCase()}</span><h3>{m.name}</h3></div><div className="staff-menu-actions"><button className="staff-menu-action staff-menu-action-edit" onClick={()=>{setEditing(m);}}><MenuIcon name="edit"/> Edit</button><button className="staff-menu-action staff-menu-action-delete" onClick={()=>{setError('');setRemove(m);}}><MenuIcon name="delete"/> Delete</button></div></div><div className="staff-menu-library-actions"><button className="staff-menu-action staff-menu-toggle" aria-haspopup="dialog" onClick={()=>setExpanded(m.id)}>{'View menu'}<MenuIcon name="chevron"/></button><button className="staff-primary-button staff-menu-assign-button" onClick={()=>setAssign(m)}>Assign to slots <MenuIcon name="arrow"/></button></div></article>)}</div></section>}
+    {expanded!==null&&menus.some(m=>m.id===expanded)&&<MenuPreviewDrawer menu={menus.find(m=>m.id===expanded)} onClose={()=>setExpanded(null)}/>}
+    {editing&&<MenuDrawer title="Edit reusable menu" wide onClose={()=>setEditing(null)}><StaffMenuEditor drawer key={editing.id} initial={editing} onCancel={()=>setEditing(null)} onSave={async input=>{const result=await updateMenu(editing.id,{name:input.name,content:input.content});setEditing(null);setRevision(n=>n+1);setNotice("Template updated. Assigned slot menus are unchanged.");return result;}}/></MenuDrawer>}
+    {assign&&<AssignTemplate menu={assign} onClose={()=>setAssign(null)}/>}
+    <Modal show={Boolean(remove)} onHide={()=>!busy&&setRemove(null)} centered backdrop="static" keyboard={!busy} dialogClassName="staff-confirm-modal eh-dialog" backdropClassName="eh-cancel-backdrop"><Modal.Header closeButton={!busy}><div><p className="eh-dialog-eyebrow">Service planning</p><Modal.Title as="h2">Delete menu template</Modal.Title></div></Modal.Header><Modal.Body><p>Remove <strong>{remove?.name}</strong> from the library?</p><p className="staff-muted">Existing slot menus, including past services, will remain unchanged.</p>{error&&<Alert variant="danger">{error}</Alert>}</Modal.Body><Modal.Footer><button className="staff-outline-button" disabled={busy} onClick={()=>setRemove(null)}>Cancel</button><button className="staff-menu-danger" disabled={busy} onClick={confirmDelete}>{busy?'Deleting…':'Delete template'}</button></Modal.Footer></Modal>
   </div>;
 }

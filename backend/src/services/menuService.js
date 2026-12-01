@@ -1,6 +1,6 @@
 import { ConflictError, NotFoundError } from '../errors/AppError.js';
 import { isUniqueMenuNameViolation } from '../db/errors.js';
-import { validateMenuInput, MAX_MENU_NAME_LENGTH } from './menuValidation.js';
+import { validateMenuInput } from './menuValidation.js';
 import { EXPECTED, invalid, invalidFields, isMissing, parsePositiveInt, required } from '../utils/validation.js';
 
 export const MEAL_TYPES = ['breakfast', 'lunch', 'aperitivo', 'dinner'];
@@ -54,48 +54,36 @@ export function createMenuService({ menuDao, mealDao, db }) {
     return menu;
   }
 
-  /**
-   * A template saved from a slot must not shadow an existing menu of the same
-   * meal: "Base" → "Base (2)" → "Base (3)" …
-   */
-  async function uniqueMenuName(exec, mealId, baseName) {
-    let candidate = baseName;
-    for (let n = 2; await menuDao.findByMealAndName(exec, mealId, candidate); n += 1) {
-      const suffix = ` (${n})`;
-      candidate = baseName.slice(0, MAX_MENU_NAME_LENGTH - suffix.length) + suffix;
-    }
-    return candidate;
-  }
-
   return {
     resolveMeal,
     getMenuOrThrow,
     parseMenuId,
+    findByName: (tx, mealId, name) => menuDao.findByMealAndName(tx, mealId, name),
 
     async createMenu(rawInput = {}) {
       const validated = validateMenuInput(rawInput);
       const meal = await resolveMeal(rawInput.mealId ?? rawInput.meal);
-      if (await menuDao.findByMealAndName(meal.id, validated.name)) throw menuNameConflict();
-      return mapNameConflict(() => db.transaction((tx) => menuDao.createMenu(tx, {
-        mealId: meal.id,
-        name: validated.name,
-        content: validated.content,
-      })));
+      return mapNameConflict(() => db.transaction(async (tx) => {
+        if (await menuDao.findByMealAndName(tx, meal.id, validated.name) || await menuDao.hasConflictingSlotName(tx, meal.id, validated.name, validated.content)) throw menuNameConflict();
+        return menuDao.createMenu(tx, { mealId: meal.id, ...validated });
+      }));
     },
 
     /** Changes the template only; slot copies made earlier are untouched. */
     async updateMenu(menuIdRaw, rawInput = {}) {
       const menuId = parseMenuId(menuIdRaw);
-      const existing = await getMenuOrThrow(menuId);
       const validated = validateMenuInput(rawInput, { partial: true });
-      const name = validated.name ?? existing.name;
-      const content = validated.content ?? existing.content;
-
-      if (name !== existing.name) {
-        const clash = await menuDao.findByMealAndName(existing.mealId, name);
-        if (clash && clash.id !== menuId) throw menuNameConflict();
-      }
-      return mapNameConflict(() => db.transaction((tx) => menuDao.updateMenu(tx, menuId, { name, content })));
+      return mapNameConflict(() => db.transaction(async (tx) => {
+        const existing = await getMenuOrThrow(menuId, tx);
+        const name = validated.name ?? existing.name;
+        const content = validated.content ?? existing.content;
+        if (name !== existing.name) {
+          const clash = await menuDao.findByMealAndName(tx, existing.mealId, name);
+          if (clash && clash.id !== menuId) throw menuNameConflict();
+          if (name.trim().toLowerCase() !== existing.name.trim().toLowerCase() && await menuDao.hasConflictingSlotName(tx, existing.mealId, name, content)) throw menuNameConflict();
+        }
+        return menuDao.updateMenu(tx, menuId, { name, content });
+      }));
     },
 
     async getMenuById(menuIdRaw) {
@@ -116,10 +104,10 @@ export function createMenuService({ menuDao, mealDao, db }) {
       if (!deleted) throw new NotFoundError('Menu not found.', 'MENU_NOT_FOUND');
     },
 
-    /** Saves a slot menu as a new template (name made unique for the meal). */
+    /** A new reusable variant needs an explicitly chosen unique name. */
     async saveAsTemplate(tx, { mealId, name, content }) {
-      const uniqueName = await uniqueMenuName(tx, mealId, name);
-      return mapNameConflict(() => menuDao.createMenu(tx, { mealId, name: uniqueName, content }));
+      if (await menuDao.findByMealAndName(tx, mealId, name) || await menuDao.hasConflictingSlotName(tx, mealId, name, content)) throw menuNameConflict();
+      return mapNameConflict(() => menuDao.createMenu(tx, { mealId, name, content }));
     },
   };
 }

@@ -425,3 +425,6 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible { 
   .eh-wide-wrap { width: min(1275px, calc(100% - 2 * clamp(16px, 3.8vw, 48px))); }
   .eh-brand-mark { width: 49px; height: 39px; }
 }
+
+/* A visible portrait frame even when the account uses initials. */
+.eh-account-trigger .eh-account-avatar { box-sizing:border-box; border:2px solid #76917c; box-shadow:0 0 0 2px #f7faf4; background:#e4ede1; }

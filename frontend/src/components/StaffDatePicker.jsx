@@ -20,7 +20,7 @@ export default function StaffDatePicker({ id, value, onChange, min, disabled = f
   const [open, setOpen] = useState(false);
   const [placement, setPlacement] = useState('below');
   const [visibleMonth, setVisibleMonth] = useState(() => {
-    const base = utcDate(value || isoDate(new Date()));
+    const base = utcDate(value || todayInHut());
     return new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth(), 1));
   });
 
@@ -43,7 +43,7 @@ export default function StaffDatePicker({ id, value, onChange, min, disabled = f
   function toggleCalendar() {
     if (disabled) return;
     if (!open) {
-      const base = utcDate(value || isoDate(new Date()));
+      const base = utcDate(value || todayInHut());
       setVisibleMonth(new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth(), 1)));
       if (trigger.current) {
         const rect = trigger.current.getBoundingClientRect();
