@@ -1,3 +1,4 @@
+import { PasswordEye } from '../components/PasswordInput.jsx';
 import { useEffect, useState } from 'react';
 import { Alert, Spinner } from 'react-bootstrap';
 import { Link, useLocation, useNavigate } from 'react-router';
@@ -38,14 +39,7 @@ function validate(form) {
   return errors;
 }
 
-function EyeIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
-      <circle cx="12" cy="12" r="3" />
-    </svg>
-  );
-}
+
 
 export default function RegisterPage() {
   const navigate = useNavigate();
@@ -167,7 +161,7 @@ export default function RegisterPage() {
               <div className="eh-password-input">
                 <input {...fieldProps('password')} type={showPassword ? 'text' : 'password'} autoComplete="new-password" maxLength="128" required />
                 <button type="button" onClick={() => setShowPassword(value => !value)} aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword} disabled={disabled}>
-                  <EyeIcon />
+                  <PasswordEye visible={showPassword} />
                 </button>
               </div>
               {message('password') || <p className="eh-register-hint">Use at least 8 characters.</p>}
@@ -177,7 +171,7 @@ export default function RegisterPage() {
               <div className="eh-password-input">
                 <input {...fieldProps('confirmPassword')} type={showConfirmPassword ? 'text' : 'password'} autoComplete="new-password" required />
                 <button type="button" onClick={() => setShowConfirmPassword(value => !value)} aria-label={showConfirmPassword ? 'Hide password' : 'Show password'} aria-pressed={showConfirmPassword} disabled={disabled}>
-                  <EyeIcon />
+                  <PasswordEye visible={showConfirmPassword} />
                 </button>
               </div>
               {message('confirmPassword')}

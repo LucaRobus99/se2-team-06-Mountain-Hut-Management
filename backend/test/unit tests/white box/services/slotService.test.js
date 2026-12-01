@@ -305,7 +305,7 @@ describe('slotService - White-Box Tests', () => {
 
       const catalog = await slotService.listCatalog(mockStaff);
       expect(catalog).toEqual({
-        tables: [{ tableId: 1, tableIdentifier: 'T1', seats: 4 }],
+        tables: [{ tableId: 1, tableIdentifier: 'T1', seats: 4, removable: true }],
         timePatterns: [{ id: 10, meal: 'lunch' }],
       });
 

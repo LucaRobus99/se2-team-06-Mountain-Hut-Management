@@ -144,7 +144,7 @@ export default function WeeklySchedulePanel({ active }) {
         {ready && <span className="staff-week-count">{count} {count === 1 ? 'slot' : 'slots'}</span>}
       </div>
       {!sourceWeek && <div className="staff-empty"><h3>No week selected</h3><p>Choose a source week to display the daily schedule from Monday to Sunday.</p></div>}
-      {sourceWeek && (schedule.loading || schedule.week !== sourceWeek) && <p className="staff-muted" role="status"><Spinner animation="border" size="sm"/> Loading weekly schedule…</p>}
+      {sourceWeek && (schedule.loading || schedule.week !== sourceWeek) && <p className="staff-muted" role="status"><Spinner animation="border" size="sm" as="span" /> Loading weekly schedule…</p>}
       {schedule.week === sourceWeek && schedule.error && <Alert variant="danger" role="alert">{schedule.error} <button type="button" className="staff-outline-button" onClick={() => setReload(n => n + 1)}>Try again</button></Alert>}
       {ready && <div className="staff-week-days">
         <div className="staff-week-day-picker" role="group" aria-label="Choose a day of the source week">

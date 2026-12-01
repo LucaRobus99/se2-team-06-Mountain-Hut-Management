@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Alert, Spinner } from 'react-bootstrap';
 import { Link } from 'react-router';
 import { listStaffSlots, mealLabel, todayInHut } from '../api/slots.js';
+import '../styles/staff-menus.css';
+import { SlotMenuSummary } from '../components/SlotMenuAssignments.jsx';
 import StaffDatePicker from '../components/StaffDatePicker.jsx';
 
 export default function StaffDashboardPage() {
@@ -38,13 +40,15 @@ export default function StaffDashboardPage() {
       </div>
       <section className="staff-panel">
         <div className="staff-panel-heading"><h2>Daily schedule</h2></div>
-        {loading ? <p className="staff-muted"><Spinner animation="border" size="sm" /> Loading slots…</p> : slots.length ? (
-          <div className="staff-schedule-list">{slots.map((slot) => (
-            <div className="staff-schedule-row" key={slot.id}>
-              <span className="staff-schedule-time">{slot.startTime} – {slot.endTime}</span>
-              <span><strong>{mealLabel(slot.meal)}</strong><small>{slot.tables.length} tables · {slot.tables.reduce((n, t) => n + t.seats, 0)} total seats</small></span>
-              <span className={`staff-status ${slot.status !== 'available' ? 'staff-status--off' : ''}`}>{slot.status === 'available' ? 'Available' : 'Off'}</span>
-            </div>
+        {loading ? <p className="staff-muted"><Spinner animation="border" size="sm" as="span" /> Loading slots…</p> : slots.length ? (
+          <div className="staff-slot-grid staff-daily-scroll" tabIndex={0} aria-label="Daily service slots, scroll horizontally">{slots.map(slot => (
+            <article className="staff-slot-card" key={slot.id}>
+              <div className="staff-slot-card-top"><span className="staff-slot-category">{mealLabel(slot.meal)}</span><span className={`staff-status ${slot.status !== 'available' ? 'staff-status--off' : ''}`}>{slot.status === 'available' ? 'Available' : 'Off'}</span></div>
+              <h3>{slot.startTime} <span>–</span> {slot.endTime}</h3>
+              <p>{slot.tables.length} tables · {slot.tables.reduce((n,t)=>n+t.seats,0)} seats</p>
+              <div className="staff-slot-tables">{slot.tables.map(t=><span key={t.tableId}>{t.tableIdentifier}: {t.seats}</span>)}</div>
+              <SlotMenuSummary slot={slot}/>
+            </article>
           ))}</div>
         ) : <div className="staff-empty"><h3>No slots configured</h3><p>Start by adding a service slot and setting its table capacities.</p><Link to="/staff/slots" className="staff-primary-button">Create a slot</Link></div>}
       </section>

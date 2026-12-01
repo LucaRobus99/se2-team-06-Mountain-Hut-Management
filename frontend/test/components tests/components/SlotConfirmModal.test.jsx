@@ -114,7 +114,7 @@ describe('SlotConfirmModal Component', () => {
       />
     );
 
-    const confirmButton = screen.getByRole('button', { name: /^confirm$/i });
+    const confirmButton = screen.getByRole('button', { name: /^confirm and create slot$/i });
     await user.click(confirmButton);
 
     expect(onConfirmMock).toHaveBeenCalledTimes(1);

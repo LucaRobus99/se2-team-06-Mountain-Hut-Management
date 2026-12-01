@@ -393,3 +393,11 @@
   .staff-slots-page .staff-week-selection .staff-week-step { font-size:.65rem; overflow-wrap:anywhere; }
   .staff-slots-page .staff-week-selection small { font-size:.75rem; overflow-wrap:anywhere; }
 }
+
+/* Staff identity: framed initials and a discoverable account shortcut. */
+.staff-avatar,.staff-topbar-avatar { box-sizing:border-box; border:2px solid #87a28a; }
+.staff-avatar { box-shadow:0 0 0 2px rgba(255,255,255,.15); }
+.staff-topbar-avatar { box-shadow:0 0 0 2px #edf3ea; }
+.staff-account-link { text-decoration:none; border-radius:12px; padding:5px 8px; }
+.staff-account-link:hover,.staff-account-link.active { background:#f0f5ed; color:#304d3c; }
+.staff-account-link:focus-visible { outline:2px solid #78987e; outline-offset:3px; }

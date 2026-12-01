@@ -513,7 +513,7 @@ export function createSlotService({ slotDao, db, timeZone, now = () => new Date(
     async listCatalog(user) {
       assertStaff(user);
       const [tables, timePatterns] = await Promise.all([slotDao.listTables(), slotDao.listTimePatterns()]);
-      return { tables: tables.map(t => ({ tableId: t.id, tableIdentifier: t.label, seats: Number(t.seats) })), timePatterns };
+      return { tables: tables.map(t => ({ tableId: t.id, tableIdentifier: t.label, seats: Number(t.seats), removable: t.removable !== false })), timePatterns };
     },
 
     async createCatalogTable(user, body) {

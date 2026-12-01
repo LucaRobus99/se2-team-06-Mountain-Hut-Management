@@ -169,7 +169,10 @@ export function createSlotDao(db) {
     },
 
     async listTables() {
-      const { rows } = await db.query('SELECT id, label, seats FROM dining_tables ORDER BY label, id');
+      const { rows } = await db.query(`SELECT id, label, seats,
+        NOT EXISTS (SELECT 1 FROM slot_tables WHERE table_id = dining_tables.id)
+        AND NOT EXISTS (SELECT 1 FROM booking_seats WHERE table_id = dining_tables.id) AS removable
+        FROM dining_tables ORDER BY label, id`);
       return rows;
     },
 

@@ -38,3 +38,29 @@ export function menuToHtml(text) {
   }
   return render(root);
 }
+
+// Convert the supported HTML subset back to the editor's text notation.
+export function htmlToMenuText(content) {
+  const doc = new DOMParser().parseFromString(content || '', 'text/html');
+  const ignored = new Set(['script', 'style', 'iframe', 'object', 'embed', 'svg', 'math', 'template']);
+  function inlineNode(node) {
+    if (node.nodeType === 3) return node.textContent;
+    if (node.nodeType !== 1 || ignored.has(node.localName)) return '';
+    const value = Array.from(node.childNodes, inlineNode).join('');
+    if (['b','strong'].includes(node.localName)) return `**${value}**`;
+    if (['i','em'].includes(node.localName)) return `*${value}*`;
+    return node.localName === 'br' ? '\n' : value;
+  }
+  function blocks(node, depth = 0) {
+    if (node.nodeType !== 1) return node.nodeType === 3 ? node.textContent.trim() : '';
+    if (ignored.has(node.localName)) return '';
+    if (['ul','ol'].includes(node.localName)) return Array.from(node.children).filter(n => n.localName === 'li').map((li, index) => {
+      const children = Array.from(li.childNodes);
+      const nested = children.filter(n => ['ul','ol'].includes(n.localName));
+      const label = children.filter(n => !nested.includes(n)).map(inlineNode).join('').trim();
+      return `${'  '.repeat(depth)}${node.localName === 'ol' ? `${index+1}.` : '-'} ${label}${nested.map(n => '\n'+blocks(n, depth+1)).join('')}`;
+    }).join('\n');
+    return inlineNode(node);
+  }
+  return Array.from(doc.body.childNodes, n => blocks(n)).filter(Boolean).join('\n\n');
+}

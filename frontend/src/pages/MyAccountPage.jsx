@@ -1,3 +1,4 @@
+import PasswordInput from '../components/PasswordInput.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { updateMyProfile, changeMyPassword, uploadMyAvatar, removeMyAvatar } from '../api/auth.js';
@@ -370,12 +371,12 @@ export default function MyAccountPage() {
               </div>
               <form className="eh-account-form" onSubmit={savePassword}>
                 <label htmlFor="current-password">Current password</label>
-                <input id="current-password" type="password" autoComplete="current-password" value={currentPassword} required onChange={(event) => setCurrentPassword(event.target.value)} />
+                <PasswordInput id="current-password" autoComplete="current-password" value={currentPassword} required onChange={(event) => setCurrentPassword(event.target.value)} />
                 <label htmlFor="new-password">New password</label>
-                <input id="new-password" type="password" autoComplete="new-password" minLength={8} maxLength={128} required value={newPassword} onChange={(event) => setNewPassword(event.target.value)} />
+                <PasswordInput id="new-password" autoComplete="new-password" minLength={8} maxLength={128} required value={newPassword} onChange={(event) => setNewPassword(event.target.value)} />
                 <p className="eh-account-field-hint">At least 8 characters.</p>
                 <label htmlFor="confirm-new-password">Confirm new password</label>
-                <input id="confirm-new-password" type="password" autoComplete="new-password" required value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} />
+                <PasswordInput id="confirm-new-password" autoComplete="new-password" required value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} />
                 <div className="eh-account-form-actions">
                   <button type="submit" className="eh-button eh-button--green" disabled={saving}>{saving ? 'Updating…' : 'Change password'}</button>
                 </div>

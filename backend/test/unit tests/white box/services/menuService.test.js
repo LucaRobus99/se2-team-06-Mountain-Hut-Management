@@ -20,6 +20,7 @@ describe('menuService (library) - White-Box Unit Tests', () => {
       createMenu: vi.fn(async (_tx, input) => ({ id: 10, ...input })),
       findById: vi.fn(),
       findByMealAndName: vi.fn().mockResolvedValue(null),
+      hasConflictingSlotName: vi.fn().mockResolvedValue(false),
       updateMenu: vi.fn(async (_tx, id, input) => ({ id, ...input })),
       listByMeal: vi.fn().mockResolvedValue(['lunch menus']),
       listAll: vi.fn().mockResolvedValue(['all menus']),
@@ -84,7 +85,7 @@ describe('menuService (library) - White-Box Unit Tests', () => {
       expect(updated).toMatchObject({ id: 7, name: 'Alpine' });
 
       await service.updateMenu(7, { name: 'Renamed' });
-      expect(menuDao.findByMealAndName).toHaveBeenCalledWith(2, 'Renamed');
+      expect(menuDao.findByMealAndName).toHaveBeenCalledWith(tx, 2, 'Renamed');
       expect(menuDao.updateMenu).toHaveBeenLastCalledWith(tx, 7, { name: 'Renamed', content: '<p>Stew</p>' });
 
       await service.updateMenu(7);
@@ -154,21 +155,16 @@ describe('menuService (library) - White-Box Unit Tests', () => {
   });
 
   describe('saveAsTemplate', () => {
-    it('suffixes the name until it is unique for the meal', async () => {
-      menuDao.findByMealAndName
-        .mockResolvedValueOnce({ id: 1 })
-        .mockResolvedValueOnce({ id: 2 })
-        .mockResolvedValueOnce(null);
-      const saved = await service.saveAsTemplate(tx, { mealId: 2, name: 'Alpine', content: 'x' });
-      expect(saved.name).toBe('Alpine (3)');
-      expect(menuDao.findByMealAndName).toHaveBeenCalledWith(tx, 2, 'Alpine (2)');
+    it('rejects duplicate names instead of silently suffixing them', async () => {
+      menuDao.findByMealAndName.mockResolvedValueOnce({ id: 1 });
+      await expect(service.saveAsTemplate(tx, { mealId: 2, name: 'Alpine', content: 'x' })).rejects.toMatchObject({code:'MENU_CONFLICT'});
+      expect(menuDao.createMenu).not.toHaveBeenCalled();
     });
 
-    it('keeps the suffixed name within 100 characters', async () => {
-      menuDao.findByMealAndName.mockResolvedValueOnce({ id: 1 }).mockResolvedValueOnce(null);
-      const saved = await service.saveAsTemplate(tx, { mealId: 2, name: 'a'.repeat(100), content: 'x' });
-      expect(saved.name).toHaveLength(100);
-      expect(saved.name.endsWith(' (2)')).toBe(true);
+    it('preserves the explicitly chosen unique name', async () => {
+      menuDao.findByMealAndName.mockResolvedValueOnce(null);
+      const saved = await service.saveAsTemplate(tx, { mealId: 2, name: 'Alpine special', content: 'x' });
+      expect(saved.name).toBe('Alpine special');
     });
 
     it('maps a lost race to 409', async () => {

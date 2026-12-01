@@ -1,3 +1,4 @@
+import { PasswordEye } from '../components/PasswordInput.jsx';
 import { useEffect, useState } from 'react';
 import { Alert, Spinner } from 'react-bootstrap';
 import { Link, useLocation, useNavigate } from 'react-router';
@@ -112,7 +113,7 @@ export default function LoginPage() {
           <label htmlFor="login-password"><FieldIcon type="lock" />Password</label>
           <div className="eh-password-input">
             <input id="login-password" type={showPassword ? 'text' : 'password'} placeholder="Your password" autoComplete="current-password" required value={password} onChange={e => update('password', e.target.value)} aria-invalid={Boolean(fieldErrors.password)} aria-describedby={fieldErrors.password ? 'login-password-error' : undefined} disabled={loading || loadingAuth} />
-            <button type="button" onClick={() => setShowPassword(v => !v)} aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword}><FieldIcon type="eye" /></button>
+            <button type="button" onClick={() => setShowPassword(v => !v)} aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword}><PasswordEye visible={showPassword} /></button>
           </div>
           {fieldErrors.password && <span id="login-password-error" className="eh-field-error" role="alert">{fieldErrors.password}</span>}
           <Link className="eh-login-forgot" to="/forgot-password">Forgot your password?</Link>

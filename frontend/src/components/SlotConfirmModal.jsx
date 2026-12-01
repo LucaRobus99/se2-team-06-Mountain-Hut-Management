@@ -21,10 +21,11 @@ export default function SlotConfirmModal({ show, summary, onCancel, onConfirm, b
             <span key={table.tableIdentifier}>{table.tableIdentifier}: {table.seats}</span>
           )) : <em>No tables assigned · 0 seats available</em>}
         </div>
+        <div className="staff-wizard-review-menus"><h3>Menus</h3>{summary?.menus?.length ? <ul>{summary.menus.map((name,i)=><li key={i}>{name}</li>)}</ul> : <p>No menus selected. You can add them before the service starts.</p>}</div>
       </Modal.Body>
       <Modal.Footer>
         <button type="button" className="staff-outline-button" onClick={onCancel} disabled={busy}>Cancel</button>
-        <button type="button" className="staff-primary-button" onClick={onConfirm} disabled={busy}>{busy ? 'Creating slot…' : 'Confirm'}</button>
+        <button type="button" className="staff-primary-button" onClick={onConfirm} disabled={busy}>{busy ? 'Creating slot…' : 'Confirm and create slot'}</button>
       </Modal.Footer>
     </Modal>
   );

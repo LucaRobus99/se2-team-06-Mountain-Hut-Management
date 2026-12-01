@@ -90,7 +90,7 @@ describe('SlotRoutes - Integration Tests', () => {
     it('lists reusable time patterns and fixed tables, supports adding a table and rejects changing its capacity', async () => {
       const catalog = await agent.get('/api/slots/catalog');
       expect(catalog.status).toBe(200);
-      expect(catalog.body.tables).toContainEqual({ tableId: 1, tableIdentifier: 'T1', seats: 2 });
+      expect(catalog.body.tables).toContainEqual({ tableId: 1, tableIdentifier: 'T1', seats: 2, removable: false });
       expect(catalog.body.timePatterns).toContainEqual({ meal: 'lunch', startTime: '12:00', endTime: '13:00' });
 
       const invalidTable = await agent.post('/api/slots/tables').send({ tableIdentifier: '', seats: 0 });
