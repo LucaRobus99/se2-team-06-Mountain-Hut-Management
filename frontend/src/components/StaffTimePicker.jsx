@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import '../styles/time-picker.css';
 
 const HOURS = Array.from({ length: 24 }, (_, value) => String(value).padStart(2, '0'));
 const MINUTES = Array.from({ length: 60 }, (_, value) => String(value).padStart(2, '0'));
@@ -10,7 +11,7 @@ function parseTime(value) {
 }
 
 /** Branded hour/minute picker with native-like columns and hut colors. */
-export default function StaffTimePicker({ id, value, onChange, disabled = false, label }) {
+export default function StaffTimePicker({ id, value, onChange, disabled = false, label, required = false, invalid = false, describedBy, placeholder }) {
   const rootRef = useRef(null);
   const triggerRef = useRef(null);
   const hourButtonRef = useRef(null);
@@ -38,7 +39,7 @@ export default function StaffTimePicker({ id, value, onChange, disabled = false,
   }, [open]);
 
   useEffect(() => {
-    if (open) hourButtonRef.current?.scrollIntoView({ block: 'center' });
+    if (open) hourButtonRef.current?.scrollIntoView?.({ block: 'center' });
   }, [open, hour]);
 
   function openPicker() {
@@ -68,12 +69,15 @@ export default function StaffTimePicker({ id, value, onChange, disabled = false,
         type="button"
         className="staff-time-trigger"
         aria-label={label}
+        aria-required={required || undefined}
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
         aria-haspopup="dialog"
         aria-expanded={open}
         disabled={disabled}
         onClick={openPicker}
       >
-        <span>{`${hour}:${minute}`}</span>
+        <span className={!value && placeholder ? "ea-value--empty" : undefined}>{!value && placeholder ? placeholder : `${hour}:${minute}`}</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
         </svg>
