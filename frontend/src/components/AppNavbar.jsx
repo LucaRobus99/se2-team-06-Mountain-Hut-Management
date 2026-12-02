@@ -36,10 +36,10 @@ export default function AppNavbar() {
     return (
         <>
             <Navbar
-                expand="lg"
+                expand={user?.role === 'hiker' ? 'xl' : 'lg'}
                 expanded={expanded}
                 onToggle={(next) => setExpanded(next)}
-                className="eh-navbar"
+                className={`eh-navbar${user?.role === 'hiker' ? ' eh-navbar--hiker' : ''}`}
                 aria-label="Main navigation"
             >
                 <div className="eh-nav-inner">
@@ -54,6 +54,7 @@ export default function AppNavbar() {
                             {!user && <Nav.Link as={NavLink} to="/availability">Availability</Nav.Link>}
                             <Nav.Link as={NavLink} to="/find-us">Find us</Nav.Link>
                             {!loadingAuth && user?.role === 'hiker' && <Nav.Link as={NavLink} to="/my-bookings">My Bookings</Nav.Link>}
+                            {!loadingAuth && user?.role === 'hiker' && <Nav.Link as={NavLink} to="/my-hikes">My Hikes</Nav.Link>}
                         </Nav>
 
                         <div className="eh-nav-actions">

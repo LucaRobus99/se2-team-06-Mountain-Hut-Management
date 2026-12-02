@@ -428,3 +428,25 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible { 
 
 /* A visible portrait frame even when the account uses initials. */
 .eh-account-trigger .eh-account-avatar { box-sizing:border-box; border:2px solid #76917c; box-shadow:0 0 0 2px #f7faf4; background:#e4ede1; }
+
+/* The extra hiker link needs room; retain the normal public navigation. */
+@media (min-width:1200px) {
+  .eh-navbar--hiker .eh-nav-collapse { gap:clamp(.65rem,1.3vw,1.5rem); }
+  .eh-navbar--hiker .eh-nav-links { gap:0; }
+  .eh-navbar--hiker .eh-nav-links .nav-link { padding-inline:.55rem; }
+  .eh-navbar--hiker .eh-nav-actions { gap:.7rem; }
+  .eh-navbar--hiker .eh-account-trigger-name { max-width:110px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+}
+@media (min-width:992px) and (max-width:1199.98px) {
+  .eh-navbar--hiker .eh-nav-inner { flex-wrap:wrap; }
+  .eh-navbar--hiker .eh-nav-collapse { flex-basis:100%; padding-block:.8rem; }
+  .eh-navbar--hiker .eh-nav-links { align-items:flex-start; }
+  .eh-navbar--hiker .eh-nav-actions { flex-wrap:wrap; }
+}
+
+/* Distribute navigation between the brand and account rather than pushing it right. */
+@media (min-width:1200px) {
+  .eh-navbar--hiker .eh-nav-collapse { justify-content:space-between; gap:clamp(.45rem,1vw,1.3rem); min-width:0; }
+  .eh-navbar--hiker .eh-nav-links { flex:1 1 auto; justify-content:center; }
+  .eh-navbar--hiker .eh-nav-actions { flex:0 0 auto; }
+}

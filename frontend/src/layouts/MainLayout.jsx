@@ -8,7 +8,7 @@ const FULL_WIDTH_ROUTES = new Set(['/', '/login', '/register', '/forgot-password
 export default function MainLayout() {
   const pathname = useLocation().pathname;
   // Booking confirmations have a dynamic :bookingId and must keep their full-bleed photo.
-  const fullWidth = FULL_WIDTH_ROUTES.has(pathname) || pathname.startsWith('/book/confirmation/');
+  const fullWidth = FULL_WIDTH_ROUTES.has(pathname) || pathname.startsWith('/book/confirmation/') || pathname === '/my-hikes' || pathname.startsWith('/my-hikes/');
   return (
     <div className="app-shell">
       <AppNavbar />
