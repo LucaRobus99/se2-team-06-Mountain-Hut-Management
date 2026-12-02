@@ -32,6 +32,14 @@ INSERT INTO menus (meal_id, name, content) VALUES
     (4, 'Hut dinner', 'Pasta, main course and dessert'),
     (4, 'Vegetarian dinner', 'Pasta, vegetable main course and dessert');
 
+-- MH-20 / issue #57: fixed catalog of popular hikes (placeholder content until
+-- stakeholders provide the real list). No explicit ids, so no setval needed.
+INSERT INTO predefined_hikes (destination, route, passage_points) VALUES
+    ('Monviso summit', 'via the Chiaretto lake', ARRAY['Viso Mozzo']),
+    ('Rifugio Quintino Sella', 'from Pian del Re, standard path', ARRAY['Lago Fiorenza', 'Lago Chiaretto']),
+    ('Colle delle Traversette', 'via the Buco di Viso tunnel', ARRAY['Pian del Re']),
+    ('Lago Grande di Viso', 'loop from the hut', ARRAY[]::TEXT[]);
+
 -- Sample slots; meal_id is explicitly assigned (no inference from clock time).
 INSERT INTO slots (id, meal_id, date, start_time, end_time, status) VALUES
     (1,  1, '2026-11-15', '09:00', '09:30', 'available'),
