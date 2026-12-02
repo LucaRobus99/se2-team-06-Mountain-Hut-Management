@@ -1,9 +1,33 @@
 import { createExecutorOf } from './executor.js';
 
-const HIKE_COLUMNS = `h.id, h.hiker_id AS "hikerId", h.destination, h.route,
-  h.passage_points AS "passagePoints", h.departure_at AS "departureAt",
-  h.expected_return_at AS "expectedReturnAt", h.completed_at AS "completedAt",
-  h.created_at AS "createdAt"`;
+/** Column list without aliases — PGlite may lowercase quoted identifiers. */
+const HIKE_COLUMNS = [
+  'h.id',
+  'h.hiker_id',
+  'h.destination',
+  'h.route',
+  'h.passage_points',
+  'h.departure_at',
+  'h.expected_return_at',
+  'h.completed_at',
+  'h.created_at',
+].join(', ');
+
+/** Maps DB snake_case columns to camelCase keys the service layer expects. */
+function toRow(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    hikerId: row.hiker_id,
+    destination: row.destination,
+    routeDescription: row.route,
+    passagePoints: row.passage_points ?? [],
+    departureAt: row.departure_at,
+    expectedReturnAt: row.expected_return_at,
+    completedAt: row.completed_at,
+    createdAt: row.created_at,
+  };
+}
 
 /**
  * MH-20 registered hikes. Times are hut-local 'YYYY-MM-DDTHH:MM' text, so
@@ -24,13 +48,13 @@ export function createHikeDao(db) {
          RETURNING ${HIKE_COLUMNS}`,
         [hikerId, destination, route, passagePoints, departureAt, expectedReturnAt]
       );
-      return rows[0];
+      return toRow(rows[0]);
     },
 
     async findById(...args) {
       const { db: exec, args: a } = executorOf(args);
       const { rows } = await exec.query(`SELECT ${HIKE_COLUMNS} FROM hikes h WHERE h.id = $1`, [a[0]]);
-      return rows[0] ?? null;
+      return toRow(rows[0]);
     },
 
     /**
@@ -49,7 +73,7 @@ export function createHikeDao(db) {
          LIMIT 1`,
         [hikerId, departureAt, expectedReturnAt]
       );
-      return rows[0] ?? null;
+      return toRow(rows[0]);
     },
 
     /** The hiker's own hikes, newest departure first. */
@@ -61,7 +85,7 @@ export function createHikeDao(db) {
          ORDER BY h.departure_at DESC, h.id DESC`,
         [a[0]]
       );
-      return rows;
+      return rows.map(toRow);
     },
   };
 }
