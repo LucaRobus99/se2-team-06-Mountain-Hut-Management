@@ -21,7 +21,7 @@ import { createPgliteDb } from '../../src/db/postgres.js';
 const SCRIPTS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../scripts');
 
 const TABLES = [
-  'password_reset_tokens', 'booking_requirements', 'booking_seats', 'bookings',
+  'hikes', 'predefined_hikes', 'password_reset_tokens', 'booking_requirements', 'booking_seats', 'bookings',
   'slot_tables', 'slot_menus', 'slots', 'menus', 'meals', 'dining_tables', 'users',
 ];
 

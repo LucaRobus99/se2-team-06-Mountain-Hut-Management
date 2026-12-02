@@ -8,14 +8,26 @@ import {
   required,
 } from '../utils/validation.js';
 
+/** True when value matches YYYY-MM-DDTHH:MM with a valid calendar date/time pair. */
+export function isValidDeparture(value) {
+  if (typeof value !== 'string') return false;
+  const m = /^\d{4}-\d{2}-\d{2}T(\d{2}:\d{2})$/.exec(value);
+  if (!m) return false;
+  if (!isValidDate(value.slice(0, 10))) return false;
+  return isValidTime(m[1]);
+}
+
+/** Returns true when half-open intervals [aStart, aEnd) and [bStart, bEnd) overlap. */
+export function overlaps(aStart, aEnd, bStart, bEnd) {
+  return aStart < bEnd && bStart < aEnd;
+}
+
 /**
- * MH-20: validation of a planned-hike registration body (contract A of the
- * MH-20 handoff). Every violation is collected and reported in a single
- * 400 with a `details` array, never in stages.
+ * MH-20: validates a planned-hike registration body. All violations are
+ * collected and returned as a single 400 details array, never in stages.
  *
- * Date and time travel as two separate TEXT fields (like slots), so the
- * "return strictly after departure" rule compares the full (date, time)
- * pair lexicographically and spans midnight correctly.
+ * Schema fields (see 01-schema.sql): destination, route, passagePoints
+ * TEXT[], departureAt TEXT 'YYYY-MM-DDTHH:MM', expectedReturnAt TEXT.
  */
 export function validateHikeInput(body = {}) {
   const errors = [];
@@ -23,23 +35,18 @@ export function validateHikeInput(body = {}) {
   const destination = validateNonEmptyText(body.destination, 'destination', errors);
   const routeDescription = validateNonEmptyText(body.routeDescription, 'routeDescription', errors);
 
-  const departureDate = validateDate(body.departureDate, 'departureDate', errors);
-  const departureTime = validateTime(body.departureTime, 'departureTime', errors);
-  const returnDate = validateDate(body.returnDate, 'returnDate', errors);
-  const returnTime = validateTime(body.returnTime, 'returnTime', errors);
+  const departureAt = validateTimestamp(body.departureAt, 'departureAt', errors);
+  const expectedReturnAt = validateTimestamp(body.expectedReturnAt, 'expectedReturnAt', errors);
 
-  if (
-    departureDate && departureTime && returnDate && returnTime &&
-    !isStrictlyAfter(returnDate, returnTime, departureDate, departureTime)
-  ) {
+  if (departureAt && expectedReturnAt && expectedReturnAt <= departureAt) {
     errors.push({
-      field: 'returnTime',
+      field: 'expectedReturnAt',
       rule: 'invalid',
-      message: 'The planned return must be strictly after the planned departure.',
+      message: 'The expected return must be strictly after the planned departure.',
     });
   }
 
-  const passages = validatePassages(body.passages, errors);
+  const passagePoints = validatePassagePoints(body.passagePoints, errors);
 
   if (errors.length > 0) {
     throw invalidFields(errors);
@@ -48,20 +55,10 @@ export function validateHikeInput(body = {}) {
   return {
     destination,
     routeDescription,
-    departureDate,
-    departureTime,
-    returnDate,
-    returnTime,
-    passages,
+    departureAt,
+    expectedReturnAt,
+    passagePoints,
   };
-}
-
-/** True when (returnDate, returnTime) is strictly after (departureDate, departureTime). */
-export function isStrictlyAfter(returnDate, returnTime, departureDate, departureTime) {
-  return (
-    returnDate > departureDate ||
-    (returnDate === departureDate && returnTime > departureTime)
-  );
 }
 
 function validateNonEmptyText(value, field, errors) {
@@ -76,90 +73,40 @@ function validateNonEmptyText(value, field, errors) {
   return value.trim();
 }
 
-function validateDate(value, field, errors) {
+function validateTimestamp(value, field, errors) {
   if (isMissing(value)) {
     errors.push(required(field));
     return null;
   }
-  if (!isValidDate(value)) {
-    errors.push(invalid(field, EXPECTED.date));
-    return null;
-  }
-  return value;
-}
-
-function validateTime(value, field, errors) {
-  if (isMissing(value)) {
-    errors.push(required(field));
-    return null;
-  }
-  if (!isValidTime(value)) {
-    errors.push(invalid(field, EXPECTED.time));
+  if (!isValidDeparture(value)) {
+    errors.push(invalid(field, "a valid timestamp in 'YYYY-MM-DDTHH:MM' format"));
     return null;
   }
   return value;
 }
 
 /**
- * Ordered passage points: an array that may be empty (a route with no
- * intermediate stops). Each item needs a non-empty `name`; `description` is
- * optional. Order is the hiker's own, preserved as-is. A row is a
- * duplicate only when name AND description match (case-insensitive).
+ * Ordered passage points: an optional array of non-empty strings.
+ * The order is the hiker's own and must be preserved; no unique enforcement.
  */
-function validatePassages(value, errors) {
-  if (isMissing(value)) {
-    return [];
-  }
+function validatePassagePoints(value, errors) {
+  if (isMissing(value)) return [];
   if (!Array.isArray(value)) {
-    errors.push(invalid('passages', EXPECTED.array));
+    errors.push(invalid('passagePoints', EXPECTED.array));
     return [];
   }
-
-  const seen = new Set();
   const normalized = [];
-
-  for (const item of value) {
-    if (typeof item !== 'object' || item === null || Array.isArray(item)) {
+  for (let i = 0; i < value.length; i++) {
+    const item = value[i];
+    if (typeof item !== 'string' || item.trim() === '') {
       errors.push({
-        field: 'passages',
+        field: `passagePoints[${i}]`,
         rule: 'invalid',
-        message: 'Each passage point must be an object with a non-empty name.',
+        message: 'Each passage point must be a non-empty string.',
       });
-      continue;
-    }
-
-    let name = null;
-    if (isMissing(item.name)) {
-      errors.push(required('passages[].name'));
-    } else if (typeof item.name !== 'string' || item.name.trim() === '') {
-      errors.push(invalid('passages[].name', EXPECTED.text));
     } else {
-      name = item.name.trim();
+      normalized.push(item.trim());
     }
-
-    let description = null;
-    if (!isMissing(item.description)) {
-      if (typeof item.description !== 'string') {
-        errors.push(invalid('passages[].description', EXPECTED.string));
-      } else {
-        description = item.description.trim() === '' ? null : item.description.trim();
-      }
-    }
-
-    if (name !== null) {
-      const key = `${name.toLowerCase()}\u0000${(description ?? '').toLowerCase()}`;
-      if (seen.has(key)) {
-        errors.push({
-          field: 'passages',
-          rule: 'duplicate',
-          message: 'Duplicate passage points are not allowed.',
-        });
-      }
-      seen.add(key);
-    }
-
-    normalized.push({ name, description });
   }
-
   return normalized;
 }

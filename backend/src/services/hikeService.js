@@ -1,40 +1,45 @@
-import { NotFoundError, UnauthorizedError } from '../errors/AppError.js';
+import { ConflictError, NotFoundError, UnprocessableEntityError, UnauthorizedError } from '../errors/AppError.js';
 import { runInTransaction } from './bookingCore.js';
 import { validateHikeInput } from './hikeValidation.js';
+import { isInPast } from '../utils/hutTime.js';
 import { EXPECTED, invalid, invalidFields, parsePositiveInt } from '../utils/validation.js';
 
 /**
  * MH-20: planned-hike registrations, one hiker at a time.
  *
- * The DAO is ownership-agnostic (contract B.2 of the MH-20 handoff); the
- * service enforces it: a hike that does not exist or belongs to another
- * hiker always reads as a plain 404, never as "exists but not yours".
- * `id`, `hikerId`, `status` and `createdAt` are never taken from the
- * request body: ownership comes from the session, the status is the fixed
- * 'planned' default of the schema and the stamp uses the injected clock.
+ * The DAO is ownership-agnostic: a hike that does not exist or belongs to
+ * another hiker always reads as a plain 404, never as "exists but not yours".
+ * `id`, `hikerId`, `status`, `completedAt` and `createdAt` are never taken
+ * from the request body — ownership comes from the session, timestamps come
+ * from the DB default / injected clock.
  */
-export function createHikeService({ hikeDao, db, now = () => new Date() }) {
+export function createHikeService({ hikeDao, predefinedHikeDao, db, timeZone, now = () => new Date() }) {
   function assertUser(user) {
     if (!user || !user.id) {
       throw new UnauthorizedError('Authentication required.', 'UNAUTHENTICATED');
     }
   }
 
-  /** Response shape of contract C.3: `createdAt` stays internal. */
+  /** Response shape of contract C.3: internal columns stay hidden. */
   function toResponse(hike) {
+    const passages = (hike.passagePoints ?? []).map((point) => ({ name: point }));
     return {
       id: hike.id,
       destination: hike.destination,
       routeDescription: hike.routeDescription,
-      departureDate: hike.departureDate,
-      departureTime: hike.departureTime,
-      returnDate: hike.returnDate,
-      returnTime: hike.returnTime,
-      status: hike.status,
-      passages: (hike.passages ?? []).map((passage) => (passage.description
-        ? { name: passage.name, description: passage.description }
-        : { name: passage.name })),
+      departureDate: hike.departureAt.split('T')[0],
+      departureTime: hike.departureAt.split('T')[1],
+      returnDate: hike.expectedReturnAt.split('T')[0],
+      returnTime: hike.expectedReturnAt.split('T')[1],
+      status: hike.completedAt ? 'completed' : 'planned',
+      passages,
     };
+  }
+
+  /** Splits the combined timestamp back into date + time for `isInPast`. */
+  function splitTimestamp(ts) {
+    const [date, time] = ts.split('T');
+    return { date, time };
   }
 
   return {
@@ -43,18 +48,32 @@ export function createHikeService({ hikeDao, db, now = () => new Date() }) {
       assertUser(user);
       const data = validateHikeInput(body);
 
+      // Professore: no deadline, but it must be before the hike begins.
+      const { date: depDate, time: depTime } = splitTimestamp(data.departureAt);
+      if (isInPast(depDate, depTime, { timeZone, now: now() })) {
+        throw new UnprocessableEntityError('Hike departure is in the past.', 'HIKE_TOO_LATE');
+      }
+
       const created = await runInTransaction(db, async (tx) => {
+        // Check for overlap with any active hike of this hiker.
+        const existing = await hikeDao.findOverlappingActive(tx, user.id, data.departureAt, data.expectedReturnAt);
+        if (existing) {
+          throw new ConflictError('Hike time overlaps with an existing registration.', 'HIKE_OVERLAP');
+        }
         return hikeDao.createHike(tx, {
-          ...data,
           hikerId: user.id,
-          createdAt: now().toISOString(),
+          destination: data.destination,
+          route: data.routeDescription,
+          departureAt: data.departureAt,
+          expectedReturnAt: data.expectedReturnAt,
+          passagePoints: data.passagePoints,
         });
       });
 
       return toResponse(created);
     },
 
-    /** MH-20-05: the current hiker's registrations, newest first. */
+    /** MH-20-05: the current hiker's registrations, newest departure first. */
     async listMyHikes(user) {
       assertUser(user);
       const hikes = await hikeDao.listByHiker(user.id);
@@ -79,12 +98,12 @@ export function createHikeService({ hikeDao, db, now = () => new Date() }) {
 
     /** MH-20-04: read-only catalogue of predefined hikes; no CRUD by design. */
     async listCatalogue() {
-      const items = await hikeDao.listCatalogue();
+      const items = await predefinedHikeDao.listAll();
       return items.map((item) => ({
         id: item.id,
         destination: item.destination,
-        routeDescription: item.routeDescription,
-        passages: toResponse({ passages: item.passages }).passages,
+        routeDescription: item.routeDescription ?? item.route,
+        passages: (item.passagePoints ?? item.passage_points ?? []).map((point) => ({ name: point })),
       }));
     },
   };

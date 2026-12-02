@@ -23,6 +23,7 @@ import { createMenuService } from './services/menuService.js';
 import { createSlotMenuService } from './services/slotMenuService.js';
 import { createMenuRouter, createSlotMenuRouter } from './routes/menuRoutes.js';
 import { createHikeDao } from './dao/hikeDao.js';
+import { createPredefinedHikeDao } from './dao/predefinedHikeDao.js';
 import { createHikeService } from './services/hikeService.js';
 import { createHikeRouter } from './routes/hikeRoutes.js';
 import { configurePassport } from './auth/passport.js';
@@ -51,6 +52,7 @@ export function createApp({ db, timeZone = config.hutTimeZone, now = () => new D
   const mealDao = createMealDao(db);
   const slotMenuDao = createSlotMenuDao(db);
   const hikeDao = createHikeDao(db);
+  const predefinedHikeDao = createPredefinedHikeDao(db);
 
   // Passport local strategy + Express session (cookie `sid`).
   const auth = configurePassport({ userDao });
@@ -88,7 +90,7 @@ export function createApp({ db, timeZone = config.hutTimeZone, now = () => new D
   });
   const menuService = createMenuService({ menuDao, mealDao, db });
   const slotMenuService = createSlotMenuService({ slotMenuDao, menuService, db, timeZone, now });
-  const hikeService = createHikeService({ hikeDao, db, now });
+  const hikeService = createHikeService({ hikeDao, predefinedHikeDao, db, timeZone, now });
 
   // Health check
   app.use('/api/health', createHealthRouter(db));
