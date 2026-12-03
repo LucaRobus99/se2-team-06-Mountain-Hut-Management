@@ -208,8 +208,8 @@ describe('LoginPage Component Integration Tests', () => {
     expect(await screen.findByText('Staff Dashboard')).toBeInTheDocument();
   });
 
-  it('redirects already authenticated user and shows loading spinner while loadingAuth is true', () => {
-    const { rerender } = render(
+  it('redirects already authenticated user and shows loading spinner while loadingAuth is true', async () => {
+    const tree = () => (
       <MemoryRouter initialEntries={[{ pathname: '/login', state: { from: '/book' } }]}>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
@@ -217,8 +217,19 @@ describe('LoginPage Component Integration Tests', () => {
         </Routes>
       </MemoryRouter>
     );
-    // Inizializziamo un wrapper per testare loadingAuth e user già presente
-    void rerender;
+
+    // While the session is still being checked: spinner, form locked, no redirect.
+    useAuth.mockReturnValue({ user: null, loadingAuth: true, signIn: vi.fn() });
+    const { rerender } = render(tree());
+    expect(screen.getByRole('button', { name: /signing in/i })).toBeDisabled();
+    expect(screen.getByLabelText(/email/i)).toBeDisabled();
+    expect(screen.getByLabelText(/^password$/i)).toBeDisabled();
+    expect(screen.queryByText('Availability Route')).not.toBeInTheDocument();
+
+    // Session resolves to a signed-in hiker who came from /book: sent to Availability.
+    useAuth.mockReturnValue({ user: { id: 1, role: 'hiker' }, loadingAuth: false, signIn: vi.fn() });
+    rerender(tree());
+    expect(await screen.findByText('Availability Route')).toBeInTheDocument();
   });
   
 });

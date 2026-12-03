@@ -1,4 +1,5 @@
 import { ForbiddenError } from '../errors/AppError.js';
+import { trimTrailingSlashes } from '../utils/strings.js';
 
 /**
  * MH-07: while `passwordChangeRequired` is true, only the endpoints needed to
@@ -23,7 +24,7 @@ export function createRequirePasswordChange({ allowedPaths = PASSWORD_CHANGE_ALL
       return next();
     }
 
-    const path = (req.originalUrl || req.url || '').split('?')[0].replace(/\/+$/, '') || '/';
+    const path = trimTrailingSlashes((req.originalUrl || req.url || '').split('?')[0]) || '/';
 
     if (allowedPaths.has(path)) {
       return next();

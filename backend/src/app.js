@@ -34,6 +34,8 @@ import { config } from './config/config.js';
 
 export function createApp({ db, timeZone = config.hutTimeZone, now = () => new Date(), emailService: injectedEmailService = null }) {
   const app = express();
+  // Do not advertise the framework/version in responses (Sonar S5689).
+  app.disable('x-powered-by');
 
   // In Docker the frontend's nginx forwards /api from the private network.
   // Trust only private/loopback proxies, so req.secure and the client IP come
