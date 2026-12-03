@@ -84,7 +84,7 @@ export function StaffMenuEditor({ initial = null, fixedMeal = null, onSave, onCa
       }
     } catch (err) { setError(err.message); return; }
     finally { lock.current = false; setBusy(false); }
-    if (draft) { save(); return; }
+    if (draft) { await save(); return; }
     setConfirm(true);
   }
   async function save() {
@@ -122,7 +122,7 @@ export function StaffMenuEditor({ initial = null, fixedMeal = null, onSave, onCa
                 <div><dt>Course heading</dt><dd><code>**STARTERS**</code><span>Use bold uppercase headings.</span></dd></div>
                 <div><dt>Dish name</dt><dd><code>- Cured meat selection</code><span>Use one bullet per dish; bullets are hidden in the menu.</span></dd></div>
                 <div><dt>Ingredients or notes</dt><dd><code>{'  - *Speck, salami and mountain cheese*'}</code><span>Use Sub-item and Italic to keep details close to the dish.</span></dd></div>
-                <div><dt>Editing comment</dt><dd><code>// Your note</code><span>Comments stay in the editor and are not saved to the menu.</span></dd></div>
+                <div><dt>Editing comment</dt><dd><code>{'// Your note'}</code><span>Comments stay in the editor and are not saved to the menu.</span></dd></div>
               </dl>
             </section>}
             <textarea ref={editor} disabled={busy} aria-label="Menu content" value={text} onChange={e => setText(e.target.value)} placeholder={menuExample} />
