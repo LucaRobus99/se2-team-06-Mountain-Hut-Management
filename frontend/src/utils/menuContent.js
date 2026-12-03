@@ -12,7 +12,8 @@ export function menuToHtml(text) {
   for (const line of lines) {
     // Editing-only notes must never reach the preview or persisted HTML.
     if (line.trimStart().startsWith('//')) continue;
-    const match = /^( *)([-*]|\d+\.)\s+(.+)$/.exec(line);
+    // One \s, then trim: /\s+(.+)$/ backtracks on long runs of spaces (Sonar S8786).
+    const match = /^( *)([-*]|\d+\.)\s(.+)$/.exec(line);
     if (!match) {
       stack.length = 0;
       if (line.trim()) root.push({ text: line, paragraph: true });
@@ -30,7 +31,8 @@ export function menuToHtml(text) {
       parent.push(node);
       stack.push({ depth, node });
     }
-    stack.at(-1).node.items.push({ text: match[3], children: [] });
+    // A rest made only of spaces keeps its last one, as the old regex did.
+    stack.at(-1).node.items.push({ text: match[3].trimStart() || match[3].slice(-1), children: [] });
   }
   function render(nodes) {
     return nodes.map(node => node.paragraph ? `<p>${inline(node.text)}</p>` :

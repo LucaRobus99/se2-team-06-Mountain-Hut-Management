@@ -13,4 +13,12 @@ describe('menu formatting', () => {
     expect(menuToHtml('  // Only an editing note')).toBe('');
   });
   it('handles empty content', () => expect(menuToHtml(' \n')).toBe(''));
+  it('ignores extra spaces after the list marker', () => {
+    expect(menuToHtml('-    Polenta\n1.\tBread')).toBe('<ul><li>Polenta</li></ul><ol><li>Bread</li></ol>');
+  });
+  it('stays fast on a long run of spaces after a marker (Sonar S8786)', () => {
+    const start = Date.now();
+    menuToHtml(`-${' '.repeat(50_000)}`);
+    expect(Date.now() - start).toBeLessThan(200);
+  });
 });

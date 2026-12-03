@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { ValidationError } from '../errors/AppError.js';
 import { EXPECTED, invalid, invalidFields, isValidEmail } from '../utils/validation.js';
 import { hashPassword, hashToken } from './password.js';
+import { trimTrailingSlashes } from '../utils/strings.js';
 
 /** #44: the reset link is valid for 24 hours. */
 export const PASSWORD_RESET_TTL_MS = 24 * 60 * 60 * 1000;
@@ -26,7 +27,7 @@ export function createPasswordResetService({
   tokenTtlMs = PASSWORD_RESET_TTL_MS,
 } = {}) {
   function resetUrlFor(token) {
-    const base = String(appBaseUrl).replace(/\/+$/, '');
+    const base = trimTrailingSlashes(appBaseUrl);
     return `${base}/reset-password?token=${encodeURIComponent(token)}`;
   }
 
