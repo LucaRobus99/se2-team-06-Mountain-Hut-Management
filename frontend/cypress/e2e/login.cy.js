@@ -1,5 +1,5 @@
 describe('Mountain Hut - Login Flow', () => {
-  
+
   it('should allow a user to log in with valid credentials and redirect to the dashboard', () => {
     // 1. Visit the login page
     cy.visit('/login');
@@ -14,8 +14,13 @@ describe('Mountain Hut - Login Flow', () => {
     // 4. Verify that the user is redirected away from the login page
     cy.url().should('not.include', '/login');
 
-    // 5. Verify that a post-login element is visible (e.g., logout, dashboard, or user profile)
-    cy.contains(/logout|dashboard|welcome|profilo|hiker/i).should('be.visible');
+    // Verify the authenticated account, including the collapsed responsive navbar.
+    cy.get('#edelweiss-account').should('exist');
+    cy.get('button.eh-nav-toggle').then(($toggle) => {
+      if ($toggle.is(':visible') && $toggle.attr('aria-expanded') !== 'true') cy.wrap($toggle).click();
+    });
+    cy.get('#edelweiss-account').should('be.visible').click();
+    cy.contains('.dropdown-item', 'My Account').should('be.visible');
   });
 
 });

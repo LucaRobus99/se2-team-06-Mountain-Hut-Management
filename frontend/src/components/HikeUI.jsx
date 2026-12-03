@@ -1,11 +1,11 @@
 import { Link } from 'react-router';
-import hero from '../assets/edelweiss-booking-background.jpg';
+import hero from '../assets/edelweiss-booking-background.png';
 import '../styles/account-bookings.css';
 import '../styles/hikes.css';
 
 const paths = {
   mountain: 'M2 20 9 5l5 8 3-5 5 12H2Z M6 12l3 2 3-2',
-  route: 'M6 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM18 15a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM9 6h7a4 4 0 0 1 0 8H8a4 4 0 0 0 0 8h4',
+  route: 'M6 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM18 15a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM9 6h7a3 3 0 0 1 0 6H8a3 3 0 0 0 0 6h7',
   clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 7v5l4 2',
   sunrise: 'M3 19h18M5 15h14M8 15a4 4 0 0 1 8 0M12 3v4M3 8l3 3M21 8l-3 3',
   sunset: 'M3 19h18M5 15h14M8 15a4 4 0 0 1 8 0M12 3v5M9 5l3 3 3-3',
@@ -25,7 +25,7 @@ export function HikeHero({ title, subtitle, eyebrow = 'YOUR ALPINE JOURNEY' }) {
 }
 export function HikeBack() { return <Link className="eh-hike-back" to="/my-hikes"><HikeIcon name="back" /> Back to My Hikes</Link>; }
 export function HikeSection({ title, subtitle, icon, children }) {
-  return <section className="eh-hike-panel"><div className="eh-hike-section-head"><span className="eh-hike-icon-tile"><HikeIcon name={icon} /></span><div><h2>{title}</h2><p>{subtitle}</p></div></div>{children}</section>;
+  return <section className="eh-hike-panel"><div className="eh-hike-section-head">{icon && <span className="eh-hike-icon-tile"><HikeIcon name={icon} /></span>}<div><h2>{title}</h2><p>{subtitle}</p></div></div>{children}</section>;
 }
 export function HikeError({ message, retry }) {
   return <div className="eh-hike-error" role="alert"><HikeIcon name="info" /><div>{message}{retry && <button className="eh-hike-retry" type="button" onClick={retry}>Try again</button>}</div></div>;
