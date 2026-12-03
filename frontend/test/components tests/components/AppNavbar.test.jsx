@@ -187,14 +187,24 @@ describe('AppNavbar Component Integration Tests', () => {
     );
 
     const toggleButton = container.querySelector('.eh-nav-toggle');
+    const navigation = container.querySelector('#edelweiss-navigation');
+
     expect(toggleButton).toBeInTheDocument();
     expect(toggleButton).toHaveClass('collapsed');
+    expect(toggleButton).toHaveAttribute('aria-expanded', 'false');
+    expect(navigation).not.toHaveClass('show');
 
     await user.click(toggleButton);
+
     expect(toggleButton).not.toHaveClass('collapsed');
+    expect(toggleButton).toHaveAttribute('aria-expanded', 'true');
+    expect(navigation).toHaveClass('show');
 
     await user.click(screen.getByText('External link'));
+
     expect(toggleButton).toHaveClass('collapsed');
+    expect(toggleButton).toHaveAttribute('aria-expanded', 'false');
+    expect(navigation).not.toHaveClass('show');
   });
 
   it('should not render role-specific or auth actions while loadingAuth is true', () => {
