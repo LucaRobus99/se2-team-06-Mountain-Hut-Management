@@ -10,6 +10,7 @@ import AvailabilityPage from './pages/AvailabilityPage.jsx';
 import BookingPage from './pages/BookingPage.jsx';
 import MyHikesPage from './pages/MyHikesPage.jsx';
 import RegisterHikePage from './pages/RegisterHikePage.jsx';
+import HikeConfirmationPage from './pages/HikeConfirmationPage.jsx';
 import MyBookingsPage from './pages/MyBookingsPage.jsx';
 import MyAccountPage from './pages/MyAccountPage.jsx';
 import SlotManagementPage from './pages/SlotManagementPage.jsx';
@@ -62,6 +63,7 @@ export default function App() {
           <Route path="my-bookings" element={<MyBookingsPage />} />
           <Route path="my-hikes" element={<MyHikesPage />} />
           <Route path="my-hikes/new" element={<RegisterHikePage />} />
+          <Route path="my-hikes/confirmation/:hikeId" element={<HikeConfirmationPage />} />
           <Route path="my-account" element={<MyAccountPage />} />
         </Route>
         <Route path="find-us" element={<AboutPage />} />

@@ -1,4 +1,4 @@
-export const emptyHike = () => ({ destination: '', routeDescription: '', departureDate: '', departureTime: '', returnDate: '', returnTime: '', passages: [] });
+export const emptyHike = () => ({ destination: '', departureLocation: '', routeDescription: '', departureDate: '', departureTime: '', returnDate: '', returnTime: '', passages: [] });
 export function hutDateTime(now = new Date()) {
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Europe/Rome', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
@@ -13,18 +13,28 @@ export function validDate(value) {
 const validTime = value => /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
 export function validateHike(draft, now = new Date()) {
   const errors = {};
-  for (const field of ['destination', 'routeDescription']) if (!draft[field].trim()) errors[field] = 'This field is required.';
+  for (const field of ['departureLocation', 'destination', 'routeDescription']) if (!draft[field].trim()) errors[field] = 'This field is required.';
+  if (draft.destination.trim().length > 100) errors.destination = 'Use at most 100 characters.';
   for (const field of ['departureDate', 'returnDate']) if (!validDate(draft[field])) errors[field] = 'Choose a valid date.';
   for (const field of ['departureTime', 'returnTime']) if (!validTime(draft[field])) errors[field] = 'Choose a valid time.';
   if (validDate(draft.departureDate) && draft.departureDate < hutDateTime(now).slice(0, 10)) errors.departureDate = 'The planned departure date cannot be in the past.';
   if (validDate(draft.departureDate) && validDate(draft.returnDate) && draft.returnDate < draft.departureDate) errors.returnDate = 'The return date cannot be before the departure date.';
   if (!errors.departureDate && !errors.departureTime && `${draft.departureDate}T${draft.departureTime}` <= hutDateTime(now)) errors.departureTime = 'The planned departure must be in the future.';
   if (!errors.departureDate && !errors.returnDate && !errors.returnTime && validTime(draft.departureTime) && `${draft.returnDate}T${draft.returnTime}` <= `${draft.departureDate}T${draft.departureTime}`) errors.returnTime = 'The expected return must be after the planned departure.';
+  draft.passages.forEach((point, index) => {
+    if (!point.name.trim()) errors[`passages.${index}.name`] = 'Enter a name for this passage point.';
+  });
   return errors;
 }
 export function hikePayload(draft) {
-  const { destination, routeDescription, departureDate, departureTime, returnDate, returnTime, passages } = draft;
-  return { destination: destination.trim(), routeDescription: routeDescription.trim(), departureDate, departureTime, returnDate, returnTime, passages: passages.map(p => ({ name: p.name.trim(), ...(p.description?.trim() ? { description: p.description.trim() } : {}) })) };
+  const { destination, departureLocation, routeDescription, departureDate, departureTime, returnDate, returnTime, passages } = draft;
+  return {
+    destination: destination.trim(),
+    routeDescription: departureLocation?.trim() ? `Departure location: ${departureLocation.trim()}\n\n${routeDescription.trim()}` : routeDescription.trim(),
+    departureAt: `${departureDate}T${departureTime}`,
+    expectedReturnAt: `${returnDate}T${returnTime}`,
+    passagePoints: passages.map(point => point.name.trim()),
+  };
 }
 export function readableHikeDate(date) {
   return validDate(date) ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`)) : 'Not selected';
@@ -36,9 +46,20 @@ export function overlappingHike(draft, hikes) {
   const start = `${draft.departureDate}T${draft.departureTime}`;
   const end = `${draft.returnDate}T${draft.returnTime}`;
   if (end <= start) return null;
-  return hikes.find(hike => start < `${hike.returnDate}T${hike.returnTime}` && `${hike.departureDate}T${hike.departureTime}` < end) || null;
+  return hikes.find(hike => !['completed', 'cancelled'].includes(hike.status) && start < `${hike.returnDate}T${hike.returnTime}` && `${hike.departureDate}T${hike.departureTime}` < end) || null;
 }
 export function liveHikeErrors(draft, touched, attempted, now = new Date()) {
   const validation = validateHike(draft, now);
-  return Object.fromEntries(Object.entries(validation).filter(([field]) => attempted || touched[field] || Boolean(draft[field])));
+  return Object.fromEntries(Object.entries(validation).filter(([field]) => attempted || touched[field] || Boolean(draft[field]) || field.startsWith('passages.')));
+}
+
+// Translate the backend write-contract field names to the form controls.
+export function hikeFieldErrors(details = []) {
+  const errors = {};
+  for (const { field, message } of details) {
+    const point = /^passagePoints\[(\d+)\]$/.exec(field);
+    const key = point ? `passages.${point[1]}.name` : ({ departureAt: 'departureTime', expectedReturnAt: 'returnTime', passagePoints: 'passages' })[field] || field;
+    errors[key] = message;
+  }
+  return errors;
 }

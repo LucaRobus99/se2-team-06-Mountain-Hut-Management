@@ -26,3 +26,7 @@ export async function listHikes(signal) {
   if (!Array.isArray(body)) throw new Error('Invalid hike list received.');
   return body;
 }
+
+export function getHike(id, signal) {
+  return request(`/api/hikes/${encodeURIComponent(id)}`, { signal });
+}
