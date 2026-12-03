@@ -186,10 +186,15 @@ describe('AppNavbar Component Integration Tests', () => {
 
     // Simulate clicking the mobile menu toggle button
     const toggleButton = container.querySelector('.eh-nav-toggle');
-    if (toggleButton) {
-      await user.click(toggleButton);
-      // Route change triggers the useEffect that collapses the menu back to false
-    }
+    const navigation = container.querySelector('#edelweiss-navigation');
+    expect(toggleButton).toHaveAttribute('aria-expanded', 'false');
+    expect(navigation).not.toHaveClass('show');
+    await user.click(toggleButton);
+    expect(toggleButton).toHaveAttribute('aria-expanded', 'true');
+    expect(navigation).toHaveClass('show');
+    await user.click(screen.getByRole('link', { name: /^menu$/i }));
+    expect(toggleButton).toHaveAttribute('aria-expanded', 'false');
+    expect(navigation).not.toHaveClass('show');
   });
 
   it('should not render role-specific or auth actions while loadingAuth is true', () => {

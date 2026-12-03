@@ -193,3 +193,69 @@
   .eh-hike-form-grid { grid-template-areas:'fields' 'recap' 'actions'; grid-template-rows:auto auto auto; }
   .eh-hike-form-grid > .eh-hike-summary { position:static; }
 }
+
+/* MH-20: compact catalogue entry point and independent side drawer. */
+.eh-hike-browse { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:1rem; background:#edf2e8; border-radius:.75rem; padding:1rem;  margin-top:-10px; margin-bottom:1.2rem; }
+.eh-hike-browse > div:first-child { flex:1 1 190px; min-width:0; }
+.eh-hike-browse h3 { font:700 1.15rem/1.35 Georgia,serif; color:#294b36; margin:0 0 .25rem; overflow-wrap:anywhere; }
+.eh-hike-browse small { color:#657269; font-size:.7rem; letter-spacing:.06em; font-weight:650; position:relative; top:-7px;}
+.eh-hike-browse p { margin:0; color:#657269; font-size:.9rem; }
+.eh-hike-browse-actions { display:grid; gap:.45rem; justify-items:start; }
+.eh-hike-custom-link { border:0; background:none; color:#526759; text-decoration:underline; font-size:.85rem; padding:.2rem 0; }
+.eh-hike-drawer.offcanvas { --bs-offcanvas-width:min(100vw, 520px); background:#fffdfa; color:#294b36; }
+.eh-hike-drawer .offcanvas-header { background:#294b36; color:#fffdfa; padding:1.5rem; align-items:flex-start; }
+.eh-hike-drawer .offcanvas-header .btn-close { filter:invert(1); opacity:.85; }
+.eh-hike-drawer .offcanvas-title { font:700 1.8rem/1.25 Georgia,serif; color:#fffdfa; }
+.eh-hike-drawer .offcanvas-header p { color:#e0e8df; margin:.35rem 0 0; font-size:.9rem; }
+.eh-hike-drawer .offcanvas-header .eh-hike-drawer-eyebrow { font-size:.72rem; letter-spacing:.08em; margin:0 0 .35rem; }
+.eh-hike-drawer .offcanvas-body { padding:1.25rem; }
+.eh-hike-search-label { display:block; font-size:.85rem; font-weight:600; margin-bottom:.35rem; }
+.eh-hike-search { width:100%; padding:.75rem; border:1px solid #d5d9d0; border-radius:.55rem; background:white; color:#294b36; }
+.eh-hike-catalogue { display:grid; gap:.8rem; margin-top:1rem; }
+.eh-hike-catalogue-card { display:grid; gap:.75rem; border:1px solid #dedfd4; border-radius:.75rem; padding:1rem; background:#fffdfa; overflow-wrap:anywhere; }
+.eh-hike-catalogue-card.is-selected { background:#f0f5eb; border-color:#819881; }
+.eh-hike-catalogue-card h4 { font:700 1.2rem Georgia,serif; margin:0; color:#294b36; }
+.eh-hike-catalogue-heading { margin-bottom:.75rem; }
+.eh-hike-catalogue-heading small { font-size:.72rem; font-weight:600; }
+.eh-hike-catalogue-details { display:grid; gap:.45rem; margin:0; }
+.eh-hike-catalogue-details > div { display:grid; grid-template-columns:minmax(7.5rem, 40%) minmax(0, 1fr); gap:.5rem; align-items:baseline; }
+.eh-hike-catalogue-details dt { font-size:.82rem; font-weight:600; color:#526459; }
+.eh-hike-catalogue-details dd { margin:0; font-size:.88rem; color:#354f3e; }
+.eh-hike-catalogue-card p { margin:.35rem 0; color:#354f3e; }
+.eh-hike-catalogue-card small { display:block; color:#657269; }
+.eh-hike-catalogue-card button { justify-self:end; }
+.eh-hike-catalogue-card .eh-hike-catalogue-duration { color:#6b7069; }
+.eh-hike-drawer-note { margin:1rem 0 0; color:#657269; font-size:.85rem; line-height:1.55; }
+.eh-hike-duration-hint { display:flex; align-items:flex-start; gap:.55rem; color:#6b7069; font-size:.9rem; line-height:1.55; margin:0 0 1rem; }
+.eh-hike-duration-hint > svg { flex:none; margin-top:.15rem; color:inherit; }
+.eh-hike-duration-hint p { margin:0; color:inherit; }
+.eh-hike-duration-hint p + p { margin-top:.2rem; }
+.eh-hike-schedule--return .eh-hike-advice { margin:.85rem 0 0; }
+
+/* Equal-sized actions in My Hikes details only. */
+.eh-hike-saved-details .eh-edit-actions > :is(.eh-hike-secondary, .eh-edit-cancel) {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  box-sizing:border-box;
+  flex:0 0 180px;
+  width:180px;
+  max-width:100%;
+  min-width:0;
+  min-height:48px;
+  padding:.75rem 1rem;
+  font:700 .9rem/1.3 system-ui,sans-serif;
+  text-align:center;
+  white-space:normal;
+}
+@media (max-width:640px) {
+  .eh-hike-saved-details .eh-edit-actions {
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    align-items:stretch;
+  }
+  .eh-hike-saved-details .eh-edit-actions > :is(.eh-hike-secondary, .eh-edit-cancel) {
+    width:100%;
+    padding:.65rem .45rem;
+  }
+}
