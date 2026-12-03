@@ -114,7 +114,7 @@ export default function AvailabilityPage() {
     if (params.has('date')) {
       // This runs on initial load AND internal navigation/back/forward when
       // search parameters change, not just once when the component mounts.
-      performSearch(next);
+      void performSearch(next);
     } else {
       searched.current = false;
       setResult(null);

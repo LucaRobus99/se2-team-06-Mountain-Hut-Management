@@ -15,7 +15,7 @@ const photoAssets = import.meta.glob('../assets/slot-photos/*.webp', {
 function gallery(meal, preferred) {
   const remaining = Object.keys(photoAssets)
     .filter(path => path.split('/').pop().startsWith(meal + '-'))
-    .sort()
+    .sort((a, b) => a.localeCompare(b))
     .map(path => photoAssets[path]);
   return [...new Set([...preferred, ...remaining])];
 }

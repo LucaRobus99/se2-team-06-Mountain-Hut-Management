@@ -1,5 +1,6 @@
 import Mailgun from 'mailgun.js';
 import FormData from 'form-data';
+import { trimTrailingSlashes } from '../utils/strings.js';
 
 export function createEmailService({
   apiKey = null,
@@ -19,7 +20,7 @@ export function createEmailService({
   // Keep a safety margin and trim only the email copy of requirements.
   maxVariablesBytes = 12000,
 } = {}) {
-  const configuredUrl = url ? String(url).trim().replace(/\/+$/, '') : null;
+  const configuredUrl = url ? trimTrailingSlashes(String(url).trim()) : null;
   const alternateUrl = configuredUrl?.includes('eu.mailgun.net')
     ? 'https://api.mailgun.net'
     : 'https://api.eu.mailgun.net';

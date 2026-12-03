@@ -15,6 +15,7 @@ const { createApp } = await import('../src/app.js');
 const db = createDb({ memory: true });
 await db.ready();
 const app = express();
+app.disable('x-powered-by');
 // Specs call this first and stop unless it answers, so they never run against a real database.
 app.get('/api/e2e', (_req, res) => res.json({ isolated: true }));
 app.use(createApp({ db }));
