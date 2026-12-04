@@ -9,10 +9,10 @@ const mockCreateFn = vi.fn();
 vi.mock('mailgun.js', () => {
   return {
     default: class MockMailgun {
-      client() {
+      client({ url }) {
         return {
           messages: {
-            create: (...args) => mockCreateFn(...args),
+            create: (...args) => mockCreateFn(url, ...args),
           },
         };
       }
@@ -65,7 +65,7 @@ describe('emailService - Black-Box Tests', () => {
       expect(mockCreateFn).not.toHaveBeenCalled();
     });
 
-    it('should successfully send confirmation when recipient is passed as a string', async () => {
+    it('should successfully send confirmation with expected Mailgun message payload', async () => {
       const service = createEmailService({
         apiKey: 'key-123',
         domain: 'example.com',
@@ -85,6 +85,21 @@ describe('emailService - Black-Box Tests', () => {
 
       expect(result).toEqual({ id: 'msg-default', message: 'Queued. Thank you.' });
       expect(mockCreateFn).toHaveBeenCalledTimes(1);
+      const [, domain, msgData] = mockCreateFn.mock.calls[0];
+      expect(domain).toBe('example.com');
+      expect(msgData).toMatchObject({
+        from: 'Custom <from@hut.com>',
+        to: ['mario@example.com'],
+        subject: 'Booking confirmation',
+        template: 'booking-confirmation',
+        't:text': 'yes',
+      });
+      const vars = JSON.parse(msgData['h:X-Mailgun-Variables']);
+      expect(vars).toMatchObject({
+        name: 'Mario Rossi',
+        booking_id: 100,
+        guests: 2,
+      });
     });
 
     it('should successfully parse recipient and fields when passed as a single object', async () => {
@@ -104,21 +119,59 @@ describe('emailService - Black-Box Tests', () => {
 
       const result = await service.sendBookingConfirmation(payload);
       expect(result).toEqual({ id: 'msg-default', message: 'Queued. Thank you.' });
+      expect(mockCreateFn.mock.calls[0][2].to).toEqual(['guest@example.com']);
     });
 
-    it('should propagate permanent Mailgun errors (4xx) without hanging', async () => {
+    it('should retry transient errors and succeed, while failing immediately on permanent 4xx errors', async () => {
+      const transientErr = Object.assign(new Error('Service Unavailable'), { status: 503 });
+      mockCreateFn
+        .mockRejectedValueOnce(transientErr)
+        .mockResolvedValueOnce({ id: 'msg-retry-ok' });
+
+      const retryService = createEmailService({
+        apiKey: 'key-123',
+        domain: 'example.com',
+        retryDelaysMs: [0, 0],
+      });
+
+      const okRes = await retryService.sendBookingConfirmation('test@example.com', { name: 'Test' });
+      expect(okRes).toEqual({ id: 'msg-retry-ok' });
+      expect(mockCreateFn).toHaveBeenCalledTimes(2);
+
+      mockCreateFn.mockReset();
       const permError = Object.assign(new Error('Bad Request'), { status: 400 });
       mockCreateFn.mockRejectedValueOnce(permError);
 
-      const service = createEmailService({
+      const permService = createEmailService({
         apiKey: 'key-123',
         domain: 'example.com',
         retryDelaysMs: [0],
       });
 
       await expect(
-        service.sendBookingConfirmation('test@example.com', { name: 'Test' })
+        permService.sendBookingConfirmation('test@example.com', { name: 'Test' })
       ).rejects.toThrow('Bad Request');
+      expect(mockCreateFn).toHaveBeenCalledTimes(1);
+    });
+
+    it('should fall back to the alternate region when primary region returns 401 or 404', async () => {
+      const regionErr = Object.assign(new Error('Unauthorized'), { status: 401 });
+      mockCreateFn
+        .mockRejectedValueOnce(regionErr)
+        .mockResolvedValueOnce({ id: 'msg-eu-ok' });
+
+      const service = createEmailService({
+        apiKey: 'key-123',
+        domain: 'example.com',
+        url: 'https://api.mailgun.net',
+        retryDelaysMs: [0],
+      });
+
+      const res = await service.sendBookingConfirmation('test@example.com', { name: 'Test' });
+      expect(res).toEqual({ id: 'msg-eu-ok' });
+      expect(mockCreateFn).toHaveBeenCalledTimes(2);
+      expect(mockCreateFn.mock.calls[0][0]).toBe('https://api.mailgun.net');
+      expect(mockCreateFn.mock.calls[1][0]).toBe('https://api.eu.mailgun.net');
     });
   });
 
@@ -126,20 +179,26 @@ describe('emailService - Black-Box Tests', () => {
     it('should successfully send updated (modification) and cancelled booking emails', async () => {
       const service = createEmailService({ apiKey: 'key-123', domain: 'example.com' });
 
-      const updatedRes = await service.sendBookingEmail('updated', 'mario@example.com', {
+      await service.sendBookingEmail('updated', 'mario@example.com', {
         name: 'Mario',
         booking_id: 100,
       });
-      expect(updatedRes).toBeDefined();
+      expect(mockCreateFn.mock.calls[0][2]).toMatchObject({
+        subject: 'Booking modification confirmed',
+        template: 'booking-modification',
+      });
 
-      const cancelledRes = await service.sendBookingEmail('cancelled', 'mario@example.com', {
+      await service.sendBookingEmail('cancelled', 'mario@example.com', {
         name: 'Mario',
         booking_id: 100,
       });
-      expect(cancelledRes).toBeDefined();
+      expect(mockCreateFn.mock.calls[1][2]).toMatchObject({
+        subject: 'Booking cancelled',
+        template: 'booking-cancelled',
+      });
     });
 
-    it('should handle large party_requirements payloads without failing delivery', async () => {
+    it('should trim large party_requirements and mark party_requirements_truncated', async () => {
       const service = createEmailService({
         apiKey: 'key-123',
         domain: 'example.com',
@@ -159,6 +218,9 @@ describe('emailService - Black-Box Tests', () => {
 
       expect(res).toBeDefined();
       expect(mockCreateFn).toHaveBeenCalledTimes(1);
+      const vars = JSON.parse(mockCreateFn.mock.calls[0][2]['h:X-Mailgun-Variables']);
+      expect(vars.party_requirements_truncated).toBe(true);
+      expect(vars.party_requirements.length).toBeLessThan(largeRequirements.length);
     });
 
     it('should throw an Error when an unknown booking email kind is requested', async () => {
@@ -182,16 +244,25 @@ describe('emailService - Black-Box Tests', () => {
       expect(result).toEqual({ skipped: true });
     });
 
-    it('should successfully send password reset email when valid parameters are provided', async () => {
-      const service = createEmailService({ apiKey: 'key-123', domain: 'example.com' });
+    it('should successfully send password reset email and propagate errors on failure', async () => {
+      const service = createEmailService({
+        apiKey: 'key-123',
+        domain: 'example.com',
+        retryDelaysMs: [0],
+      });
+
       const result = await service.sendPasswordReset({
         to: 'mario@example.com',
         name: 'Mario Rossi',
         resetUrl: 'https://hut.test/reset?token=abc',
         expiresInHours: 24,
       });
-
       expect(result).toBeDefined();
+
+      mockCreateFn.mockRejectedValueOnce(new Error('Mailgun error'));
+      await expect(
+        service.sendPasswordReset({ to: 'mario@example.com', resetUrl: 'https://hut.test/reset' })
+      ).rejects.toThrow('Mailgun error');
     });
   });
 
@@ -231,6 +302,37 @@ describe('emailService - Black-Box Tests', () => {
       expect(status.enabled).toBe(true);
       expect(status.templates).toHaveLength(4);
       expect(status.templates.every((t) => t.ok && t.active === 'v1')).toBe(true);
+    });
+
+    it('should mark template as not ok when no active version exists or region returns 404', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi
+          .fn()
+          .mockResolvedValueOnce({
+            ok: true,
+            status: 200,
+            json: async () => ({ template: { versions: [{ tag: 'v1', active: false }] } }),
+          })
+          .mockResolvedValue({
+            ok: false,
+            status: 404,
+            json: async () => ({}),
+          })
+      );
+
+      const service = createEmailService({
+        apiKey: 'key-123',
+        domain: 'hut.test',
+        template: 't1',
+        updatedTemplate: 't2',
+        cancelledTemplate: 't2',
+        resetTemplate: 't2',
+      });
+
+      const status = await service.verifyTemplates();
+      expect(status.templates[0]).toMatchObject({ name: 't1', ok: false, active: null, status: 200 });
+      expect(status.templates[1]).toMatchObject({ name: 't2', ok: false, active: null, status: 404 });
     });
   });
 

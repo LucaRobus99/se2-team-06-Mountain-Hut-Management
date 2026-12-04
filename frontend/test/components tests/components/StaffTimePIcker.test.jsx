@@ -9,20 +9,45 @@ beforeAll(() => {
 });
 
 describe('StaffTimePicker Component Tests', () => {
-
-  it('should render trigger button with formatted time value correctly', () => {
+  it('should render trigger button with formatted time value and accessibility attributes correctly', () => {
     render(
-      <StaffTimePicker
-        id="time-picker"
-        value="14:30"
-        onChange={() => {}}
-        label="Select time"
-      />
+      <>
+        <span id="time-hint">Choose start time</span>
+        <StaffTimePicker
+          id="time-picker"
+          value="14:30"
+          onChange={() => {}}
+          label="Select time"
+          required
+          invalid
+          describedBy="time-hint"
+        />
+      </>
     );
 
     const triggerButton = screen.getByRole('button', { name: /select time/i });
     expect(triggerButton).toBeInTheDocument();
+    expect(triggerButton).toHaveAttribute('id', 'time-picker');
+    expect(triggerButton).toHaveAttribute('aria-required', 'true');
+    expect(triggerButton).toHaveAttribute('aria-invalid', 'true');
+    expect(triggerButton).toHaveAttribute('aria-describedby', 'time-hint');
     expect(screen.getByText('14:30')).toBeInTheDocument();
+  });
+
+  it('should render placeholder when value is empty and placeholder prop is provided', () => {
+    render(
+      <StaffTimePicker
+        id="time-picker"
+        value=""
+        onChange={() => {}}
+        label="Select time"
+        placeholder="Pick a time"
+      />
+    );
+
+    const placeholderEl = screen.getByText('Pick a time');
+    expect(placeholderEl).toHaveClass('ea-value--empty');
+    expect(screen.queryByText('12:00')).not.toBeInTheDocument();
   });
 
   it('should open the time picker dialog when clicked and show columns', async () => {
@@ -39,11 +64,10 @@ describe('StaffTimePicker Component Tests', () => {
     const triggerButton = screen.getByRole('button', { name: /select time/i });
     await user.click(triggerButton);
 
-    // Verify dialog popover is visible
     const dialog = screen.getByRole('dialog', { name: /select time picker/i });
     expect(dialog).toBeInTheDocument();
+    expect(dialog).not.toHaveClass('staff-time-panel--above');
 
-    // Verify hours and minutes listboxes are present
     expect(screen.getByRole('listbox', { name: /hours/i })).toBeInTheDocument();
     expect(screen.getByRole('listbox', { name: /minutes/i })).toBeInTheDocument();
   });
@@ -63,7 +87,6 @@ describe('StaffTimePicker Component Tests', () => {
 
     await user.click(screen.getByRole('button', { name: /select time/i }));
 
-    // Scope search within the Hours listbox to avoid duplicate matches
     const hoursListbox = screen.getByRole('listbox', { name: /hours/i });
     const hourOption = within(hoursListbox).getByRole('option', { name: /^16$/ });
     await user.click(hourOption);
@@ -86,7 +109,6 @@ describe('StaffTimePicker Component Tests', () => {
 
     await user.click(screen.getByRole('button', { name: /select time/i }));
 
-    // Scope search within the Minutes listbox to avoid duplicate matches
     const minutesListbox = screen.getByRole('listbox', { name: /minutes/i });
     const minuteOption = within(minutesListbox).getByRole('option', { name: /^45$/ });
     await user.click(minuteOption);
@@ -108,7 +130,6 @@ describe('StaffTimePicker Component Tests', () => {
     await user.click(screen.getByRole('button', { name: /select time/i }));
     expect(screen.getByRole('dialog')).toBeInTheDocument();
 
-    // Click 'Done'
     const doneButton = screen.getByRole('button', { name: /done/i });
     await user.click(doneButton);
 
@@ -146,7 +167,7 @@ describe('StaffTimePicker Component Tests', () => {
     expect(screen.getByText('12:00')).toBeInTheDocument();
   });
 
-  it('should close on Escape or outside pointerdown when open', async () => {
+  it('should close on Escape (restoring focus) or outside pointerdown when open', async () => {
     const user = userEvent.setup();
 
     render(
@@ -165,11 +186,10 @@ describe('StaffTimePicker Component Tests', () => {
     await user.click(triggerButton);
     expect(screen.getByRole('dialog', { name: /select time picker/i })).toBeInTheDocument();
 
-    // Close via Escape
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(triggerButton).toHaveFocus();
 
-    // Reopen and close via outside pointerdown
     await user.click(triggerButton);
     expect(screen.getByRole('dialog', { name: /select time picker/i })).toBeInTheDocument();
 
@@ -209,5 +229,4 @@ describe('StaffTimePicker Component Tests', () => {
 
     vi.restoreAllMocks();
   });
-  
 });

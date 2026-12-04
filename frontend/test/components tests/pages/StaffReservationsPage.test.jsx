@@ -39,6 +39,7 @@ const slot = {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  window.scrollTo = vi.fn();
   getStaffAvailability.mockResolvedValue({ slots: [slot] });
   getStaffSeating.mockResolvedValue({
     fit: 'split',
@@ -57,7 +58,7 @@ beforeEach(() => {
 });
 
 describe('MH-07 staff reservations', { timeout: 20_000 }, () => {
-  it('searches only on first click, then refreshes live with no selected slot; confirms a split only once', async () => {
+  it('searches only on first click, then refreshes live with no selected slot; supports canceling split modal', async () => {
     const user = userEvent.setup();
     render(<StaffReservationsPage />);
     expect(getStaffAvailability).not.toHaveBeenCalled();
@@ -72,15 +73,19 @@ describe('MH-07 staff reservations', { timeout: 20_000 }, () => {
     expect(card).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByRole('button', { name: /confirm reservation/i })).toBeDisabled();
 
+    // Cancel split seating modal leaves slot unselected
     await user.click(card);
     expect(await screen.findByText('Table split: 1 guest + 1 guest')).toBeInTheDocument();
-    expect(screen.getByText(/Inform the guest about the table split/)).toBeInTheDocument();
-    expect(screen.queryByText('Your reservation')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Choose another time' }));
+    expect(card).toHaveAttribute('aria-pressed', 'false');
 
+    // Re-open split seating modal, confirm once, and verify clicking already-selected slot does not re-check
+    await user.click(card);
     await user.click(screen.getByRole('button', { name: 'Continue with split seating' }));
     await waitFor(() => expect(card).toHaveAttribute('aria-pressed', 'true'));
+    const seatingCallsAfterConfirm = getStaffSeating.mock.calls.length;
     await user.click(card);
-    expect(getStaffSeating).toHaveBeenCalledTimes(1);
+    expect(getStaffSeating).toHaveBeenCalledTimes(seatingCallsAfterConfirm);
 
     getStaffAvailability.mockResolvedValue({
       slots: [{ ...slot, tables: [{ freeSeats: 2 }, { freeSeats: 1 }] }],
@@ -108,7 +113,7 @@ describe('MH-07 staff reservations', { timeout: 20_000 }, () => {
     expect(screen.getByRole('button', { name: /confirm reservation/i })).toBeDisabled();
   });
 
-  it('creates a reservation for an explicitly selected existing hiker', async () => {
+  it('creates a reservation for an explicitly selected existing hiker and handles failed email status', async () => {
     const user = userEvent.setup();
     searchStaffHikers.mockResolvedValue({
       hikers: [{ id: 7, name: 'Alex Hiker', email: 'alex@example.test', phone: '+39012345678' }],
@@ -117,6 +122,15 @@ describe('MH-07 staff reservations', { timeout: 20_000 }, () => {
       fit: 'single_table',
       requiresConfirmation: false,
       seatAssignments: [{ seats: 2 }],
+    });
+    createStaffBooking.mockResolvedValueOnce({
+      id: 14,
+      contactName: 'Alex Hiker',
+      slot,
+      partySize: 2,
+      requirements: [{ id: 1, description: 'Peanut allergy', allergies: true }],
+      split: false,
+      confirmationEmail: { status: 'failed' },
     });
 
     render(<StaffReservationsPage />);
@@ -130,7 +144,6 @@ describe('MH-07 staff reservations', { timeout: 20_000 }, () => {
     await user.type(screen.getByLabelText('Requirement 1'), 'Peanut allergy');
     await user.click(screen.getByRole('checkbox', { name: 'Contains an allergy' }));
 
-    // Add and remove a second dietary requirement
     await user.click(screen.getByRole('button', { name: /add dietary requirement/i }));
     await user.click(screen.getByRole('button', { name: 'Remove requirement 2' }));
     expect(screen.queryByLabelText('Requirement 2')).not.toBeInTheDocument();
@@ -148,9 +161,12 @@ describe('MH-07 staff reservations', { timeout: 20_000 }, () => {
       )
     );
     expect(await screen.findByRole('region', { name: 'Reservation confirmed' })).toBeInTheDocument();
+    expect(
+      screen.getByText(/Reservation saved\. The email could not be sent\. Give the guest booking reference #14\./)
+    ).toBeInTheDocument();
   });
 
-  it('creates an account with a one-time password, supports hide/copy, without mixing temporary guest fields', async () => {
+  it('creates an account with a one-time password, supports hide/copy, and validates contact limits', async () => {
     const user = userEvent.setup();
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', {
@@ -179,6 +195,16 @@ describe('MH-07 staff reservations', { timeout: 20_000 }, () => {
     expect(screen.getByPlaceholderText('Name and mobile number')).toBeInTheDocument();
     expect(screen.getByPlaceholderText(/e.g. mountain guide/)).toBeInTheDocument();
 
+    // Required name, email, phone in newHiker mode + max length checks
+    const nameInput = screen.getByLabelText(/full name/i);
+    await user.click(nameInput);
+    await user.tab();
+    expect(screen.getByText('Enter the guest’s full name.')).toBeInTheDocument();
+
+    fireEvent.change(nameInput, { target: { value: 'a'.repeat(101) } });
+    fireEvent.blur(nameInput);
+    expect(screen.getByText('Use 100 characters or fewer.')).toBeInTheDocument();
+
     await user.type(screen.getByLabelText(/mobile number/i), '123');
     await user.tab();
     expect(screen.getByText('Enter a valid number with at least 6 digits.')).toBeInTheDocument();
@@ -187,13 +213,23 @@ describe('MH-07 staff reservations', { timeout: 20_000 }, () => {
     await user.tab();
     expect(screen.getByText('Enter a valid email address.')).toBeInTheDocument();
 
+    const emergencyInput = screen.getByLabelText(/emergency contact/i);
+    fireEvent.change(emergencyInput, { target: { value: 'e'.repeat(201) } });
+    fireEvent.blur(emergencyInput);
+    expect(screen.getByText('Use 200 characters or fewer.')).toBeInTheDocument();
+
+    const notesInput = screen.getByLabelText(/^notes/i);
+    fireEvent.change(notesInput, { target: { value: 'n'.repeat(1001) } });
+    fireEvent.blur(notesInput);
+    expect(screen.getByText('Use 1000 characters or fewer.')).toBeInTheDocument();
+
+    fireEvent.change(nameInput, { target: { value: 'New Guest' } });
+    fireEvent.change(emergencyInput, { target: { value: 'Alex +39012345678' } });
+    fireEvent.change(notesInput, { target: { value: 'Mountain guide' } });
     await user.clear(screen.getByLabelText(/mobile number/i));
-    await user.clear(screen.getByLabelText(/email/i));
-    await user.type(screen.getByLabelText(/full name/i), 'New Guest');
     await user.type(screen.getByLabelText(/mobile number/i), '+39012345678');
+    await user.clear(screen.getByLabelText(/email/i));
     await user.type(screen.getByLabelText(/email/i), 'new@example.test');
-    await user.type(screen.getByLabelText(/emergency contact/i), 'Alex +39012345678');
-    await user.type(screen.getByLabelText(/notes/i), 'Mountain guide');
 
     await user.click(screen.getByRole('button', { name: /find availability/i }));
     await user.click(await screen.findByRole('button', { name: /12:00/ }));
@@ -227,12 +263,14 @@ describe('MH-07 staff reservations', { timeout: 20_000 }, () => {
     expect(screen.queryByText('temporary-example')).not.toBeInTheDocument();
   });
 
-  it('confirms a temporary guest reservation after accepting split seating', async () => {
+  it('confirms a temporary guest reservation after accepting split seating with optional phone and email', async () => {
     const user = userEvent.setup();
     render(<StaffReservationsPage />);
 
     await user.click(screen.getByRole('button', { name: /temporary guest/i }));
     await user.type(screen.getByLabelText(/full name/i), 'Guest');
+    await user.type(screen.getByLabelText(/mobile number/i), '+393401112233');
+    await user.type(screen.getByLabelText(/email/i), 'guest@example.test');
     await user.click(screen.getByRole('button', { name: /find availability/i }));
     await user.click(await screen.findByRole('button', { name: /12:00/ }));
     await user.click(await screen.findByRole('button', { name: 'Continue with split seating' }));
@@ -243,6 +281,8 @@ describe('MH-07 staff reservations', { timeout: 20_000 }, () => {
       expect.objectContaining({
         mode: 'guest',
         contactName: 'Guest',
+        contactNumber: '+393401112233',
+        email: 'guest@example.test',
         expectedSeating: 'split',
         slotId: 9,
       })
@@ -250,7 +290,7 @@ describe('MH-07 staff reservations', { timeout: 20_000 }, () => {
     expect(screen.getByText(/Give the guest booking reference #3/)).toBeInTheDocument();
   });
 
-  it('handles hiker lookup errors/empty results and booking conflict errors', async () => {
+  it('handles hiker lookup errors/empty results, seating/availability errors, and booking conflict errors', async () => {
     const user = userEvent.setup();
     searchStaffHikers.mockResolvedValueOnce({ hikers: [] });
     render(<StaffReservationsPage />);
@@ -264,7 +304,6 @@ describe('MH-07 staff reservations', { timeout: 20_000 }, () => {
     await user.click(screen.getByRole('button', { name: 'Search' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Directory offline');
 
-    // Switch to guest, select single-table slot, and trigger SEATING_CHANGED on submit
     searchStaffHikers.mockResolvedValueOnce({
       hikers: [{ id: 1, name: 'Mario Rossi', email: 'mario@example.test' }],
     });
@@ -272,9 +311,15 @@ describe('MH-07 staff reservations', { timeout: 20_000 }, () => {
     await user.click(screen.getByRole('button', { name: 'Search' }));
     await user.click(await screen.findByRole('button', { name: /Mario Rossi/ }));
 
-    getStaffSeating.mockResolvedValueOnce({ fit: 'single_table', requiresConfirmation: false });
+    // Seating check failure
+    getStaffSeating.mockRejectedValueOnce(new Error('Seating engine error'));
     await user.click(screen.getByRole('button', { name: /find availability/i }));
     await user.click(await screen.findByRole('button', { name: /12:00/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Seating engine error');
+
+    // Retry seating check succeeding, then SEATING_CHANGED on submit
+    getStaffSeating.mockResolvedValueOnce({ fit: 'single_table', requiresConfirmation: false });
+    await user.click(screen.getByRole('button', { name: /12:00/ }));
 
     const conflictErr = new Error('Seating changed');
     conflictErr.code = 'SEATING_CHANGED';
@@ -283,5 +328,11 @@ describe('MH-07 staff reservations', { timeout: 20_000 }, () => {
     await user.click(screen.getByRole('button', { name: /confirm reservation/i }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Seating changed');
     expect(screen.getByRole('button', { name: /confirm reservation/i })).toBeDisabled();
+
+    // Wait for post-conflict refresh to finish, then trigger availability error
+    const findBtn = await screen.findByRole('button', { name: /find availability/i });
+    getStaffAvailability.mockRejectedValueOnce(new Error('Availability service down'));
+    await user.click(findBtn);
+    expect(await screen.findByText('Availability service down')).toBeInTheDocument();
   });
 });

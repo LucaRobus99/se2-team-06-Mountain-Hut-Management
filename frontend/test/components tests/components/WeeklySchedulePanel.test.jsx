@@ -61,17 +61,27 @@ describe('Weekly schedule confirmation', () => {
     copyWeeklySchedule.mockResolvedValue({ targetWeekStart: target, copiedCount: 1 });
   });
 
-  it('reviews an empty destination, copies only on confirmation and refreshes the destination', async () => {
+  it('shows empty state before selecting a source week', () => {
+    render(<WeeklySchedulePanel active />);
+    expect(screen.getByText('No week selected')).toBeInTheDocument();
+    expect(screen.getByText('Select a source week to view its slots.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /review weekly copy/i })).toBeDisabled();
+  });
+
+  it('reviews an empty destination, copies only on confirmation, disables pickers during review, and refreshes destination', async () => {
     const user = userEvent.setup();
     render(<WeeklySchedulePanel active />);
 
     const dialog = await selectWeeks(user);
+    expect(screen.getByLabelText('Choose source week')).toBeDisabled();
+    expect(screen.getByLabelText('Choose destination week')).toBeDisabled();
     expect(await within(dialog).findByText('Destination week is empty')).toBeInTheDocument();
     expect(listSlotCatalog).not.toHaveBeenCalled();
     expect(copyWeeklySchedule).not.toHaveBeenCalled();
 
     await user.click(within(dialog).getByRole('button', { name: 'Copy weekly schedule' }));
-    expect(await screen.findByText(/1 slot copied successfully/)).toBeInTheDocument();
+    const notice = await screen.findByText(/1 slot copied successfully/);
+    expect(notice).toBeInTheDocument();
     expect(copyWeeklySchedule).toHaveBeenCalledTimes(1);
     expect(copyWeeklySchedule).toHaveBeenCalledWith({
       sourceWeekStart: source,
@@ -82,6 +92,9 @@ describe('Weekly schedule confirmation', () => {
 
     await waitFor(() => expect(listStaffSlots).toHaveBeenCalledWith(target));
     expect(screen.getByLabelText('Choose source week')).toHaveValue(target);
+
+    fireEvent.change(screen.getByLabelText('Choose destination week'), { target: { value: '2026-11-30' } });
+    expect(screen.queryByText(/1 slot copied successfully/)).not.toBeInTheDocument();
   });
 
   it('warns about replacement and does not copy when cancelled', async () => {
@@ -124,7 +137,7 @@ describe('Weekly schedule confirmation', () => {
     expect(reviewBtn).toBeDisabled();
   });
 
-  it('allows switching days in source week and displays empty day state', async () => {
+  it('sorts slots chronologically, allows switching days in source week, and displays empty day state', async () => {
     const user = userEvent.setup();
     listStaffSlots.mockImplementation(async date => ({
       slots:
@@ -142,6 +155,10 @@ describe('Weekly schedule confirmation', () => {
     const twoSlotsMatches = await screen.findAllByText('2 slots');
     expect(twoSlotsMatches.length).toBeGreaterThan(0);
     expect(screen.getByText('No tables included')).toBeInTheDocument();
+
+    const daySlotsContainer = document.querySelector('.staff-week-day-slots');
+    const renderedMeals = Array.from(daySlotsContainer.querySelectorAll('.staff-week-slot-meal strong')).map(el => el.textContent);
+    expect(renderedMeals).toEqual(['Lunch', 'Dinner']);
 
     // Switch to Tuesday (2026-11-10) which has 0 slots
     const tuesdayBtn = screen.getByRole('button', { name: /tuesday, 10 nov, 0 slots/i });

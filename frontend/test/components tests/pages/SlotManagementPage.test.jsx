@@ -15,6 +15,7 @@ import {
 vi.mock('../../../src/api/menus.js', () => ({
   listMenus: vi.fn(async () => []),
   listSlotMenus: vi.fn(async () => ({ menus: [], editable: true })),
+  addSlotMenu: vi.fn(async () => ({})),
 }));
 
 vi.mock('../../../src/api/slots.js', async (importOriginal) => ({
@@ -169,7 +170,7 @@ describe('SlotManagementPage Component Integration Tests', () => {
     expect(screen.getByText(/No tables assigned/i)).toBeInTheDocument();
   });
 
- it('should show validation errors when creating a table with empty identifier or a slot in the past', async () => {
+  it('should show validation errors when creating a table with empty identifier or a slot in the past', async () => {
     const user = userEvent.setup();
     render(<MemoryRouter><SlotManagementPage /></MemoryRouter>);
     await user.click(screen.getByRole('button', { name: /create a new slot/i }));
@@ -182,7 +183,6 @@ describe('SlotManagementPage Component Integration Tests', () => {
 
     await user.click(screen.getByRole('button', { name: /close new table form/i }));
 
-    // Simulate today advancing to 2026-11-20 so current form date (2026-11-15) is in the past
     vi.mocked(todayInHut).mockReturnValue('2026-11-20');
 
     await user.click(screen.getByRole('button', { name: /back/i }));
@@ -415,5 +415,32 @@ describe('SlotManagementPage Component Integration Tests', () => {
     listStaffSlots.mockRejectedValueOnce(new Error('Source slots unavailable'));
     await user.click(screen.getByRole('radio', { name: /copy tables from another slot/i }));
     expect(await screen.findByText('Source slots unavailable')).toBeInTheDocument();
+  });
+
+  it('detects overlapping slots in step 1 and handles TABLE_IN_USE when removing a table', async () => {
+    listStaffSlots.mockResolvedValueOnce({ slots: [] }).mockResolvedValueOnce({
+      slots: [{ id: 11, startTime: '12:30', endTime: '13:30', meal: 'lunch', tables: [] }],
+    });
+    const inUseErr = Object.assign(new Error('Table in use'), { code: 'TABLE_IN_USE' });
+    deleteCatalogTable.mockRejectedValueOnce(inUseErr);
+
+    const user = userEvent.setup();
+    render(<MemoryRouter><SlotManagementPage /></MemoryRouter>);
+    await user.click(screen.getByRole('button', { name: /create a new slot/i }));
+
+    await user.click(await screen.findByRole('button', { name: /next step/i }));
+    expect(await screen.findByText(/The slot overlaps another slot \(12:30–13:30\)/i)).toBeInTheDocument();
+
+    listStaffSlots.mockResolvedValueOnce({ slots: [] });
+    await user.click(screen.getByRole('button', { name: /next step/i }));
+
+    await user.click(await screen.findByRole('button', { name: /remove a table/i }));
+    await user.click(screen.getByRole('button', { name: /remove T1/i }));
+    const removeModal = await screen.findByRole('dialog', { name: /remove table\?/i });
+    await user.click(within(removeModal).getByRole('button', { name: /remove table/i }));
+
+    expect(await screen.findByText('Table in use')).toBeInTheDocument();
+    await user.click(within(removeModal).getByRole('button', { name: /cancel/i }));
+    expect(await screen.findByText(/Cannot remove · used by existing slots or reservations/i)).toBeInTheDocument();
   });
 });

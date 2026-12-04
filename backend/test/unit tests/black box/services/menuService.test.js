@@ -8,6 +8,12 @@ import { NotFoundError, UnprocessableEntityError, ValidationError } from '../../
  * in-memory fake of the DAOs (no SQL details assumed).
  */
 function fakeStore(now) {
+  const mealsById = {
+    1: { id: 1, mealType: 'breakfast' },
+    2: { id: 2, mealType: 'lunch' },
+    3: { id: 3, mealType: 'aperitivo' },
+    4: { id: 4, mealType: 'dinner' },
+  };
   const menus = new Map([[1, { id: 1, mealId: 2, meal: 'lunch', name: 'Alpine', content: 'Stew' }]]);
   const slots = new Map([
     [10, { id: 10, date: '2027-06-12', start_time: '12:00', end_time: '13:00', status: 'available', mealId: 2, meal: 'lunch' }],
@@ -17,9 +23,11 @@ function fakeStore(now) {
   ]);
   const copies = new Map();
   let nextId = 100;
+
   const menuDao = {
     createMenu: async (_tx, input) => {
-      const row = { id: nextId++, meal: input.mealId === 2 ? 'lunch' : 'dinner', ...input };
+      const mealType = mealsById[input.mealId]?.mealType ?? 'lunch';
+      const row = { id: nextId++, meal: mealType, ...input };
       menus.set(row.id, row);
       return row;
     },
@@ -32,10 +40,12 @@ function fakeStore(now) {
       return menus.delete(id);
     },
   };
+
   const mealDao = {
-    findById: async (id) => ({ 2: { id: 2, mealType: 'lunch' }, 4: { id: 4, mealType: 'dinner' } })[id] ?? null,
-    findByType: async (t) => ({ lunch: { id: 2, mealType: 'lunch' }, dinner: { id: 4, mealType: 'dinner' } })[t] ?? null,
+    findById: async (id) => mealsById[id] ?? null,
+    findByType: async (t) => Object.values(mealsById).find((m) => m.mealType === t) ?? null,
   };
+
   const slotMenuDao = {
     findActiveSlot: async (...a) => slots.get(typeof a[0] === 'object' ? a[1] : a[0]) ?? null,
     listActiveSlotsByDate: async (date) => [...slots.values()].filter((s) => s.date === date),
@@ -57,26 +67,28 @@ function fakeStore(now) {
     setSource: async (_tx, id, sourceMenuId) => Object.assign(copies.get(id), { sourceMenuId }),
     delete: async (_tx, id) => copies.delete(id),
   };
+
   const db = { transaction: async (fn) => fn({ query: vi.fn() }) };
   const menuService = createMenuService({ menuDao, mealDao, db });
   const slotMenuService = createSlotMenuService({ slotMenuDao, menuService, db, timeZone: 'Europe/Rome', now: () => now });
-  return { menuService, slotMenuService, copies };
+  return { menuService, slotMenuService, copies, db };
 }
 
 describe('MH-10 menus - Black-Box Unit Tests', () => {
   let menuService;
   let slotMenuService;
   let copies;
+  let db;
 
   beforeEach(() => {
-    ({ menuService, slotMenuService, copies } = fakeStore(new Date('2026-11-29T09:00:00.000Z')));
+    ({ menuService, slotMenuService, copies, db } = fakeStore(new Date('2026-11-29T09:00:00.000Z')));
   });
 
   it('names may repeat: content can change under the same name, the id identifies the menu', async () => {
-    const a = await slotMenuService.addSlotMenu(10, {sourceMenuId:1});
-    await expect(slotMenuService.addSlotMenu(11, {name:'Alpine',content:'Soup'})).resolves.toMatchObject({name:'Alpine',content:'Soup'});
-    await expect(slotMenuService.updateSlotMenu(10, a.id, {content:'Soup'})).resolves.toMatchObject({id:a.id,name:'Alpine',content:'Soup'});
-    expect((await slotMenuService.listSlotMenus(10)).menus[0]).toMatchObject({id:a.id,variant:true,name:'Alpine'});
+    const a = await slotMenuService.addSlotMenu(10, { sourceMenuId: 1 });
+    await expect(slotMenuService.addSlotMenu(11, { name: 'Alpine', content: 'Soup' })).resolves.toMatchObject({ name: 'Alpine', content: 'Soup' });
+    await expect(slotMenuService.updateSlotMenu(10, a.id, { content: 'Soup' })).resolves.toMatchObject({ id: a.id, name: 'Alpine', content: 'Soup' });
+    expect((await slotMenuService.listSlotMenus(10)).menus[0]).toMatchObject({ id: a.id, variant: true, name: 'Alpine' });
   });
 
   it('a slot starts with no menu and can serve several', async () => {
@@ -89,7 +101,7 @@ describe('MH-10 menus - Black-Box Unit Tests', () => {
   it('modifying a menu shared by two slots changes only the edited slot', async () => {
     const a = await slotMenuService.addSlotMenu(10, { sourceMenuId: 1 });
     await slotMenuService.addSlotMenu(11, { sourceMenuId: 1 });
-    await slotMenuService.updateSlotMenu(10, a.id, { name:'Alpine special', content: 'Beef' });
+    await slotMenuService.updateSlotMenu(10, a.id, { name: 'Alpine special', content: 'Beef' });
 
     expect((await slotMenuService.listSlotMenus(10)).menus[0].content).toBe('Beef');
     expect((await slotMenuService.listSlotMenus(11)).menus[0].content).toBe('Stew');
@@ -116,7 +128,7 @@ describe('MH-10 menus - Black-Box Unit Tests', () => {
   });
 
   it('a template can be reused and changed for one slot', async () => {
-    const copy = await slotMenuService.addSlotMenu(10, { sourceMenuId: 1, name:'Alpine special', content: 'Stew <b>and</b> polenta' });
+    const copy = await slotMenuService.addSlotMenu(10, { sourceMenuId: 1, name: 'Alpine special', content: 'Stew <b>and</b> polenta' });
     expect(copy).toMatchObject({ sourceMenuId: 1, name: 'Alpine special', content: 'Stew <b>and</b> polenta' });
     expect((await menuService.getMenuById(1)).content).toBe('Stew');
   });
@@ -125,6 +137,7 @@ describe('MH-10 menus - Black-Box Unit Tests', () => {
     await expect(slotMenuService.addSlotMenu(13, { sourceMenuId: 1 })).rejects.toMatchObject({ code: 'MEAL_MISMATCH' });
     await expect(menuService.createMenu({ meal: 'lunch', name: 'Alpine', content: 'x' })).resolves.toMatchObject({ name: 'Alpine' });
     await expect(menuService.getMenuById(999)).rejects.toBeInstanceOf(NotFoundError);
+    await expect(menuService.getMenuById('0')).rejects.toBeInstanceOf(ValidationError);
     await expect(slotMenuService.listSlotMenus(999)).rejects.toBeInstanceOf(NotFoundError);
     await expect(slotMenuService.addSlotMenu(10, {})).rejects.toBeInstanceOf(ValidationError);
   });
@@ -132,15 +145,75 @@ describe('MH-10 menus - Black-Box Unit Tests', () => {
   it('the public listing shows each served slot of the day with its own menus', async () => {
     await slotMenuService.addSlotMenu(10, { sourceMenuId: 1 });
     const result = await slotMenuService.publicMenusByDate({ date: '2027-06-12' });
-    // Slot 13 is switched off: hikers do not see it.
     expect(result.slots.map((s) => [s.slotId, s.menus.length])).toEqual([[10, 1]]);
     await expect(slotMenuService.publicSlotMenus(13)).rejects.toBeInstanceOf(NotFoundError);
   });
 
   it('a menu served in a past slot can be reused (and changed) for a future one', async () => {
     copies.set(50, { id: 50, slotId: 12, sourceMenuId: null, name: 'Last week', content: 'Gnocchi', position: 0 });
-    const copy = await slotMenuService.addSlotMenu(10, { fromSlotMenuId: 50, name:'Last week special', content: 'Gnocchi <i>al burro</i>' });
+    const copy = await slotMenuService.addSlotMenu(10, { fromSlotMenuId: 50, name: 'Last week special', content: 'Gnocchi <i>al burro</i>' });
     expect(copy).toMatchObject({ name: 'Last week special', content: 'Gnocchi <i>al burro</i>' });
     expect(copies.get(50).content).toBe('Gnocchi');
+  });
+
+  it('supports meal and mealId across breakfast, aperitivo, lunch, and dinner, and rejects invalid meals', async () => {
+    const breakfast = await menuService.createMenu({ meal: 'breakfast', name: 'Morning', content: 'Tea and brioche' });
+    expect(breakfast).toMatchObject({ mealId: 1, name: 'Morning' });
+
+    const aperitivo = await menuService.createMenu({ meal: 'APERITIVO', name: 'Sunset', content: 'Spritz and snacks' });
+    expect(aperitivo).toMatchObject({ mealId: 3, name: 'Sunset' });
+
+    const byIdMeal = await menuService.createMenu({ mealId: 4, name: 'Hut Supper', content: 'Polenta' });
+    expect(byIdMeal).toMatchObject({ mealId: 4, name: 'Hut Supper', content: 'Polenta' });
+
+    const byTypeMeal = await menuService.createMenu({ meal: 'LUNCH', name: 'Midday Plate', content: 'Pasta' });
+    expect(byTypeMeal).toMatchObject({ mealId: 2, name: 'Midday Plate' });
+
+    const all = await menuService.listMenus();
+    expect(all.length).toBeGreaterThanOrEqual(5);
+
+    const byMealId = await menuService.listMenus({ mealId: '4' });
+    expect(byMealId.map((m) => m.name)).toContain('Hut Supper');
+
+    const dinnerOnly = await menuService.listMenus({ meal: 'dinner' });
+    expect(dinnerOnly.map((m) => m.name)).toContain('Hut Supper');
+
+    await expect(menuService.createMenu({})).rejects.toBeInstanceOf(ValidationError);
+    await expect(menuService.createMenu({ meal: 'brunch', name: 'x', content: 'y' })).rejects.toBeInstanceOf(ValidationError);
+    await expect(menuService.createMenu({ mealId: 999, name: 'x', content: 'y' })).rejects.toBeInstanceOf(NotFoundError);
+    await expect(menuService.listMenus({ meal: 'invalid' })).rejects.toBeInstanceOf(ValidationError);
+    await expect(menuService.listMenus({ mealId: 999 })).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it('supports partial updates, allows duplicate names, saves templates, and validates ids on update and delete', async () => {
+    const created = await menuService.createMenu({
+      meal: 'lunch',
+      name: 'Trail Snack',
+      content: 'Sandwich',
+    });
+
+    const onlyContent = await menuService.updateMenu(created.id, { content: 'Wraps' });
+    expect(onlyContent).toMatchObject({ id: created.id, name: 'Trail Snack', content: 'Wraps' });
+
+    const onlyName = await menuService.updateMenu(created.id, { name: 'Alpine' });
+    expect(onlyName).toMatchObject({ id: created.id, name: 'Alpine', content: 'Wraps' });
+
+    await db.transaction(async (tx) => {
+      const saved = await menuService.saveAsTemplate(tx, {
+        mealId: 2,
+        name: 'Saved Copy',
+        content: 'Polenta taragna',
+      });
+      expect(saved).toMatchObject({ mealId: 2, name: 'Saved Copy', content: 'Polenta taragna' });
+      expect(saved.id).not.toBe(created.id);
+    });
+
+    await menuService.deleteMenu(created.id);
+    await expect(menuService.getMenuById(created.id)).rejects.toBeInstanceOf(NotFoundError);
+
+    await expect(menuService.updateMenu('abc', { name: 'x' })).rejects.toBeInstanceOf(ValidationError);
+    await expect(menuService.updateMenu(999, { name: 'x' })).rejects.toBeInstanceOf(NotFoundError);
+    await expect(menuService.deleteMenu('abc')).rejects.toBeInstanceOf(ValidationError);
+    await expect(menuService.deleteMenu(999)).rejects.toBeInstanceOf(NotFoundError);
   });
 });

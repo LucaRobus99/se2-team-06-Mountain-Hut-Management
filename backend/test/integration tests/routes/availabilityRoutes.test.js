@@ -124,4 +124,53 @@ describe('AvailabilityRoutes - Integration Tests', () => {
       expect((await request(app).get('/api/availability/abc/menus')).status).toBe(400);
     });
   });
+
+ it('returns 400 when required date, out-of-window date, unsupported meal, or invalid partySize is given, and 200 for valid query', async () => {
+      const missingDate = await request(app).get('/api/availability');
+      expect(missingDate.status).toBe(400);
+      expect(missingDate.body).toHaveProperty('error');
+
+      const outOfWindowDate = await request(app)
+        .get('/api/availability')
+        .query({ date: '2026-12-20' });
+      expect(outOfWindowDate.status).toBe(400);
+      expect(outOfWindowDate.body).toHaveProperty('error');
+
+      const largeParty = await request(app)
+        .get('/api/availability')
+        .query({ date: '2026-11-15', partySize: '999' });
+      expect(largeParty.status).toBe(400);
+      expect(largeParty.body).toHaveProperty('error');
+
+      const unseededMeal = await request(app)
+        .get('/api/availability')
+        .query({ date: '2026-11-15', meal: 'breakfast' });
+      expect(unseededMeal.status).toBe(400);
+      expect(unseededMeal.body).toHaveProperty('error');
+
+      const validQuery = await request(app)
+        .get('/api/availability')
+        .query({ date: '2026-11-15', meal: 'lunch', partySize: '2' });
+      expect(validQuery.status).toBe(200);
+    });
+
+    it('returns 404 for unknown/invalid slotId, 409 for an off slot, and 400 for invalid partySize', async () => {
+      const badId = await request(app)
+        .get('/api/availability/abc/seating')
+        .query({ partySize: '2' });
+      expect(badId.status).toBe(404);
+      expect(badId.body).toHaveProperty('error');
+
+      const badPartySize = await request(app)
+        .get('/api/availability/1/seating')
+        .query({ partySize: '0' });
+      expect(badPartySize.status).toBe(400);
+      expect(badPartySize.body).toHaveProperty('error');
+
+      const offSlot = await request(app)
+        .get('/api/availability/7/seating')
+        .query({ partySize: '2' });
+      expect(offSlot.status).toBe(409);
+      expect(offSlot.body).toHaveProperty('error');
+    });
 });

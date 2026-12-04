@@ -3,7 +3,6 @@ import { createRequirePasswordChange, PASSWORD_CHANGE_ALLOWED_PATHS } from '../.
 import { ForbiddenError } from '../../../../src/errors/AppError.js';
 
 describe('requirePasswordChange Middleware - White-Box Tests', () => {
-
   const middleware = createRequirePasswordChange();
 
   it('should call next() if the request is unauthenticated (isAuthenticated is false or missing)', () => {
@@ -14,7 +13,7 @@ describe('requirePasswordChange Middleware - White-Box Tests', () => {
     middleware(req, res, next);
 
     expect(next).toHaveBeenCalledTimes(1);
-    expect(next).toHaveBeenCalledWith(); // called with no arguments
+    expect(next).toHaveBeenCalledWith();
   });
 
   it('should call next() if isAuthenticated is not a function', () => {
@@ -48,8 +47,8 @@ describe('requirePasswordChange Middleware - White-Box Tests', () => {
       '/api/auth/me',
       '/api/auth/change-password',
       '/api/auth/logout',
-      '/api/auth/me/', // with trailing slash
-      '/api/auth/me?ref=dashboard', // with query string
+      '/api/auth/me/',
+      '/api/auth/me?ref=dashboard',
     ];
 
     allowedUrls.forEach((url) => {
@@ -81,28 +80,37 @@ describe('requirePasswordChange Middleware - White-Box Tests', () => {
 
     expect(next).toHaveBeenCalledTimes(1);
     const errorArg = next.mock.calls[0][0];
-    
+
     expect(errorArg).toBeInstanceOf(ForbiddenError);
     expect(errorArg.message).toBe('You must change your password before continuing.');
     expect(errorArg.code).toBe('PASSWORD_CHANGE_REQUIRED');
   });
 
-  it('should fall back to req.url if req.originalUrl is missing', () => {
-    const req = {
+  it('should fall back to req.url if req.originalUrl is missing, and default empty path to "/"', () => {
+    const reqUrlFallback = {
       isAuthenticated: () => true,
       user: { id: 1, passwordChangeRequired: true },
       url: '/api/bookings',
     };
-    const res = {};
-    const next = vi.fn();
+    const nextUrlFallback = vi.fn();
+    middleware(reqUrlFallback, {}, nextUrlFallback);
+    expect(nextUrlFallback.mock.calls[0][0]).toBeInstanceOf(ForbiddenError);
 
-    middleware(req, res, next);
-
-    expect(next).toHaveBeenCalledTimes(1);
-    expect(next.mock.calls[0][0]).toBeInstanceOf(ForbiddenError);
+    const rootAllowedMiddleware = createRequirePasswordChange({
+      allowedPaths: new Set(['/']),
+    });
+    const reqEmpty = {
+      isAuthenticated: () => true,
+      user: { id: 1, passwordChangeRequired: true },
+    };
+    const nextEmpty = vi.fn();
+    rootAllowedMiddleware(reqEmpty, {}, nextEmpty);
+    expect(nextEmpty).toHaveBeenCalledWith();
   });
 
   it('should support custom allowedPaths configuration', () => {
+    expect(PASSWORD_CHANGE_ALLOWED_PATHS).toBeInstanceOf(Set);
+
     const customMiddleware = createRequirePasswordChange({
       allowedPaths: new Set(['/custom/path']),
     });
@@ -119,11 +127,10 @@ describe('requirePasswordChange Middleware - White-Box Tests', () => {
     const reqForbidden = {
       isAuthenticated: () => true,
       user: { passwordChangeRequired: true },
-      originalUrl: '/api/auth/me', // default allowed, but custom config overrides it
+      originalUrl: '/api/auth/me',
     };
     const nextForbidden = vi.fn();
     customMiddleware(reqForbidden, {}, nextForbidden);
     expect(nextForbidden.mock.calls[0][0]).toBeInstanceOf(ForbiddenError);
   });
-
 });

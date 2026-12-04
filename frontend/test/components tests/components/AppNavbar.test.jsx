@@ -1,16 +1,18 @@
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Link, MemoryRouter } from 'react-router';
+import { Link, MemoryRouter, Route, Routes } from 'react-router';
 import AppNavbar from '../../../src/components/AppNavbar.jsx';
 import { useAuth } from '../../../src/auth/AuthContext.jsx';
 
-// Mock the useAuth hook to control user authentication state and actions
 vi.mock('../../../src/auth/AuthContext.jsx', () => ({
   useAuth: vi.fn(),
 }));
 
 describe('AppNavbar Component Integration Tests', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
 
   it('should render public navigation links and login option when user is not authenticated', () => {
     useAuth.mockReturnValue({
@@ -25,82 +27,56 @@ describe('AppNavbar Component Integration Tests', () => {
       </MemoryRouter>
     );
 
-    // Verify public navigation items are present
     expect(screen.getByRole('link', { name: /^home$/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /^menu$/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /^availability$/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /^find us$/i })).toBeInTheDocument();
 
-    // Verify Log in and Register links are visible, and account dropdown is not
     expect(screen.getByRole('link', { name: /^log in$/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /^register$/i })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^my bookings$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^my hikes$/i })).not.toBeInTheDocument();
   });
 
-  it('should render hiker user account info and correct booking link when logged in as a hiker', () => {
+  it('should render hiker user account info, My Bookings, My Hikes, hiker navbar class, and /book link', () => {
     useAuth.mockReturnValue({
       user: { id: 1, displayName: 'Mario Rossi', role: 'hiker' },
       loadingAuth: false,
       signOut: vi.fn(),
     });
 
-    render(
+    const { container } = render(
       <MemoryRouter>
         <AppNavbar />
       </MemoryRouter>
     );
 
-    // Verify user display name appears in the dropdown toggle title
+    expect(container.querySelector('nav.eh-navbar')).toHaveClass('eh-navbar--hiker', 'navbar-expand-xl');
     expect(screen.getByRole('button', { name: /mario rossi/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /^my bookings$/i })).toHaveAttribute('href', '/my-bookings');
+    expect(screen.getByRole('link', { name: /^my hikes$/i })).toHaveAttribute('href', '/my-hikes');
+    expect(screen.queryByRole('link', { name: /^availability$/i })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /book a table/i })).toHaveAttribute('href', '/book');
   });
 
-  it('should render correct booking link pointing to /availability for non-hiker users', () => {
+  it('should render correct booking link pointing to /availability and omit hiker links for non-hiker users', () => {
     useAuth.mockReturnValue({
       user: { id: 2, displayName: 'Staff Member', role: 'employee' },
       loadingAuth: false,
       signOut: vi.fn(),
     });
 
-    render(
+    const { container } = render(
       <MemoryRouter>
         <AppNavbar />
       </MemoryRouter>
     );
 
+    expect(container.querySelector('nav.eh-navbar')).not.toHaveClass('eh-navbar--hiker');
+    expect(container.querySelector('nav.eh-navbar')).toHaveClass('navbar-expand-lg');
     expect(screen.getByRole('link', { name: /book a table/i })).toHaveAttribute('href', '/availability');
-  });
-
-  it('should render "My Bookings" in the main navigation bar exclusively for authenticated hikers', () => {
-    useAuth.mockReturnValue({
-      user: { id: 1, displayName: 'Mario Rossi', role: 'hiker' },
-      loadingAuth: false,
-      signOut: vi.fn(),
-    });
-
-    const { rerender } = render(
-      <MemoryRouter>
-        <AppNavbar />
-      </MemoryRouter>
-    );
-
-    const myBookingsLink = screen.getByRole('link', { name: /^my bookings$/i });
-    expect(myBookingsLink).toBeInTheDocument();
-    expect(myBookingsLink).toHaveAttribute('href', '/my-bookings');
-
-    useAuth.mockReturnValue({
-      user: { id: 2, displayName: 'Staff Member', role: 'employee' },
-      loadingAuth: false,
-      signOut: vi.fn(),
-    });
-
-    rerender(
-      <MemoryRouter>
-        <AppNavbar />
-      </MemoryRouter>
-    );
-
     expect(screen.queryByRole('link', { name: /^my bookings$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^my hikes$/i })).not.toBeInTheDocument();
   });
 
   it('should render employee user account info correctly when logged in as an employee or warden', () => {
@@ -116,7 +92,6 @@ describe('AppNavbar Component Integration Tests', () => {
       </MemoryRouter>
     );
 
-    // Verify staff user display name appears in the dropdown toggle title
     expect(screen.getByRole('button', { name: /staff member/i })).toBeInTheDocument();
   });
 
@@ -135,9 +110,13 @@ describe('AppNavbar Component Integration Tests', () => {
 
     expect(screen.getByText('M')).toBeInTheDocument();
 
-    // Test with avatarUrl provided
     useAuth.mockReturnValue({
-      user: { id: 1, displayName: 'Mario Rossi', role: 'hiker', avatarUrl: 'https://example.com/avatar.png' },
+      user: {
+        id: 1,
+        displayName: 'Mario Rossi',
+        role: 'hiker',
+        avatarUrl: 'https://example.com/avatar.png',
+      },
       loadingAuth: false,
       signOut: vi.fn(),
     });
@@ -155,7 +134,7 @@ describe('AppNavbar Component Integration Tests', () => {
 
   it('should fallback to default initials "HI" if user displayName is missing', () => {
     useAuth.mockReturnValue({
-      user: { id: 1, role: 'hiker' }, // No displayName provided
+      user: { id: 1, role: 'hiker' },
       loadingAuth: false,
       signOut: vi.fn(),
     });
@@ -166,7 +145,6 @@ describe('AppNavbar Component Integration Tests', () => {
       </MemoryRouter>
     );
 
-    // Verify that the fallback initials 'HI' are rendered correctly
     expect(screen.getByText('HI')).toBeInTheDocument();
   });
 
@@ -181,7 +159,6 @@ describe('AppNavbar Component Integration Tests', () => {
     const { container } = render(
       <MemoryRouter initialEntries={['/']}>
         <AppNavbar />
-        {/* Navigates from outside the navbar, so only the route-change effect can collapse it. */}
         <Link to="/find-us">External link</Link>
       </MemoryRouter>
     );
@@ -209,7 +186,7 @@ describe('AppNavbar Component Integration Tests', () => {
 
   it('should not render role-specific or auth actions while loadingAuth is true', () => {
     useAuth.mockReturnValue({
-      user: null,
+      user: { id: 1, displayName: 'Mario Rossi', role: 'hiker' },
       loadingAuth: true,
       signOut: vi.fn(),
     });
@@ -220,12 +197,13 @@ describe('AppNavbar Component Integration Tests', () => {
       </MemoryRouter>
     );
 
-    // During loading, neither login/register nor user dropdown should be rendered in the actions area
     expect(screen.queryByRole('link', { name: /^log in$/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /^register$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^my bookings$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^my hikes$/i })).not.toBeInTheDocument();
   });
 
-  it('should call signOut and handle successful logout flow', async () => {
+  it('should call signOut and navigate to home on successful logout', async () => {
     const mockSignOut = vi.fn().mockResolvedValue(true);
     useAuth.mockReturnValue({
       user: { id: 1, displayName: 'Mario Rossi', role: 'hiker' },
@@ -236,25 +214,36 @@ describe('AppNavbar Component Integration Tests', () => {
     const user = userEvent.setup();
 
     render(
-      <MemoryRouter>
-        <AppNavbar />
+      <MemoryRouter initialEntries={['/my-bookings']}>
+        <Routes>
+          <Route
+            path="*"
+            element={
+              <>
+                <AppNavbar />
+                <div data-testid="route-view">Active route</div>
+              </>
+            }
+          />
+        </Routes>
       </MemoryRouter>
     );
 
-    // Open the user account dropdown menu
-    const dropdownToggle = screen.getByRole('button', { name: /mario rossi/i });
-    await user.click(dropdownToggle);
+    await user.click(screen.getByRole('button', { name: /mario rossi/i }));
+    await user.click(screen.getByText(/log out/i));
 
-    // Click on the Log out option
-    const logoutItem = screen.getByText(/log out/i);
-    await user.click(logoutItem);
-
-    // Verify signOut was triggered
     expect(mockSignOut).toHaveBeenCalledTimes(1);
+    await waitFor(() => {
+      expect(screen.getByTestId('route-view')).toBeInTheDocument();
+    });
   });
 
-  it('should display an alert message if logout fails', async () => {
-    const mockSignOut = vi.fn().mockRejectedValue(new Error('Network failure during logout'));
+  it('should display an alert message if logout fails, including fallback message when error.message is empty', async () => {
+    const mockSignOut = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Network failure during logout'))
+      .mockRejectedValueOnce(new Error(''));
+
     useAuth.mockReturnValue({
       user: { id: 1, displayName: 'Mario Rossi', role: 'hiker' },
       loadingAuth: false,
@@ -269,13 +258,15 @@ describe('AppNavbar Component Integration Tests', () => {
       </MemoryRouter>
     );
 
-    // Open dropdown and click log out
     await user.click(screen.getByRole('button', { name: /mario rossi/i }));
     await user.click(screen.getByText(/log out/i));
 
-    // Wait for the error alert to appear in the document
     const errorAlert = await screen.findByRole('alert');
     expect(errorAlert).toHaveTextContent('Network failure during logout');
-  });
 
+    await user.click(screen.getByRole('button', { name: /mario rossi/i }));
+    await user.click(screen.getByText(/log out/i));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not sign out.');
+  });
 });

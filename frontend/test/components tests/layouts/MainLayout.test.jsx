@@ -3,19 +3,48 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router';
 import MainLayout from '../../../src/layouts/MainLayout.jsx';
 
-// Mock AppNavbar to isolate MainLayout testing
 vi.mock('../../../src/components/AppNavbar.jsx', () => ({
   default: () => <nav data-testid="app-navbar">Mocked Navbar</nav>,
 }));
 
 describe('MainLayout Component Integration Tests', () => {
-  it('scrolls to the top when Directions is clicked again on Find us', () => {
+  it('scrolls to the top when Directions is clicked again on Find us without modifier keys', () => {
     const scroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
-    render(<MemoryRouter initialEntries={['/find-us#getting-here']}><Routes>
-      <Route element={<MainLayout />}><Route path="/find-us" element={<p>Find us page</p>} /></Route>
-    </Routes></MemoryRouter>);
+    render(
+      <MemoryRouter initialEntries={['/find-us#getting-here']}>
+        <Routes>
+          <Route element={<MainLayout />}>
+            <Route path="/find-us" element={<p>Find us page</p>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    );
+
     fireEvent.click(screen.getByRole('link', { name: /directions/i }));
     expect(scroll).toHaveBeenCalledWith({ top: 0, left: 0, behavior: 'smooth' });
+
+    scroll.mockClear();
+    fireEvent.click(screen.getByRole('link', { name: /directions/i }), { ctrlKey: true });
+    expect(scroll).not.toHaveBeenCalled();
+
+    scroll.mockRestore();
+  });
+
+  it('does not call scrollTo when Directions is clicked from another route', () => {
+    const scroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <Routes>
+          <Route element={<MainLayout />}>
+            <Route path="/" element={<p>Home page</p>} />
+            <Route path="/find-us" element={<p>Find us page</p>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    );
+
+    fireEvent.click(screen.getByRole('link', { name: /directions/i }));
+    expect(scroll).not.toHaveBeenCalled();
     scroll.mockRestore();
   });
 
@@ -34,20 +63,16 @@ describe('MainLayout Component Integration Tests', () => {
       </MemoryRouter>
     );
 
-    // Verify navbar and footer sections are present
     expect(screen.getByTestId('app-navbar')).toBeInTheDocument();
     expect(screen.getByRole('contentinfo', { name: /site footer/i })).toBeInTheDocument();
-    
-    // Verify footer details
+
     expect(screen.getByRole('heading', { level: 2, name: /find us/i })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: /opening hours/i })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: /contact/i })).toBeInTheDocument();
     expect(screen.getByText(/streda mastlè 64/i)).toBeInTheDocument();
 
-    // Verify child route content is rendered
     expect(screen.getByTestId('child-outlet')).toBeInTheDocument();
 
-    // Verify that full-width route applies 'eh-home-main' class instead of Container wrapper
     const mainElement = screen.getByTestId('child-outlet').parentElement;
     expect(mainElement).toHaveClass('eh-home-main');
   });
@@ -64,8 +89,6 @@ describe('MainLayout Component Integration Tests', () => {
     );
 
     expect(screen.getByTestId('bookings-outlet')).toBeInTheDocument();
-    
-    // Verify that /my-bookings applies 'eh-home-main' just like other full-width routes
     const mainElement = screen.getByTestId('bookings-outlet').parentElement;
     expect(mainElement).toHaveClass('eh-home-main');
   });
@@ -82,10 +105,34 @@ describe('MainLayout Component Integration Tests', () => {
     );
 
     expect(screen.getByTestId('account-outlet')).toBeInTheDocument();
-    
-    // Verify that /my-account applies 'eh-home-main' just like other full-width routes
     const mainElement = screen.getByTestId('account-outlet').parentElement;
     expect(mainElement).toHaveClass('eh-home-main');
+  });
+
+  it('should render full-width layout on /my-hikes and /my-hikes/:id routes', () => {
+    render(
+      <MemoryRouter initialEntries={['/my-hikes']}>
+        <Routes>
+          <Route element={<MainLayout />}>
+            <Route path="/my-hikes" element={<div data-testid="hikes-outlet">Hikes Content</div>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByTestId('hikes-outlet').parentElement).toHaveClass('eh-home-main');
+
+    render(
+      <MemoryRouter initialEntries={['/my-hikes/12']}>
+        <Routes>
+          <Route element={<MainLayout />}>
+            <Route path="/my-hikes/:id" element={<div data-testid="hike-detail-outlet">Hike Detail</div>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByTestId('hike-detail-outlet').parentElement).toHaveClass('eh-home-main');
   });
 
   it('should wrap outlet content in a container for non-full-width routes', () => {
@@ -99,13 +146,13 @@ describe('MainLayout Component Integration Tests', () => {
       </MemoryRouter>
     );
 
-    // Verify child route content is rendered
-    expect(screen.getByTestId('dashboard-outlet')).toBeInTheDocument();
+    const outlet = screen.getByTestId('dashboard-outlet');
+    expect(outlet).toBeInTheDocument();
+    expect(outlet.parentElement).toHaveClass('container');
 
-    // Verify that non-full-width routes include the py-4 py-md-5 classes and wrap children in a container
-    const mainElement = screen.getByTestId('dashboard-outlet').parentElement.parentElement;
-    expect(mainElement).toHaveClass('py-4');
-    expect(mainElement).toHaveClass('py-md-5');
+    const mainElement = outlet.parentElement.parentElement;
+    expect(mainElement).toHaveClass('py-4', 'py-md-5');
+    expect(mainElement).not.toHaveClass('eh-home-main');
   });
 
   it('should render full-width layout on dynamic /book/confirmation/:bookingId routes', () => {
@@ -123,8 +170,6 @@ describe('MainLayout Component Integration Tests', () => {
     );
 
     expect(screen.getByTestId('confirmation-outlet')).toBeInTheDocument();
-
-    // Verify dynamic confirmation routes trigger the startsWith('/book/confirmation/') full-width branch
     const mainElement = screen.getByTestId('confirmation-outlet').parentElement;
     expect(mainElement).toHaveClass('eh-home-main');
     expect(mainElement).not.toHaveClass('py-4');
@@ -141,7 +186,6 @@ describe('MainLayout Component Integration Tests', () => {
       </MemoryRouter>
     );
 
-    // Verify directions anchor link and contact links
     expect(screen.getByRole('link', { name: /directions/i })).toHaveAttribute('href', '/find-us#getting-here');
     expect(screen.getByRole('link', { name: /\+39 366 364 9009/i })).toHaveAttribute('href', 'tel:+393663649009');
     expect(screen.getByRole('link', { name: /info@edelweisshut\.example/i })).toHaveAttribute(
@@ -149,9 +193,7 @@ describe('MainLayout Component Integration Tests', () => {
       'mailto:info@edelweisshut.example'
     );
 
-    // Verify dynamic copyright year
     const currentYear = new Date().getFullYear();
     expect(screen.getByText(new RegExp(`© ${currentYear} Edelweiss Hut`))).toBeInTheDocument();
   });
-
 });

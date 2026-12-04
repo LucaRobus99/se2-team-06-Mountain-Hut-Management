@@ -1,0 +1,213 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { StaffMenuEditor } from '../../../src/components/StaffMenuEditor.jsx';
+import * as menusApi from '../../../src/api/menus.js';
+
+vi.mock('../../../src/api/menus.js', () => ({
+  createMenu: vi.fn(),
+  updateMenu: vi.fn(),
+}));
+
+vi.mock('../../../src/api/slots.js', () => ({
+  mealLabel: (meal) =>
+    ({
+      breakfast: 'Breakfast',
+      lunch: 'Lunch',
+      aperitivo: 'Aperitivo',
+      dinner: 'Dinner',
+    }[meal] || String(meal)),
+}));
+
+vi.mock('../../../src/components/StaffSelect.jsx', () => ({
+  default: ({ id, value, onChange, options, disabled, placeholder }) => (
+    <select
+      id={id}
+      aria-label="Meal"
+      value={value}
+      disabled={disabled}
+      onChange={(e) => onChange(e.target.value)}
+    >
+      <option value="">{placeholder || 'Choose a meal'}</option>
+      {options.map((opt) => (
+        <option key={opt.value} value={opt.value}>
+          {opt.label}
+        </option>
+      ))}
+    </select>
+  ),
+}));
+
+describe('StaffMenuEditor - Component Tests', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.stubGlobal('requestAnimationFrame', (cb) => {
+      cb();
+      return 0;
+    });
+  });
+
+  it('validates empty fields on submit and creates a new menu via confirm modal', async () => {
+    const user = userEvent.setup();
+    menusApi.createMenu.mockResolvedValueOnce({ id: 1, name: 'Mountain Lunch' });
+
+    render(<StaffMenuEditor />);
+
+    await user.click(screen.getByRole('button', { name: /save menu/i }));
+    expect(
+      screen.getByText('Enter a menu name, select a meal and write the menu content.')
+    ).toBeInTheDocument();
+    expect(menusApi.createMenu).not.toHaveBeenCalled();
+
+    await user.type(screen.getByLabelText('Menu name'), 'Mountain Lunch');
+    await user.selectOptions(screen.getByLabelText('Meal'), 'lunch');
+    await user.type(screen.getByLabelText('Menu content'), '**FIRST COURSES**\n- Polenta');
+
+    await user.click(screen.getByRole('button', { name: /save menu/i }));
+
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('Confirm new menu')).toBeInTheDocument();
+    expect(within(dialog).getByText('Mountain Lunch')).toBeInTheDocument();
+    expect(within(dialog).getByText('Lunch')).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Confirm' }));
+
+    await waitFor(() => {
+      expect(menusApi.createMenu).toHaveBeenCalledWith({
+        name: 'Mountain Lunch',
+        meal: 'lunch',
+        content: expect.stringContaining('Polenta'),
+      });
+    });
+
+    expect(await screen.findByText('Mountain Lunch was saved successfully.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Menu name')).toHaveValue('');
+    expect(screen.getByLabelText('Meal')).toHaveValue('');
+    expect(screen.getByLabelText('Menu content')).toHaveValue('');
+  });
+
+  it('pre-populates initial menu data and updates existing menu without meal field', async () => {
+    const user = userEvent.setup();
+    menusApi.updateMenu.mockResolvedValueOnce({ id: 9, name: 'Alpine Classics' });
+
+    render(
+      <StaffMenuEditor
+        initial={{
+          id: 9,
+          name: 'Alpine Classics',
+          meal: 'dinner',
+          content: '<ul><li>Goulash</li></ul>',
+        }}
+      />
+    );
+
+    expect(screen.getByRole('heading', { name: 'Edit menu' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Menu name')).toHaveValue('Alpine Classics');
+    expect(screen.getByLabelText('Meal')).toBeDisabled();
+    expect(screen.getByLabelText('Menu content')).toHaveValue('- Goulash');
+
+    await user.click(screen.getByRole('button', { name: /save changes/i }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('Confirm menu changes')).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Confirm' }));
+
+    await waitFor(() => {
+      expect(menusApi.updateMenu).toHaveBeenCalledWith(9, {
+        name: 'Alpine Classics',
+        content: '<ul><li>Goulash</li></ul>',
+      });
+    });
+  });
+
+  it('supports formatting toolbar, formatting guide toggle, example insertion, and view tabs', async () => {
+    const user = userEvent.setup();
+
+    render(<StaffMenuEditor />);
+
+    const textarea = screen.getByLabelText('Menu content');
+    await user.type(textarea, 'Soup');
+    textarea.setSelectionRange(0, 4);
+    await user.click(screen.getByRole('button', { name: 'Bold' }));
+    expect(textarea).toHaveValue('**Soup**');
+
+    await user.click(screen.getByRole('button', { name: 'Bullet list' }));
+    expect(textarea).toHaveValue('- **Soup**');
+
+    await user.click(screen.getByRole('button', { name: 'Sub-item (nested list)' }));
+    expect(textarea).toHaveValue('  - **Soup**');
+
+    await user.click(screen.getByRole('button', { name: 'Formatting guide' }));
+    expect(screen.getByText('How to write your menu')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: '+ Insert example' }));
+    expect(textarea.value).toContain('**STARTERS**');
+
+    const previewTab = screen.getByRole('button', { name: 'Preview' });
+    await user.click(previewTab);
+    expect(previewTab).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByLabelText('Menu content')).not.toBeInTheDocument();
+
+    const editorTab = screen.getByRole('button', { name: 'Editor' });
+    await user.click(editorTab);
+    expect(editorTab).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByLabelText('Menu content')).toBeInTheDocument();
+  });
+
+  it('supports slotScoped draft mode with saveAsTemplate, custom validation, and drawer mode', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn().mockResolvedValue({ name: 'Slot Special' });
+    const onCancel = vi.fn();
+    const validateInput = vi.fn(() => {
+      throw new Error('Custom validation failed');
+    });
+
+    const { rerender } = render(
+      <StaffMenuEditor
+        fixedMeal="lunch"
+        slotScoped
+        draft
+        drawer
+        validateInput={validateInput}
+        onSave={onSave}
+        onCancel={onCancel}
+      />
+    );
+
+    expect(screen.getByText('Changes apply to this slot only.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Editor' })).toHaveAttribute('aria-pressed', 'true');
+
+    await user.type(screen.getByLabelText('Menu name'), 'Slot Special');
+    await user.type(screen.getByLabelText('Menu content'), '- Tartiflette');
+
+    await user.click(screen.getByRole('button', { name: /use this menu/i }));
+    expect(screen.getByText('Custom validation failed')).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+
+    rerender(
+      <StaffMenuEditor
+        fixedMeal="lunch"
+        slotScoped
+        draft
+        drawer
+        onSave={onSave}
+        onCancel={onCancel}
+      />
+    );
+
+    await user.click(screen.getByLabelText(/Also save as a reusable menu/i));
+    await user.click(screen.getByRole('button', { name: /use this menu/i }));
+
+    await waitFor(() => {
+      expect(onSave).toHaveBeenCalledWith({
+        name: 'Slot Special',
+        content: expect.stringContaining('Tartiflette'),
+        saveAsTemplate: true,
+      });
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+});

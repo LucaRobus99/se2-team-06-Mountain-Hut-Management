@@ -26,6 +26,14 @@ describe('slotDao - White-Box Tests', () => {
 
       await expect(dao.findById(404)).resolves.toBeNull();
     });
+
+    it('should use the transaction executor when passed first', async () => {
+      tx.query.mockResolvedValue({ rows: [{ id: 2 }] });
+
+      await expect(dao.findById(tx, 2)).resolves.toEqual({ id: 2 });
+      expect(tx.query.mock.calls[0][1]).toEqual([2]);
+      expect(db.query).not.toHaveBeenCalled();
+    });
   });
 
   describe('listByDate', () => {
@@ -98,6 +106,17 @@ describe('slotDao - White-Box Tests', () => {
       expect(params).toEqual([1, 2, 77]);
     });
 
+    it('should support explicit transaction executor for free seats lookup', async () => {
+      tx.query.mockResolvedValue({ rows: [] });
+
+      await dao.getTablesWithFreeForSlots(tx, [5], 12);
+
+      expect(tx.query.mock.calls[0][0]).toContain('IN ($1)');
+      expect(tx.query.mock.calls[0][0]).toContain('AND b.id <> $2');
+      expect(tx.query.mock.calls[0][1]).toEqual([5, 12]);
+      expect(db.query).not.toHaveBeenCalled();
+    });
+
     it('should skip the query when there are no slots', async () => {
       await expect(dao.getTablesWithFreeForSlots([])).resolves.toEqual([]);
 
@@ -130,6 +149,16 @@ describe('slotDao - White-Box Tests', () => {
       expect(map.get(20)).toEqual([]);
       expect(db.query.mock.calls[0][1]).toEqual([[10, 20]]);
     });
+
+    it('should return an empty Map when given an empty slotIds array', async () => {
+      tx.query.mockResolvedValue({ rows: [] });
+
+      const map = await dao.getTableSetForSlots(tx, []);
+      expect(map).toBeInstanceOf(Map);
+      expect(map.size).toBe(0);
+      expect(tx.query.mock.calls[0][1]).toEqual([[]]);
+      expect(db.query).not.toHaveBeenCalled();
+    });
   });
 
   describe('createSlot', () => {
@@ -143,22 +172,24 @@ describe('slotDao - White-Box Tests', () => {
       expect(db.query.mock.calls[0][1]).toEqual(['2026-08-14', '12:00', '13:00', 2, 'available']);
     });
 
-    it('should keep an explicit status', async () => {
-      db.query.mockResolvedValue({ rows: [{ id: 12 }] });
+    it('should keep an explicit status and use transaction executor when provided', async () => {
+      tx.query.mockResolvedValue({ rows: [{ id: 12 }] });
 
-      await dao.createSlot({ ...slot, status: 'closed' });
+      await expect(dao.createSlot(tx, { ...slot, status: 'off' })).resolves.toBe(12);
 
-      expect(db.query.mock.calls[0][1][4]).toBe('closed');
+      expect(tx.query.mock.calls[0][1]).toEqual(['2026-08-14', '12:00', '13:00', 2, 'off']);
+      expect(db.query).not.toHaveBeenCalled();
     });
   });
 
   describe('addTableToSlot', () => {
-    it('should insert the seats the table has in this slot', async () => {
-      db.query.mockResolvedValue({ rows: [] });
+    it('should insert the seats the table has in this slot and support transaction executor', async () => {
+      tx.query.mockResolvedValue({ rows: [] });
 
-      await dao.addTableToSlot(1, 2, 6);
+      await dao.addTableToSlot(tx, 1, 2, 6);
 
-      expect(db.query.mock.calls[0][1]).toEqual([1, 2, 6]);
+      expect(tx.query.mock.calls[0][1]).toEqual([1, 2, 6]);
+      expect(db.query).not.toHaveBeenCalled();
     });
   });
 

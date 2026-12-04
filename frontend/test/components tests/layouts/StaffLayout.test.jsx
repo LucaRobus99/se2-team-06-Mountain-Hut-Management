@@ -1,11 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Routes, Route } from 'react-router';
 import StaffLayout from '../../../src/layouts/StaffLayout.jsx';
 import { useAuth } from '../../../src/auth/AuthContext.jsx';
 
-// Mock AuthContext
 vi.mock('../../../src/auth/AuthContext.jsx', () => ({
   useAuth: vi.fn(),
 }));
@@ -17,7 +16,7 @@ describe('StaffLayout Component Integration Tests', () => {
     vi.clearAllMocks();
   });
 
-  it('should render staff sidebar navigation, user details, and outlet content', () => {
+  it('should render staff sidebar navigation, user details, active link state, and outlet content', () => {
     useAuth.mockReturnValue({
       user: { displayName: 'Mario Rossi', role: 'warden' },
       signOut: mockSignOut,
@@ -33,19 +32,93 @@ describe('StaffLayout Component Integration Tests', () => {
       </MemoryRouter>
     );
 
-    // Verify sidebar navigation links
-    expect(screen.getByRole('link', { name: /overview/i })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /manage slots/i })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /reservations/i })).toBeInTheDocument();
+    const sidebarNav = screen.getByRole('navigation', { name: /operations/i });
+    const overviewLink = within(sidebarNav).getByRole('link', { name: /overview/i });
+    expect(overviewLink).toBeInTheDocument();
+    expect(overviewLink).toHaveClass('active');
+    expect(within(sidebarNav).getByRole('link', { name: /manage slots/i })).toBeInTheDocument();
+    expect(within(sidebarNav).getByRole('link', { name: /reservations/i })).toBeInTheDocument();
+    expect(within(sidebarNav).getByRole('link', { name: /manage menus/i })).toBeInTheDocument();
+    expect(within(sidebarNav).getByRole('link', { name: /my account/i })).toBeInTheDocument();
 
-    // Verify user display name, role, and initials avatar (targeting specific class to avoid multiple matches)
     expect(screen.getByText('Mario Rossi')).toBeInTheDocument();
     expect(screen.getByText('Warden')).toBeInTheDocument();
     expect(screen.getByText('MR', { selector: '.staff-avatar' })).toBeInTheDocument();
 
-    // Verify topbar greeting and child outlet rendering
     expect(screen.getByText(/welcome,/i)).toHaveTextContent('Mario');
     expect(screen.getByTestId('staff-outlet')).toBeInTheDocument();
+  });
+
+  it('should navigate to menus, reservations, and account views when clicking their links', async () => {
+    useAuth.mockReturnValue({
+      user: { displayName: 'Mario Rossi', role: 'warden' },
+      signOut: mockSignOut,
+    });
+    const user = userEvent.setup();
+
+    render(
+      <MemoryRouter initialEntries={['/staff']}>
+        <Routes>
+          <Route element={<StaffLayout />}>
+            <Route path="/staff" element={<div data-testid="staff-outlet">Dashboard View</div>} />
+            <Route path="/staff/reservations" element={<div data-testid="reservations-outlet">Reservations View</div>} />
+            <Route path="/staff/menus" element={<div data-testid="menus-outlet">Menus View</div>} />
+            <Route path="/staff/account" element={<div data-testid="account-outlet">Account View</div>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    );
+
+    const reservationsLink = screen.getByRole('link', { name: /reservations/i });
+    await user.click(reservationsLink);
+    expect(screen.getByTestId('reservations-outlet')).toBeInTheDocument();
+    expect(reservationsLink).toHaveClass('active');
+
+    await user.click(screen.getByRole('link', { name: /manage menus/i }));
+    expect(screen.getByTestId('menus-outlet')).toBeInTheDocument();
+
+    const topbar = screen.getByRole('banner');
+    await user.click(within(topbar).getByRole('link', { name: /my account/i }));
+    expect(screen.getByTestId('account-outlet')).toBeInTheDocument();
+  });
+
+  it('should disable sign out button and show loading text while signOut is pending', async () => {
+    let resolveSignOut;
+    const pendingSignOut = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          resolveSignOut = resolve;
+        })
+    );
+
+    useAuth.mockReturnValue({
+      user: { displayName: 'Giulia Bianchi', role: 'employee' },
+      signOut: pendingSignOut,
+    });
+    const user = userEvent.setup();
+
+    render(
+      <MemoryRouter initialEntries={['/staff']}>
+        <Routes>
+          <Route path="/" element={<div data-testid="home-page">Home Page</div>} />
+          <Route element={<StaffLayout />}>
+            <Route path="/staff" element={<div data-testid="staff-outlet">Dashboard View</div>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    );
+
+    const signOutButton = screen.getByRole('button', { name: /sign out/i });
+    await user.click(signOutButton);
+
+    expect(signOutButton).toBeDisabled();
+    expect(signOutButton).toHaveTextContent(/signing out/i);
+
+    resolveSignOut();
+
+    await waitFor(() => {
+      expect(screen.getByTestId('home-page')).toBeInTheDocument();
+    });
   });
 
   it('should successfully call signOut and navigate home when clicking sign out', async () => {
@@ -67,11 +140,9 @@ describe('StaffLayout Component Integration Tests', () => {
       </MemoryRouter>
     );
 
-    // Click sign out button
     const signOutButton = screen.getByRole('button', { name: /sign out/i });
     await user.click(signOutButton);
 
-    // Verify signOut was triggered and navigation redirected to root
     await waitFor(() => {
       expect(mockSignOut).toHaveBeenCalledTimes(1);
       expect(screen.getByTestId('home-page')).toBeInTheDocument();
@@ -96,13 +167,12 @@ describe('StaffLayout Component Integration Tests', () => {
       </MemoryRouter>
     );
 
-    // Click sign out button
     const signOutButton = screen.getByRole('button', { name: /sign out/i });
     await user.click(signOutButton);
 
-    // Verify error alert is displayed
     const errorAlert = await screen.findByRole('alert');
     expect(errorAlert).toHaveTextContent(/logout failed on server/i);
+    expect(signOutButton).not.toBeDisabled();
   });
 
   it('should toggle mobile menu navigation when hamburger button is clicked', async () => {
@@ -122,13 +192,14 @@ describe('StaffLayout Component Integration Tests', () => {
       </MemoryRouter>
     );
 
-    // Find mobile toggle button and check initial aria-expanded state
+    const sidebar = screen.getByRole('complementary', { name: /staff navigation/i });
     const toggleButton = screen.getByRole('button', { name: /toggle staff navigation/i });
     expect(toggleButton).toHaveAttribute('aria-expanded', 'false');
+    expect(sidebar).not.toHaveClass('staff-sidebar--open');
 
-    // Click to open sidebar
     await user.click(toggleButton);
     expect(toggleButton).toHaveAttribute('aria-expanded', 'true');
+    expect(sidebar).toHaveClass('staff-sidebar--open');
   });
 
   it('should close mobile menu when clicking backdrop or a navigation link', async () => {
@@ -149,20 +220,23 @@ describe('StaffLayout Component Integration Tests', () => {
       </MemoryRouter>
     );
 
+    const sidebar = screen.getByRole('complementary', { name: /staff navigation/i });
     const toggleButton = screen.getByRole('button', { name: /toggle staff navigation/i });
     await user.click(toggleButton);
     expect(toggleButton).toHaveAttribute('aria-expanded', 'true');
+    expect(sidebar).toHaveClass('staff-sidebar--open');
 
-    // Close via backdrop
     await user.click(screen.getByRole('button', { name: /close navigation/i }));
     expect(toggleButton).toHaveAttribute('aria-expanded', 'false');
+    expect(sidebar).not.toHaveClass('staff-sidebar--open');
 
-    // Reopen and close via a NavLink click
     await user.click(toggleButton);
     expect(toggleButton).toHaveAttribute('aria-expanded', 'true');
+    expect(sidebar).toHaveClass('staff-sidebar--open');
 
     await user.click(screen.getByRole('link', { name: /manage slots/i }));
     expect(toggleButton).toHaveAttribute('aria-expanded', 'false');
+    expect(sidebar).not.toHaveClass('staff-sidebar--open');
     expect(screen.getByTestId('slots-outlet')).toBeInTheDocument();
   });
 
