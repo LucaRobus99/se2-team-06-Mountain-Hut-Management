@@ -1,0 +1,144 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { createHikeDao } from '../../../src/dao/hikeDao.js';
+import { createTestDb } from '../helpers/dbHelper.js';
+
+describe('hikeDao - Integration Tests', () => {
+  let db;
+  let dao;
+  let hikerAId;
+  let hikerBId;
+
+  beforeEach(async () => {
+    db = createTestDb();
+    dao = createHikeDao(db);
+
+    const { rows } = await db.query(
+      `SELECT id, email FROM users WHERE email IN ('hiker@hut.test', 'employee@hut.test') ORDER BY id`
+    );
+    hikerAId = rows[0]?.id ?? 1;
+    hikerBId = rows[1]?.id ?? 2;
+  });
+
+  afterEach(async () => {
+    await db.close();
+  });
+
+  it('creates a hike with defaults and retrieves it by id', async () => {
+    const created = await dao.createHike({
+      hikerId: hikerAId,
+      destination: 'Rifugio Gastaldi',
+      route: 'Vallone di Sea',
+      departureAt: '2027-08-01T07:30',
+      expectedReturnAt: '2027-08-01T15:30',
+    });
+
+    expect(created).toMatchObject({
+      id: expect.any(Number),
+      hikerId: hikerAId,
+      destination: 'Rifugio Gastaldi',
+      departureLocation: null,
+      routeDescription: 'Vallone di Sea',
+      passagePoints: [],
+      departureAt: '2027-08-01T07:30',
+      expectedReturnAt: '2027-08-01T15:30',
+      completedAt: null,
+    });
+    expect(created.createdAt).toBeTruthy();
+
+    const fetched = await dao.findById(created.id);
+    expect(fetched).toEqual(created);
+    await expect(dao.findById(999999)).resolves.toBeNull();
+  });
+
+  it('detects overlapping active hikes on [departureAt, expectedReturnAt) while ignoring touching and completed hikes', async () => {
+    const active = await dao.createHike({
+      hikerId: hikerAId,
+      destination: 'Rifugio Vaccarone',
+      departureLocation: 'Usseglio',
+      route: 'Sentiero 221',
+      passagePoints: ['Alpe Bessanetto'],
+      departureAt: '2027-08-10T08:00',
+      expectedReturnAt: '2027-08-10T12:00',
+    });
+
+    // Touching end -> start ([12:00, 16:00)) does not overlap
+    await expect(
+      dao.findOverlappingActive(hikerAId, '2027-08-10T12:00', '2027-08-10T16:00')
+    ).resolves.toBeNull();
+
+    // Touching end <- start ([06:00, 08:00)) does not overlap
+    await expect(
+      dao.findOverlappingActive(hikerAId, '2027-08-10T06:00', '2027-08-10T08:00')
+    ).resolves.toBeNull();
+
+    // Partial overlap ([11:00, 14:00)) matches active hike
+    const overlapping = await dao.findOverlappingActive(hikerAId, '2027-08-10T11:00', '2027-08-10T14:00');
+    expect(overlapping?.id).toBe(active.id);
+
+    // Different hiker does not conflict
+    await expect(
+      dao.findOverlappingActive(hikerBId, '2027-08-10T09:00', '2027-08-10T11:00')
+    ).resolves.toBeNull();
+
+    // Completed hike is ignored by findOverlappingActive
+    await db.query(
+      `UPDATE hikes SET completed_at = '2027-08-10T11:30' WHERE id = $1`,
+      [active.id]
+    );
+    await expect(
+      dao.findOverlappingActive(hikerAId, '2027-08-10T09:00', '2027-08-10T11:00')
+    ).resolves.toBeNull();
+  });
+
+  it('lists hikes for a single hiker ordered by departureAt DESC and id DESC', async () => {
+    const first = await dao.createHike({
+      hikerId: hikerAId,
+      destination: 'Dest A',
+      route: 'Route A',
+      departureAt: '2027-09-01T08:00',
+      expectedReturnAt: '2027-09-01T14:00',
+    });
+    const second = await dao.createHike({
+      hikerId: hikerAId,
+      destination: 'Dest B',
+      route: 'Route B',
+      departureAt: '2027-09-03T08:00',
+      expectedReturnAt: '2027-09-03T14:00',
+    });
+    const thirdSameDay = await dao.createHike({
+      hikerId: hikerAId,
+      destination: 'Dest C',
+      route: 'Route C',
+      departureAt: '2027-09-03T08:00',
+      expectedReturnAt: '2027-09-03T16:00',
+    });
+    await dao.createHike({
+      hikerId: hikerBId,
+      destination: 'Other Hiker Dest',
+      route: 'Route X',
+      departureAt: '2027-09-05T08:00',
+      expectedReturnAt: '2027-09-05T14:00',
+    });
+
+    const list = await dao.listByHiker(hikerAId);
+    expect(list.map((h) => h.id)).toEqual([thirdSameDay.id, second.id, first.id]);
+    expect(list.every((h) => h.hikerId === hikerAId)).toBe(true);
+  });
+
+  it('works inside an explicit db transaction', async () => {
+    await db.transaction(async (tx) => {
+      const created = await dao.createHike(tx, {
+        hikerId: hikerAId,
+        destination: 'Tx Peak',
+        route: 'Tx Trail',
+        departureAt: '2027-10-01T08:00',
+        expectedReturnAt: '2027-10-01T12:00',
+      });
+      const found = await dao.findById(tx, created.id);
+      expect(found?.destination).toBe('Tx Peak');
+    });
+
+    const list = await dao.listByHiker(hikerAId);
+    expect(list.some((h) => h.destination === 'Tx Peak')).toBe(true);
+  });
+});
