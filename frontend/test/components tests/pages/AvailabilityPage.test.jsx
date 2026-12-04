@@ -18,7 +18,6 @@ vi.mock('../../../src/api/booking.js', () => ({
 }));
 
 describe('AvailabilityPage Component Integration Tests', () => {
-
   beforeEach(() => {
     vi.clearAllMocks();
     checkSlotBooking.mockResolvedValue(false);
@@ -37,7 +36,7 @@ describe('AvailabilityPage Component Integration Tests', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Check availability' })).toBeInTheDocument();
 
     expect(screen.getByLabelText(/date/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/meal/i)).toBeInTheDocument();
+    expect(document.getElementById('availability-meal')).toBeInTheDocument();
     expect(screen.getByLabelText(/guests/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /search/i })).toBeInTheDocument();
   });
@@ -50,8 +49,8 @@ describe('AvailabilityPage Component Integration Tests', () => {
       partySize: 2,
       slots: [
         { id: 101, startTime: '12:30', availableSeats: 6 },
-        { id: 102, startTime: '13:15', availableSeats: 4 }
-      ]
+        { id: 102, startTime: '13:15', availableSeats: 4 },
+      ],
     };
     getAvailableSlots.mockResolvedValueOnce(mockSlotsResponse);
 
@@ -75,9 +74,18 @@ describe('AvailabilityPage Component Integration Tests', () => {
 
   it('refreshes after the first search when the guest count changes, without selecting a slot', async () => {
     useAuth.mockReturnValue({ user: null });
-    getAvailableSlots.mockImplementation(async ({ date, meal, partySize }) => ({ date, meal, partySize, slots: [{ id: 101, startTime: '12:30', availableSeats: 8 }] }));
+    getAvailableSlots.mockImplementation(async ({ date, meal, partySize }) => ({
+      date,
+      meal,
+      partySize,
+      slots: [{ id: 101, startTime: '12:30', availableSeats: 8 }],
+    }));
     const user = userEvent.setup();
-    render(<MemoryRouter><AvailabilityPage /></MemoryRouter>);
+    render(
+      <MemoryRouter>
+        <AvailabilityPage />
+      </MemoryRouter>
+    );
     expect(getAvailableSlots).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: /search/i }));
     await screen.findByRole('button', { name: /12:30/i });
@@ -88,17 +96,84 @@ describe('AvailabilityPage Component Integration Tests', () => {
     expect(await screen.findByRole('button', { name: /12:30/i })).toHaveAttribute('aria-pressed', 'false');
   });
 
+  it('refreshes when meal changes after initial search and ignores re-clicking the already selected slot', async () => {
+    useAuth.mockReturnValue({ user: { id: 1, role: 'hiker' } });
+    getAvailableSlots.mockImplementation(async ({ date, meal, partySize }) => ({
+      date,
+      meal,
+      partySize,
+      slots: [{ id: 101, startTime: '12:30', availableSeats: 6 }],
+    }));
+    getSlotSeating.mockResolvedValue({
+      fit: 'single_table',
+      seatAssignments: [{ tableLabel: 'Table 4', seats: 2 }],
+    });
+
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/availability?date=2026-11-15&meal=lunch&guests=2']}>
+        <AvailabilityPage />
+      </MemoryRouter>
+    );
+
+    const slotButton = await screen.findByRole('button', { name: /12:30/i });
+    await user.click(slotButton);
+    await waitFor(() => expect(getSlotSeating).toHaveBeenCalledTimes(1));
+
+    // Clicking the already selected slot should not re-fetch seating
+    await user.click(slotButton);
+    expect(getSlotSeating).toHaveBeenCalledTimes(1);
+
+    // Changing meal after initial search should trigger a live search refresh
+    const mealTrigger = document.getElementById('availability-meal');
+    await user.click(mealTrigger);
+    await user.click(await screen.findByRole('option', { name: /dinner/i }));
+
+    await waitFor(() => expect(getAvailableSlots).toHaveBeenCalledTimes(2));
+    expect(getAvailableSlots).toHaveBeenLastCalledWith(
+      expect.objectContaining({ date: '2026-11-15', meal: 'dinner', partySize: 2 })
+    );
+  });
+
+  it('re-runs search directly when submitting with identical URL query parameters', async () => {
+    useAuth.mockReturnValue({ user: null });
+    getAvailableSlots.mockResolvedValue({
+      date: '2026-11-15',
+      meal: 'lunch',
+      partySize: 1,
+      slots: [{ id: 101, startTime: '12:30', availableSeats: 4 }],
+    });
+
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/availability?date=2026-11-15&meal=lunch&guests=1']}>
+        <AvailabilityPage />
+      </MemoryRouter>
+    );
+
+    await screen.findByRole('button', { name: /12:30/i });
+    expect(getAvailableSlots).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole('button', { name: /search/i }));
+    await waitFor(() => expect(getAvailableSlots).toHaveBeenCalledTimes(2));
+    expect(getAvailableSlots).toHaveBeenLastCalledWith({
+      date: '2026-11-15',
+      meal: 'lunch',
+      partySize: 1,
+    });
+  });
+
   it('should handle slot selection and display seating details panel', async () => {
     useAuth.mockReturnValue({ user: { id: 1, role: 'hiker' } });
     const mockSlotsResponse = {
       date: '2026-11-15',
       meal: 'lunch',
       partySize: 2,
-      slots: [{ id: 101, startTime: '12:30', availableSeats: 6 }]
+      slots: [{ id: 101, startTime: '12:30', availableSeats: 6 }],
     };
     const mockSeatingResponse = {
       fit: 'single_table',
-      seatAssignments: [{ tableLabel: 'Table 4', seats: 2 }]
+      seatAssignments: [{ tableLabel: 'Table 4', seats: 2 }],
     };
 
     getAvailableSlots.mockResolvedValueOnce(mockSlotsResponse);
@@ -119,7 +194,6 @@ describe('AvailabilityPage Component Integration Tests', () => {
 
     await screen.findByText('12:30');
 
-    // Click on the slot card matching the 12:30 time slot button
     const slotButton = screen.getByRole('button', { name: /12:30/i });
     await user.click(slotButton);
 
@@ -132,14 +206,20 @@ describe('AvailabilityPage Component Integration Tests', () => {
 
   it('blocks a duplicate reservation on the availability page before review', async () => {
     useAuth.mockReturnValue({ user: { id: 1, role: 'hiker' } });
-    const slots = { date: '2026-11-15', meal: 'lunch', partySize: 2,
-      slots: [{ id: 101, startTime: '12:30', availableSeats: 6 }] };
+    const slots = {
+      date: '2026-11-15',
+      meal: 'lunch',
+      partySize: 2,
+      slots: [{ id: 101, startTime: '12:30', availableSeats: 6 }],
+    };
     getAvailableSlots.mockResolvedValue(slots);
     checkSlotBooking.mockResolvedValue(true);
     const user = userEvent.setup();
-    render(<MemoryRouter initialEntries={['/availability?date=2026-11-15&meal=lunch&guests=2']}>
-      <AvailabilityPage />
-    </MemoryRouter>);
+    render(
+      <MemoryRouter initialEntries={['/availability?date=2026-11-15&meal=lunch&guests=2']}>
+        <AvailabilityPage />
+      </MemoryRouter>
+    );
     await user.click(await screen.findByRole('button', { name: /12:30/i }));
     expect(await screen.findByRole('alert')).toHaveTextContent('already have a confirmed reservation');
     expect(checkSlotBooking).toHaveBeenCalledWith(101);
@@ -170,22 +250,37 @@ describe('AvailabilityPage Component Integration Tests', () => {
 
   it('updates the form and searches again after internal URL navigation', async () => {
     useAuth.mockReturnValue({ user: { id: 1, role: 'hiker' } });
-    getAvailableSlots.mockImplementation(async ({ date, meal, partySize }) => ({ date, meal, partySize, slots: [] }));
+    getAvailableSlots.mockImplementation(async ({ date, meal, partySize }) => ({
+      date,
+      meal,
+      partySize,
+      slots: [],
+    }));
     function ChangeQuery() {
       const navigate = useNavigate();
-      return <button onClick={() => navigate('/availability?date=2030-11-20&meal=dinner&guests=4')}>Change URL</button>;
+      return (
+        <button onClick={() => navigate('/availability?date=2030-11-20&meal=dinner&guests=4')}>
+          Change URL
+        </button>
+      );
     }
     const user = userEvent.setup();
     render(
       <MemoryRouter initialEntries={['/availability?date=2030-11-15&meal=lunch&guests=2']}>
         <ChangeQuery />
-        <Routes><Route path="/availability" element={<AvailabilityPage />} /></Routes>
+        <Routes>
+          <Route path="/availability" element={<AvailabilityPage />} />
+        </Routes>
       </MemoryRouter>
     );
     await waitFor(() => expect(getAvailableSlots).toHaveBeenCalledTimes(1));
     await user.click(screen.getByRole('button', { name: 'Change URL' }));
     await waitFor(() => expect(getAvailableSlots).toHaveBeenCalledTimes(2));
-    expect(getAvailableSlots).toHaveBeenLastCalledWith({ date: '2030-11-20', meal: 'dinner', partySize: 4 });
+    expect(getAvailableSlots).toHaveBeenLastCalledWith({
+      date: '2030-11-20',
+      meal: 'dinner',
+      partySize: 4,
+    });
     expect(screen.getByLabelText(/guests/i)).toHaveValue(4);
   });
 
@@ -195,12 +290,15 @@ describe('AvailabilityPage Component Integration Tests', () => {
       date: '2026-11-15',
       meal: 'lunch',
       partySize: 6,
-      slots: [{ id: 103, startTime: '13:00', availableSeats: 6 }]
+      slots: [{ id: 103, startTime: '13:00', availableSeats: 6 }],
     };
     const mockSeatingResponse = {
       requiresConfirmation: true,
       fit: 'split_table',
-      seatAssignments: [{ tableLabel: 'Table 1', seats: 4 }, { tableLabel: 'Table 2', seats: 2 }]
+      seatAssignments: [
+        { tableLabel: 'Table 1', seats: 4 },
+        { tableLabel: 'Table 2', seats: 2 },
+      ],
     };
 
     getAvailableSlots.mockResolvedValueOnce(mockSlotsResponse);
@@ -221,17 +319,14 @@ describe('AvailabilityPage Component Integration Tests', () => {
     await screen.findByText('13:00');
     await user.click(screen.getByRole('button', { name: /13:00/i }));
 
-    // Verify split seating modal appears by checking its actual title or text
     await waitFor(() => {
       expect(screen.getByText(/seating details/i)).toBeInTheDocument();
       expect(screen.getByText(/seated across multiple tables/i)).toBeInTheDocument();
     });
 
-   
     const continueSplitBtn = screen.getByRole('button', { name: /continue with split seating/i });
     await user.click(continueSplitBtn);
 
-    
     const selectionSummary = await screen.findByText(/your selection/i);
     expect(selectionSummary).toBeInTheDocument();
     expect(screen.getAllByText(/seated across multiple tables/i).length).toBeGreaterThan(0);
@@ -244,11 +339,11 @@ describe('AvailabilityPage Component Integration Tests', () => {
       date: '2026-11-15',
       meal: 'lunch',
       partySize: 2,
-      slots: [{ id: 101, startTime: '12:30', availableSeats: 6 }]
+      slots: [{ id: 101, startTime: '12:30', availableSeats: 6 }],
     };
     const mockSeatingResponse = {
       fit: 'single_table',
-      seatAssignments: [{ tableLabel: 'Table 4', seats: 2 }]
+      seatAssignments: [{ tableLabel: 'Table 4', seats: 2 }],
     };
 
     getAvailableSlots.mockResolvedValueOnce(mockSlotsResponse);
@@ -280,11 +375,11 @@ describe('AvailabilityPage Component Integration Tests', () => {
       date: '2026-11-15',
       meal: 'lunch',
       partySize: 2,
-      slots: [{ id: 101, startTime: '12:30', availableSeats: 6 }]
+      slots: [{ id: 101, startTime: '12:30', availableSeats: 6 }],
     };
     const mockSeatingResponse = {
       fit: 'single_table',
-      seatAssignments: [{ tableLabel: 'Table 4', seats: 2 }]
+      seatAssignments: [{ tableLabel: 'Table 4', seats: 2 }],
     };
 
     getAvailableSlots.mockResolvedValueOnce(mockSlotsResponse);
@@ -335,7 +430,6 @@ describe('AvailabilityPage Component Integration Tests', () => {
     expect(await screen.findByText(/no tables available for this search/i)).toBeInTheDocument();
     expect(screen.getByText(/1 guest/i)).toBeInTheDocument();
 
-    // Changing guests should clear previous search results
     const guestsInput = screen.getByLabelText(/guests/i);
     fireEvent.change(guestsInput, { target: { value: '3' } });
 
@@ -385,7 +479,10 @@ describe('AvailabilityPage Component Integration Tests', () => {
     getSlotSeating.mockResolvedValueOnce({
       requiresConfirmation: true,
       fit: 'split_table',
-      seatAssignments: [{ tableLabel: 'Table 1', seats: 4 }, { tableLabel: 'Table 2', seats: 2 }],
+      seatAssignments: [
+        { tableLabel: 'Table 1', seats: 4 },
+        { tableLabel: 'Table 2', seats: 2 },
+      ],
     });
 
     const user = userEvent.setup();
@@ -440,5 +537,4 @@ describe('AvailabilityPage Component Integration Tests', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/seating service unavailable/i);
   });
-
 });
