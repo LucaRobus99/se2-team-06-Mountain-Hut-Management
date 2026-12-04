@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Alert, Modal } from 'react-bootstrap';
 import StaffSelect from './StaffSelect.jsx';
 import MenuContent from './MenuContent.jsx';
-import { createMenu, updateMenu, listMenus } from '../api/menus.js';
+import { createMenu, updateMenu } from '../api/menus.js';
 import { mealLabel } from '../api/slots.js';
 import { menuToHtml, htmlToMenuText } from '../utils/menuContent.js';
 import '../styles/staff-menus.css';
@@ -75,15 +75,7 @@ export function StaffMenuEditor({ initial = null, fixedMeal = null, onSave, onCa
     if (!name.trim() || !meal || !text.trim() || !html) { setError('Enter a menu name, select a meal and write the menu content.'); return; }
     try {
       if (slotScoped) validateInput?.({ name:name.trim(), content:html, saveAsTemplate });
-      else {
-        lock.current = true; setBusy(true);
-        const existing = await listMenus();
-        if (existing.some(m=>m.id !== initial?.id && m.meal === meal && m.name.trim().toLowerCase() === name.trim().toLowerCase())) {
-          throw new Error('A menu with this name already exists for this meal. Choose a different name.');
-        }
-      }
     } catch (err) { setError(err.message); return; }
-    finally { lock.current = false; setBusy(false); }
     if (draft) { await save(); return; }
     setConfirm(true);
   }

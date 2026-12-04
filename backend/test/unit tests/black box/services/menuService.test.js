@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createMenuService } from '../../../../src/services/menuService.js';
 import { createSlotMenuService } from '../../../../src/services/slotMenuService.js';
-import { ConflictError, NotFoundError, UnprocessableEntityError, ValidationError } from '../../../../src/errors/AppError.js';
+import { NotFoundError, UnprocessableEntityError, ValidationError } from '../../../../src/errors/AppError.js';
 
 /**
  * Black-box view of the MH-10 rules through the two services, with an
@@ -24,8 +24,6 @@ function fakeStore(now) {
       return row;
     },
     findById: async (...a) => menus.get(a.at(-1)) ?? null,
-    findByMealAndName: async (...a) => [...menus.values()].find((m) => m.mealId === a.at(-2) && m.name.toLowerCase() === a.at(-1).toLowerCase()) ?? null,
-    hasConflictingSlotName: async (_tx, mealId, name, content) => [...copies.values()].some(c=>slots.get(c.slotId).mealId===mealId && c.name.toLowerCase()===name.toLowerCase() && c.content!==content),
     updateMenu: async (_tx, id, input) => Object.assign(menus.get(id), input),
     listByMeal: async (mealId) => [...menus.values()].filter((m) => m.mealId === mealId),
     listAll: async () => [...menus.values()],
@@ -42,7 +40,6 @@ function fakeStore(now) {
     findActiveSlot: async (...a) => slots.get(typeof a[0] === 'object' ? a[1] : a[0]) ?? null,
     listActiveSlotsByDate: async (date) => [...slots.values()].filter((s) => s.date === date),
     listBySlot: async (slotId) => [...copies.values()].filter((c) => c.slotId === slotId),
-    listByMealAndName: async (_tx, mealId, name) => [...copies.values()].filter(c => slots.get(c.slotId).mealId===mealId && c.name.toLowerCase()===name.toLowerCase()),
     listBySlotIds: async (ids) => [...copies.values()].filter((c) => ids.includes(c.slotId)),
     findInSlot: async (_tx, slotId, id) => (copies.get(id)?.slotId === slotId ? copies.get(id) : null),
     findWithMeal: async (_tx, id) => {
@@ -75,14 +72,11 @@ describe('MH-10 menus - Black-Box Unit Tests', () => {
     ({ menuService, slotMenuService, copies } = fakeStore(new Date('2026-11-29T09:00:00.000Z')));
   });
 
-  it('rejects duplicate slot names and changed content under an existing name', async () => {
+  it('names may repeat: content can change under the same name, the id identifies the menu', async () => {
     const a = await slotMenuService.addSlotMenu(10, {sourceMenuId:1});
-    await expect(slotMenuService.addSlotMenu(10, {sourceMenuId:1})).rejects.toMatchObject({code:'MENU_CONFLICT'});
-    await expect(slotMenuService.addSlotMenu(11, {name:' alpine ',content:'Soup'})).rejects.toMatchObject({code:'MENU_CONFLICT'});
-    await expect(slotMenuService.updateSlotMenu(10, a.id, {content:'Soup'})).rejects.toMatchObject({code:'MENU_CONFLICT'});
-    await expect(slotMenuService.addSlotMenu(11, {sourceMenuId:1})).resolves.toMatchObject({name:'Alpine'});
-    await slotMenuService.updateSlotMenu(10, a.id, {name:'Alpine special',content:'Soup'});
-    expect((await slotMenuService.listSlotMenus(10)).menus[0]).toMatchObject({variant:true,name:'Alpine special'});
+    await expect(slotMenuService.addSlotMenu(11, {name:'Alpine',content:'Soup'})).resolves.toMatchObject({name:'Alpine',content:'Soup'});
+    await expect(slotMenuService.updateSlotMenu(10, a.id, {content:'Soup'})).resolves.toMatchObject({id:a.id,name:'Alpine',content:'Soup'});
+    expect((await slotMenuService.listSlotMenus(10)).menus[0]).toMatchObject({id:a.id,variant:true,name:'Alpine'});
   });
 
   it('a slot starts with no menu and can serve several', async () => {
@@ -127,9 +121,9 @@ describe('MH-10 menus - Black-Box Unit Tests', () => {
     expect((await menuService.getMenuById(1)).content).toBe('Stew');
   });
 
-  it('rejects a template of another meal, duplicate names and unknown ids', async () => {
+  it('rejects a template of another meal and unknown ids, but accepts a repeated name', async () => {
     await expect(slotMenuService.addSlotMenu(13, { sourceMenuId: 1 })).rejects.toMatchObject({ code: 'MEAL_MISMATCH' });
-    await expect(menuService.createMenu({ meal: 'lunch', name: 'Alpine', content: 'x' })).rejects.toBeInstanceOf(ConflictError);
+    await expect(menuService.createMenu({ meal: 'lunch', name: 'Alpine', content: 'x' })).resolves.toMatchObject({ name: 'Alpine' });
     await expect(menuService.getMenuById(999)).rejects.toBeInstanceOf(NotFoundError);
     await expect(slotMenuService.listSlotMenus(999)).rejects.toBeInstanceOf(NotFoundError);
     await expect(slotMenuService.addSlotMenu(10, {})).rejects.toBeInstanceOf(ValidationError);
