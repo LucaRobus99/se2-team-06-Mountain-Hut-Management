@@ -12,8 +12,8 @@ describe('Backend smoke tests', () => {
         "SELECT table_name AS name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY name"
       );
       expect(tables.map((t) => t.name)).toEqual([
-        'booking_requirements', 'booking_seats', 'bookings', 'dining_tables', 'meals', 'menus',
-        'password_reset_tokens', 'slot_menus', 'slot_tables', 'slots', 'users',
+        'booking_requirements', 'booking_seats', 'bookings', 'dining_tables', 'hikes', 'meals', 'menus',
+        'password_reset_tokens', 'predefined_hikes', 'slot_menus', 'slot_tables', 'slots', 'users',
       ]);
 
       const { rows: staff } = await db.query(

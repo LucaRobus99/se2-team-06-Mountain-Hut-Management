@@ -78,7 +78,7 @@ function useDismiss(open, setOpen, rootRef, triggerRef) {
   }, [open, setOpen, rootRef, triggerRef]);
 }
 
-export function AlpineDatePicker({ id, value, onChange, minDate, disabled = false, required = false }) {
+export function AlpineDatePicker({ id, value, onChange, minDate, disabled = false, required = false, label = "Date", invalid = false, describedBy }) {
   const uniqueId = useId();
   const popupId = `${uniqueId}-calendar`;
   const rootRef = useRef(null);
@@ -123,7 +123,7 @@ export function AlpineDatePicker({ id, value, onChange, minDate, disabled = fals
         id={id} ref={triggerRef} type="button"
         className={`ea-control ${open ? 'ea-control--open' : ''}`}
         aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? popupId : undefined}
-        aria-label={`Date: ${dateText(value)}`} aria-required={required} disabled={disabled}
+        aria-label={`${label}: ${dateText(value)}`} aria-invalid={invalid || undefined} aria-describedby={describedBy} aria-required={required} disabled={disabled}
         onClick={toggle}
       >
         <span className="ea-leading"><Icon name="calendar" /></span>

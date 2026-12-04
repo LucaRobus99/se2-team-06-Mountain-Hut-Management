@@ -42,8 +42,13 @@ export function isValidTime(value) {
   return typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 }
 
+// Same rule as /^[^\s@]+@[^\s@]+\.[^\s@]+$/, checked in linear time (Sonar S8786):
+// no whitespace, exactly one "@" with text before it, and a "." inside the domain.
 export function isValidEmail(value) {
-  return typeof value === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+  if (typeof value !== 'string' || /\s/.test(value)) return false;
+  const at = value.indexOf('@');
+  if (at < 1 || at !== value.lastIndexOf('@')) return false;
+  return value.slice(at + 2, -1).includes('.');
 }
 
 /**

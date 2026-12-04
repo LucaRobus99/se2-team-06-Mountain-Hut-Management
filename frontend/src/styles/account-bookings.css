@@ -41,3 +41,13 @@
 .eh-bookings-state--error { border-color:#e7c5ba; }
 @media(max-width:720px) { .eh-profile-hero { min-height:260px; background-position:35% center; } .eh-booking-list-card { align-items:flex-start; flex-wrap:wrap; gap:1rem; padding:1rem; } .eh-booking-list-date { width:70px; min-height:89px; } .eh-booking-list-day { font-size:1.9rem; } .eh-booking-list-details { flex-basis:calc(100% - 94px); } .eh-booking-list-action { margin-left:auto; } }
 @media(max-width:460px) { .eh-my-bookings-head .eh-button { width:100%; } .eh-bookings-filter { padding:.72rem .9rem; } .eh-booking-list-meta { gap:.5rem .9rem; } .eh-profile-hero-shade { background:linear-gradient(90deg,rgba(9,26,17,.83),rgba(9,26,17,.2)); } }
+
+/* Overlapping action card, shared by personal bookings and hiking. */
+.eh-journey-toolbar { position:relative; z-index:2; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:1.15rem 2rem; background:#fffdfa; border:1px solid #e6dfd4; border-radius:1.2rem; padding:clamp(1.2rem,2.4vw,2.15rem); box-shadow:0 18px 45px #26352816; margin-bottom:2rem; }
+.eh-my-bookings .eh-my-bookings-body { padding-top:0; }
+.eh-my-bookings-body > .eh-journey-toolbar { margin-top:-2.3rem; }
+.eh-journey-toolbar-copy { display:flex; align-items:center; gap:1rem; flex:1 1 270px; min-width:0; }
+.eh-journey-toolbar h2 { font:700 clamp(1.45rem,2.2vw,2rem)/1.15 Georgia,serif; color:#223c2b; margin:0 0 .4rem; }
+.eh-journey-toolbar p { color:#647166; margin:0; }
+.eh-booking-toolbar .eh-bookings-filters { flex:1 1 100%; margin:0; padding:1rem 0 0; border-top:1px solid #e2dfd6; border-bottom:0; }
+@media(max-width:600px) { .eh-journey-toolbar > .eh-button { width:100%; } .eh-journey-toolbar { gap:1rem; } }

@@ -32,6 +32,26 @@ INSERT INTO menus (meal_id, name, content) VALUES
     (4, 'Hut dinner', 'Pasta, main course and dessert'),
     (4, 'Vegetarian dinner', 'Pasta, vegetable main course and dessert');
 
+-- MH-20 / issue #57: fixed catalog of popular hikes (placeholder content until
+-- stakeholders provide the real list). No explicit ids, so no setval needed.
+-- The only copy of the catalog: the frontend displays these rows unchanged.
+-- Durations are illustrative round-trip estimates in minutes, not verified timings.
+-- postgres.js also runs this statement (MH-20 block in initialiseIfEmpty), so
+-- keep it a single INSERT and keep semicolons out of the text.
+INSERT INTO predefined_hikes (destination, departure_location, route, passage_points, estimated_duration_min) VALUES
+    ('Colle delle Traversette', 'Edelweiss Hut',
+     'Start from the hut and follow the alpine trail through Pian Armoine, Pian Mait and Casermette. Reach Colle delle Traversette, enjoy the panoramic mountain views and return to the hut along the same route.',
+     ARRAY['Pian Armoine', 'Pian Mait', 'Casermette'], 300),
+    ('Lago Grande di Viso', 'Edelweiss Hut',
+     'Start from the hut and follow the scenic path directly to Lago Grande di Viso. Enjoy the peaceful lakeside scenery before returning to the hut along the same path.',
+     ARRAY[]::TEXT[], 15),
+    ('Monviso summit', 'Edelweiss Hut',
+     'Start from the hut and ascend towards Monviso via the Chiaretto lake, passing Viso Mozzo. Reach the summit and return to the hut. This challenging mountaineering route requires appropriate experience and equipment.',
+     ARRAY['Lago Chiaretto', 'Viso Mozzo'], 540),
+    ('Rifugio Quintino Sella', 'Edelweiss Hut',
+     'Start from the hut and follow the alpine trail past Lago Fiorenza and Lago Chiaretto. Reach Rifugio Quintino Sella, enjoy a break surrounded by mountain scenery and return to the hut along the same route.',
+     ARRAY['Lago Fiorenza', 'Lago Chiaretto'], 270);
+
 -- Sample slots; meal_id is explicitly assigned (no inference from clock time).
 INSERT INTO slots (id, meal_id, date, start_time, end_time, status) VALUES
     (1,  1, '2026-11-15', '09:00', '09:30', 'available'),

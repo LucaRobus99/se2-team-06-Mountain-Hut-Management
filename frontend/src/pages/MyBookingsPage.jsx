@@ -210,13 +210,10 @@ export default function MyBookingsPage() {
         </div></div>
       </header>
       <section className="eh-my-bookings-body eh-wide-wrap" aria-labelledby="my-bookings-heading">
-        <div className="eh-my-bookings-head">
-          <div><h2 id="my-bookings-heading">Your bookings</h2>
-            <p>{editing ? 'Edit the selected upcoming reservation.' : 'Choose a category, then open a reservation using its arrow.'}</p>
-          </div>
+        <div className="eh-journey-toolbar eh-booking-toolbar">
+          <div className="eh-journey-toolbar-copy"><div><h2 id="my-bookings-heading">{editing ? "Update reservation" : "Choose a reservation"}</h2><p>{editing ? "Edit the selected upcoming reservation." : "Filter by category to find your visit."}</p></div></div>
           {editing ? <span className="eh-edit-upcoming-pill">Upcoming ({groups.upcoming.length})</span>
             : <Link to="/availability" className="eh-button eh-button--green eh-bookings-new">+ New booking</Link>}
-        </div>
         {!editing && <div className="eh-bookings-filters" role="group" aria-label="Filter bookings">
           {FILTERS.map(option => <button key={option.id} type="button"
             className={`eh-bookings-filter ${filter === option.id ? 'is-active' : ''}`}
@@ -224,6 +221,7 @@ export default function MyBookingsPage() {
             {option.label} {!loading && !error && <span>{groups[option.id].length}</span>}
           </button>)}
         </div>}
+        </div>
         {receiptUnavailable && <div className="eh-manage-notice eh-receipt-redirect-notice" role="status">
           <div><strong>Reservation link unavailable</strong><p>That reservation cannot be opened. You can find all bookings associated with your account below.</p></div>
           <button type="button" aria-label="Dismiss reservation notice" onClick={() => setReceiptUnavailable(false)}>×</button>

@@ -2,6 +2,8 @@
  * App settings. Every value can be overridden with an environment variable,
  * but the defaults work out of the box.
  */
+import { trimTrailingSlashes } from '../utils/strings.js';
+
 const isProduction = process.env.NODE_ENV === 'production';
 
 /** Trimmed non-empty env value, or the fallback (protects against empty/space values). */
@@ -45,7 +47,7 @@ export const config = {
   /** EU accounts must use https://api.eu.mailgun.net; US accounts may leave it empty. */
   mailgunUrl: (() => {
     const value = envText('MAILGUN_URL', '');
-    return value ? value.replace(/\/+$/, '') : null;
+    return value ? trimTrailingSlashes(value) : null;
   })(),
 
   /** Public frontend URL used to build password reset links (#44). */

@@ -1,0 +1,261 @@
+/* MH-20: same ivory, forest, sage and warm brown as My Bookings. */
+.eh-hikes { background:#f8f5ef; color:#263e30; min-height:65vh; }
+.eh-hike-hero { background-position:center 55%; }
+.eh-hike-body { padding-block:2.4rem 5rem; }
+.eh-hike-icon { width:21px; height:21px; flex:none; vertical-align:middle; }
+.eh-hike-icon-tile { display:inline-grid; place-items:center; width:48px; height:48px; flex:none; background:#e5ede0; color:#31553e; border-radius:12px; }
+.eh-hike-icon-tile .eh-hike-icon { width:27px; height:27px; }
+.eh-hike-back { display:inline-flex; align-items:center; gap:5px; color:#42644b; font-weight:650; text-decoration:none; margin-bottom:1.6rem; }
+.eh-hike-back:hover { color:#223c2b; text-decoration:underline; }
+.eh-hike-intro { margin-bottom:1.7rem; }
+.eh-hike-intro h2,.eh-hike-panel h2,.eh-hike-summary h2 { font:700 clamp(1.65rem,2.4vw,2.25rem)/1.15 Georgia,serif; color:#223c2b; margin:0 0 .45rem; overflow-wrap:anywhere; }
+.eh-hike-intro p,.eh-hike-section-head p { color:#69766a; margin:0; }
+.eh-hike-form-grid { display:grid; grid-template-columns:minmax(0, 1.8fr) minmax(0,1fr); align-items:start; gap:1.6rem; }
+.eh-hike-form-main,.eh-hike-fieldset { display:grid; gap:1.4rem; min-width:0; }
+.eh-hike-fieldset { border:0; margin:0; padding:0; }
+.eh-hike-panel { background:#fffdfa; border:1px solid #dedfd4; border-radius:1.15rem; padding:clamp(1.2rem,2.3vw,2.15rem); box-shadow:0 8px 26px #26352808; min-width:0; }
+.eh-hike-section-head { display:flex; align-items:center; gap:1rem; margin-bottom:1.6rem; }
+.eh-hike-section-head h2 { font-size:1.65rem; }
+.eh-hike-field { display:grid; gap:.45rem; margin-bottom:1.1rem; min-width:0; }
+.eh-hike-field:last-child { margin-bottom:0; }
+.eh-hike-field label { color:#354f3e; font-weight:650; font-size:.95rem; }
+.eh-hike-field label span { color:#947349; }
+.eh-hike-field input,.eh-hike-field textarea { width:100%; min-width:0; border:1px solid #d5dbd1; border-radius:.7rem; background:#fdfdfa; padding:.85rem 1rem; color:#243c2b; font:inherit; min-height:48px; }
+.eh-hike-field textarea { resize:vertical; }
+.eh-hike-field :is(input,textarea):focus { outline:2px solid #91aa91; outline-offset:1px; }
+.eh-hike-field [aria-invalid=true] { border-color:#b66e63; }
+.eh-hike-field-error { color:#963e34; font-size:.88rem; margin:0; }
+.eh-hike-pair { display:grid; grid-template-columns:1fr 1fr; gap:1rem; }
+.eh-hike-pair .eh-hike-field { margin:0; }
+.eh-hike-schedule { padding:1.2rem; border-radius:.85rem; border:1px solid #dce5d8; background:#f0f5eb; margin-bottom:1rem; }
+.eh-hike-schedule--return { background:#f8f2e7; border-color:#e5dbc9; }
+.eh-hike-schedule h3 { display:flex; gap:.6rem; align-items:center; color:#3e6148; font:700 1.1rem system-ui,sans-serif; margin:0 0 1rem; }
+.eh-hike-schedule--return h3 { color:#785b3a; }
+.eh-hike-help { color:#667568; font-size:.86rem; display:flex; align-items:center; gap:.55rem; margin:0; }
+.eh-hike-help .eh-hike-icon { width:16px; height:16px; }
+.eh-hike-summary { position:sticky; top:100px; background:#eaf0e5; border:1px solid #d0dccb; border-radius:1.15rem; padding:clamp(1.3rem,2.5vw,2rem); box-shadow:0 8px 26px #26352808; min-width:0; }
+.eh-hike-eyebrow { color:#62806a; font:700 .75rem system-ui,sans-serif; letter-spacing:.12em; margin:0 0 1rem; }
+.eh-hike-summary h2 { margin:1rem 0; }
+.eh-hike-summary-dates { border-block:1px solid #cddac8; display:grid; grid-template-columns:1fr 1fr; gap:.9rem; padding:1.2rem 0; }
+.eh-hike-summary-dates div { display:grid; gap:.25rem; min-width:0; }
+.eh-hike-summary-dates span,.eh-hike-summary-dates small { font-size:.85rem; color:#5f7062; overflow-wrap:anywhere; }
+.eh-hike-summary-dates strong { font:700 1.8rem Georgia,serif; color:#304d3c; }
+.eh-hike-summary-note { display:flex; align-items:flex-start; gap:.6rem; background:#fffdfa; border-radius:.75rem; padding:1rem; font-size:.87rem; line-height:1.5; margin:1.2rem 0 0; color:#596b5d; }
+.eh-hike-actions { display:flex; justify-content:space-between; align-items:center; gap:1rem; }
+.eh-hike-secondary { display:inline-flex; align-items:center; justify-content:center; border:1px solid #b8c8b7; border-radius:.65rem; padding:.85rem 1.2rem; color:#31553e; background:#fffdfa; text-decoration:none; font-weight:650; }
+.eh-hike-secondary:hover { color:#203b29; background:#edf2e8; }
+.eh-hike-error,.eh-hike-success-note { display:flex; gap:.65rem; border-radius:.75rem; padding:1rem; background:#fbeceb; border:1px solid #e8c5c0; color:#8d3c34; overflow-wrap:anywhere; }
+.eh-hike-success-note { background:#e7f0e2; border-color:#cddcc6; color:#315b3d; }
+.eh-hike-retry { display:block; padding:0; border:0; background:none; text-decoration:underline; color:inherit; font-weight:700; margin-top:.5rem; }
+.eh-hike-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; }
+.eh-hike-card { display:flex; gap:1rem; align-items:center; border:1px solid #dedfd4; background:#fffdfa; border-radius:1rem; padding:1.4rem; min-width:0; }
+.eh-hike-card h3 { font:700 1.4rem Georgia,serif; overflow-wrap:anywhere; margin:0 0 .4rem; }
+.eh-hike-card p,.eh-hike-card small { color:#657269; margin:0; overflow-wrap:anywhere; }
+.eh-hike-body .eh-bookings-state .eh-hike-icon-tile { margin-bottom:1rem; }
+.eh-hike-actions button:disabled { opacity:.65; cursor:wait; }
+@media (max-width:900px) { .eh-hike-form-grid { grid-template-columns:1fr; } .eh-hike-summary { position:static; } }
+@media (max-width:640px) { .eh-hike-list,.eh-hike-pair { grid-template-columns:1fr; } .eh-hike-actions { flex-wrap:wrap; } .eh-hike-actions>* { flex:1; white-space:nowrap; } }
+
+/* Personal hiking pages: compact editorial hero, floating action card and calmer form. */
+.eh-hike-hero { background-position:center 38%; }
+.eh-hikes > .eh-hike-body { padding-top:0; }
+.eh-hike-body > .eh-journey-toolbar { margin-top:-2.3rem; }
+.eh-hike-registration-toolbar { padding-block:1.1rem; }
+.eh-hike-registration-toolbar .eh-hike-back { margin:0; }
+.eh-hike-registration-toolbar > span { color:#69766a; font-size:.88rem; }
+.eh-hikes--register .eh-hike-hero { min-height:clamp(235px,24vw,310px); }
+.eh-hikes--register .eh-profile-hero-inner { padding-bottom:4rem; }
+.eh-hike-form-grid { grid-template-columns:minmax(0,1.9fr) minmax(0,1fr); gap:1.65rem; }
+.eh-hike-panel { padding:clamp(1.15rem,2vw,1.8rem); }
+.eh-hike-section-head { padding-bottom:1rem; margin-bottom:1.2rem; border-bottom:1px solid #e4e6dc; }
+.eh-hike-field input,.eh-hike-field textarea { background:#fffdfa; }
+.eh-hike-schedule { padding:1rem; }
+.eh-hike-summary { background:#fffdfa; border-top:4px solid #52765c; }
+.eh-hike-summary-dates { border:0; padding:0; }
+.eh-hike-summary-dates div { background:#edf2e8; border-radius:.75rem; padding:.9rem; }
+.eh-hike-summary-dates div:last-child { background:#f7f0e5; }
+.eh-hike-summary-note { background:#f5f6ef; }
+.eh-hike-field .staff-time-trigger { display:flex; align-items:center; justify-content:space-between; width:100%; height:58px; gap:.6rem; padding:0 .8rem; border:1px solid #c9d0c5; border-radius:.68rem; background:#fffdfa; color:#1e3428; font:500 .96rem Georgia,serif; text-align:left; }
+.eh-hike-field .staff-time-trigger:focus-visible { outline:2px solid #91aa91; }
+.eh-hike-field .staff-time-trigger:disabled { opacity:.58; cursor:not-allowed; }
+.eh-hike-field .staff-time-trigger svg { width:19px; height:19px; color:#355a47; }
+.eh-hike-field .staff-time-panel { left:auto; right:0; }
+.eh-hike-field .staff-time-picker { position:relative; min-width:0; }
+@media(max-width:900px) { .eh-hike-form-grid { grid-template-columns:1fr; } }
+@media(max-width:640px) { .eh-hike-field .staff-time-panel { left:0; right:auto; } .eh-hike-registration-toolbar { gap:.6rem; } }
+
+.eh-hike-field .ea-field-wrap:focus-within { z-index:12; }
+.eh-hike-field .staff-time-picker.is-open { z-index:12; }
+.eh-hike-field .staff-time-trigger[aria-invalid=true] { border-color:#b66e63; }
+
+.eh-hike-summary-route { margin-top:1.15rem; padding-top:1rem; border-top:1px solid #dce5d8; }
+.eh-hike-summary-route h3 { margin:0 0 .45rem; color:#304d3c; font:700 1.12rem Georgia,serif; }
+.eh-hike-summary-route p { margin:0; color:#596b5d; font-size:.92rem; line-height:1.55; white-space:pre-wrap; overflow-wrap:anywhere; }
+.eh-hike-check-warning { background:#f7f0e5; color:#765a39; border:1px solid #e1d6c3; border-radius:.75rem; padding:1rem; }
+.eh-hike-actions button:disabled { cursor:not-allowed; }
+
+
+/* The route sequence is explicit, rather than a table of unordered inputs. */
+.eh-hike-timeline { position:relative; display:grid; gap:1.15rem; margin-bottom:1.25rem; }
+.eh-hike-timeline::before { content:''; position:absolute; left:17px; top:18px; bottom:18px; width:2px; background:#b9cbb5; }
+.eh-hike-timeline-end,.eh-hike-point { position:relative; display:flex; align-items:center; gap:1rem; }
+.eh-hike-timeline-end>span,.eh-hike-point-number { width:36px; height:36px; flex:none; display:grid; place-items:center; border-radius:50%; color:#fff; background:#31553e; }
+.eh-hike-point { align-items:flex-start; }
+.eh-hike-point-number { color:#31553e; background:#e5ede0; border:1px solid #aebfa8; margin-top:.8rem; font-weight:700; }
+.eh-hike-point-card { flex:1; min-width:0; background:#f7faf4; border:1px solid #dce5d8; border-radius:.9rem; padding:1.1rem; }
+.eh-hike-point-head { display:flex; align-items:center; justify-content:space-between; gap:.5rem; flex-wrap:wrap; margin-bottom:1rem; }
+.eh-hike-point-head>strong { font-size:.75rem; letter-spacing:.09em; color:#64836b; }
+.eh-hike-point-actions { display:flex; gap:.35rem; }
+.eh-hike-point-actions button { background:#fffdfa; border:1px solid #d0ddcd; color:#3e6148; border-radius:8px; width:36px; height:36px; display:grid; place-items:center; }
+.eh-hike-point-actions button:disabled { opacity:.38; cursor:not-allowed; }
+.eh-hike-point-actions button:not(:disabled):hover { background:#e4ede0; }
+.eh-hike-point-actions .eh-hike-point-remove { color:#a2493e; border-color:#e4c9c4; }
+.eh-hike-add-point { display:flex; align-items:center; justify-content:center; gap:.55rem; width:100%; min-height:46px; background:#f7faf4; border:1px dashed #9bb498; color:#31553e; border-radius:.75rem; font-weight:650; margin:.9rem 0 .7rem; }
+.eh-hike-add-point:hover:not(:disabled) { background:#e6eee0; }
+.eh-hike-summary-points { display:flex; align-items:center; gap:.6rem; padding-top:1rem; color:#44634c; }
+@media (max-width:480px) { .eh-hike-point { gap:.6rem; } .eh-hike-point-card { padding:.85rem; } }
+.eh-hike-recap-points { padding-left:1.4rem; margin:.6rem 0 0; color:#31553e; overflow-wrap:anywhere; }
+.eh-hike-recap-points li+li { margin-top:.65rem; }
+.eh-hike-recap-points p { margin:.2rem 0 0; white-space:pre-wrap; }
+
+/* Keep itinerary inputs and recap consistent with the Alpine palette. */
+.eh-hike-field input:is(:autofill, :-webkit-autofill) {
+  -webkit-box-shadow: 0 0 0 1000px #fffdfa inset;
+  -webkit-text-fill-color: #243c2b;
+  caret-color: #243c2b;
+}
+.eh-hike-point-destination { display:grid; gap:.2rem; min-width:0; }
+.eh-hike-point-destination small { font-size:.72rem; letter-spacing:.09em; color:#64836b; font-weight:700; }
+.eh-hike-point-destination strong { font:700 1.25rem Georgia,serif; overflow-wrap:anywhere; }
+.eh-hike-recap-points { color:#596b5d; font:400 .92rem/1.55 system-ui,sans-serif; }
+.eh-hike-recap-points li::marker { color:#64836b; }
+.eh-hike-timeline:has(> :only-child)::before { display:none; }
+
+/* An ordered itinerary, with the origin and destination visually distinct. */
+.eh-hike-optional { font-weight:400; color:#657269; font-size:.8rem; }
+.eh-hike-summary-dates .eh-hike-recap-date-label { display:flex; align-items:center; gap:.4rem; font:700 .72rem/1.35 system-ui,sans-serif; text-transform:uppercase; letter-spacing:.045em; color:#42634c; }
+.eh-hike-summary-dates .eh-hike-recap-date-label svg { width:17px; height:17px; }
+.eh-hike-summary-dates div:last-child .eh-hike-recap-date-label { color:#89663d; }
+.eh-hike-summary-dates small { font-style:italic; }
+.eh-hike-recap-trail { position:relative; display:grid; gap:.95rem; margin-top:.85rem; }
+.eh-hike-recap-trail::before { content:''; position:absolute; width:1px; background:#b9cbb5; top:14px; bottom:14px; left:13px; }
+.eh-hike-recap-stop { position:relative; display:grid; grid-template-columns:28px minmax(0,1fr); align-items:start; gap:.75rem; }
+.eh-hike-recap-marker { width:28px; height:28px; border-radius:50%; display:grid; place-items:center; background:#31553e; color:white; font-size:.78rem; font-weight:650; }
+.eh-hike-recap-marker svg { width:16px; height:16px; }
+.eh-hike-recap-marker--point { background:#e5ede0; color:#31553e; border:1px solid #b9cbb5; }
+.eh-hike-recap-stop small { display:block; font-size:.72rem; color:#64836b; font-weight:600; letter-spacing:.035em; }
+.eh-hike-recap-stop p { font:italic 400 1.03rem/1.4 Georgia,serif; color:#304d3c; margin:.15rem 0 0; overflow-wrap:anywhere; }
+
+/* Minimal personal itinerary: actions always follow the recap in DOM order. */
+.eh-hike-form-grid > .eh-hike-actions { grid-column:1 / -1; }
+.eh-hike-summary { padding:clamp(1.45rem,2.6vw,2.35rem); }
+.eh-hike-summary h2 { margin:0 0 1.15rem; }
+.eh-hike-recap-trail { padding-inline:.5rem; gap:1rem; }
+.eh-hike-recap-trail::before { left:calc(.5rem + 13px); }
+.eh-hike-recap-marker--endpoint { width:12px; height:12px; margin:8px; background:#31553e; }
+.eh-hike-timeline-end > .eh-hike-end-dot { width:14px; height:14px; margin:11px; }
+.eh-hike-saved-details { overflow-wrap:anywhere; }
+.eh-hikes .eh-manage-card-text strong { overflow-wrap:anywhere; }
+.eh-hike-summary-note { display:block; }
+@media(max-width:900px) { .eh-hike-form-grid > .eh-hike-actions { grid-column:1; } .eh-hike-summary { position:static; } }
+@media(max-width:480px) { .eh-hike-summary-dates { grid-template-columns:1fr; } .eh-hike-summary { padding:1.4rem; } .eh-hike-recap-trail { padding-inline:.25rem; } .eh-hike-recap-trail::before { left:calc(.25rem + 13px); } }
+
+/* Number the entire route, with identical visual semantics in editor and recap. */
+.eh-hike-timeline { --route-marker:36px; --route-gap:1.15rem; gap:var(--route-gap); }
+.eh-hike-timeline::before,.eh-hike-recap-trail::before { display:none; }
+.eh-hike-timeline > :not(:last-child)::before { content:''; position:absolute; left:17px; top:18px; bottom:calc(-1 * var(--route-gap) - 18px); width:2px; background:#b9cbb5; pointer-events:none; }
+.eh-hike-timeline > .eh-hike-point::before { top:calc(.8rem + 18px); }
+.eh-hike-timeline-end > .eh-hike-end-number,.eh-hike-point-number { position:relative; z-index:1; width:var(--route-marker); height:var(--route-marker); font:700 .95rem/1 system-ui,sans-serif; }
+.eh-hike-timeline-end > .eh-hike-end-number { background:#294b36; color:#fff; margin:0; }
+.eh-hike-recap-trail { --recap-gap:.95rem; gap:var(--recap-gap); padding-inline:clamp(.25rem,1vw,.65rem); }
+.eh-hike-recap-stop { grid-template-columns:30px minmax(0,1fr); gap:.85rem; align-items:start; }
+.eh-hike-recap-stop:not(:last-child)::before { content:''; position:absolute; left:14px; top:15px; bottom:calc(-1 * var(--recap-gap) - 15px); width:2px; background:#b9cbb5; pointer-events:none; }
+.eh-hike-recap-marker { position:relative; z-index:1; width:30px; height:30px; margin:0; font:700 .82rem/1 system-ui,sans-serif; }
+.eh-hike-recap-marker--endpoint { background:#294b36; color:#fff; }
+.eh-hike-recap-stop small { font:600 .68rem/1.35 system-ui,sans-serif; text-transform:uppercase; letter-spacing:.065em; color:#627768; }
+.eh-hike-recap-stop p { font:500 .98rem/1.4 system-ui,sans-serif; color:#304d3c; margin:.23rem 0 0; overflow-wrap:anywhere; }
+.eh-hike-recap-stop:has(.eh-hike-recap-marker--endpoint) p { font-weight:650; }
+
+/* Keep the return clarification and non-blocking warnings visibly distinct. */
+.eh-hike-advice { margin:0 0 1rem; padding:0; background:none; border:0; border-radius:0; color:#77552d; font-size:.92rem; line-height:1.6; }
+.eh-hike-advice strong:first-child { color:#6f522f; }
+.eh-hike-point-warning { margin:.25rem 0 0; }
+.eh-hike-check-warning { background:#faf1db; border-color:#e4d2a8; border-left:3px solid #ad8545; }
+.eh-hike-timeline { --route-gap:1.45rem; }
+.eh-hike-timeline-end { padding-block:.2rem; }
+.eh-hike-form-grid { grid-template-areas:'fields recap' 'actions recap'; grid-template-rows:minmax(min-content,auto) 1fr; }
+.eh-hike-form-main { grid-area:fields; }
+.eh-hike-form-grid > .eh-hike-summary { grid-area:recap; align-self:start; }
+.eh-hike-form-grid > .eh-hike-actions { grid-area:actions; grid-column:1; position:relative; align-self:start; min-width:0; }
+.eh-hike-confirmation .eh-confirmation-reservation { overflow-wrap:anywhere; }
+.eh-hike-confirmation .eh-hike-confirmation-note { margin:1rem 0 0; }
+@media(max-width:900px) {
+  .eh-hike-form-grid { grid-template-areas:'fields' 'recap' 'actions'; grid-template-rows:auto auto auto; }
+  .eh-hike-form-grid > .eh-hike-summary { position:static; }
+}
+
+/* MH-20: compact catalogue entry point and independent side drawer. */
+.eh-hike-browse { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:1rem; background:#edf2e8; border-radius:.75rem; padding:1rem;  margin-top:-10px; margin-bottom:1.2rem; }
+.eh-hike-browse > div:first-child { flex:1 1 190px; min-width:0; }
+.eh-hike-browse h3 { font:700 1.15rem/1.35 Georgia,serif; color:#294b36; margin:0 0 .25rem; overflow-wrap:anywhere; }
+.eh-hike-browse small { color:#657269; font-size:.7rem; letter-spacing:.06em; font-weight:650; position:relative; top:-7px;}
+.eh-hike-browse p { margin:0; color:#657269; font-size:.9rem; }
+.eh-hike-browse-actions { display:grid; gap:.45rem; justify-items:start; }
+.eh-hike-custom-link { border:0; background:none; color:#526759; text-decoration:underline; font-size:.85rem; padding:.2rem 0; }
+.eh-hike-drawer.offcanvas { --bs-offcanvas-width:min(100vw, 520px); background:#fffdfa; color:#294b36; }
+.eh-hike-drawer .offcanvas-header { background:#294b36; color:#fffdfa; padding:1.5rem; align-items:flex-start; }
+.eh-hike-drawer .offcanvas-header .btn-close { filter:invert(1); opacity:.85; }
+.eh-hike-drawer .offcanvas-title { font:700 1.8rem/1.25 Georgia,serif; color:#fffdfa; }
+.eh-hike-drawer .offcanvas-header p { color:#e0e8df; margin:.35rem 0 0; font-size:.9rem; }
+.eh-hike-drawer .offcanvas-header .eh-hike-drawer-eyebrow { font-size:.72rem; letter-spacing:.08em; margin:0 0 .35rem; }
+.eh-hike-drawer .offcanvas-body { padding:1.25rem; }
+.eh-hike-search-label { display:block; font-size:.85rem; font-weight:600; margin-bottom:.35rem; }
+.eh-hike-search { width:100%; padding:.75rem; border:1px solid #d5d9d0; border-radius:.55rem; background:white; color:#294b36; }
+.eh-hike-catalogue { display:grid; gap:.8rem; margin-top:1rem; }
+.eh-hike-catalogue-card { display:grid; gap:.75rem; border:1px solid #dedfd4; border-radius:.75rem; padding:1rem; background:#fffdfa; overflow-wrap:anywhere; }
+.eh-hike-catalogue-card.is-selected { background:#f0f5eb; border-color:#819881; }
+.eh-hike-catalogue-card h4 { font:700 1.2rem Georgia,serif; margin:0; color:#294b36; }
+.eh-hike-catalogue-heading { margin-bottom:.75rem; }
+.eh-hike-catalogue-heading small { font-size:.72rem; font-weight:600; }
+.eh-hike-catalogue-details { display:grid; gap:.45rem; margin:0; }
+.eh-hike-catalogue-details > div { display:grid; grid-template-columns:minmax(7.5rem, 40%) minmax(0, 1fr); gap:.5rem; align-items:baseline; }
+.eh-hike-catalogue-details dt { font-size:.82rem; font-weight:600; color:#526459; }
+.eh-hike-catalogue-details dd { margin:0; font-size:.88rem; color:#354f3e; }
+.eh-hike-catalogue-card p { margin:.35rem 0; color:#354f3e; }
+.eh-hike-catalogue-card small { display:block; color:#657269; }
+.eh-hike-catalogue-card button { justify-self:end; }
+.eh-hike-catalogue-card .eh-hike-catalogue-duration { color:#6b7069; }
+.eh-hike-drawer-note { margin:1rem 0 0; color:#657269; font-size:.85rem; line-height:1.55; }
+.eh-hike-duration-hint { display:flex; align-items:flex-start; gap:.55rem; color:#6b7069; font-size:.9rem; line-height:1.55; margin:0 0 1rem; }
+.eh-hike-duration-hint > svg { flex:none; margin-top:.15rem; color:inherit; }
+.eh-hike-duration-hint p { margin:0; color:inherit; }
+.eh-hike-duration-hint p + p { margin-top:.2rem; }
+.eh-hike-schedule--return .eh-hike-advice { margin:.85rem 0 0; }
+
+/* Equal-sized actions in My Hikes details only. */
+.eh-hike-saved-details .eh-edit-actions > :is(.eh-hike-secondary, .eh-edit-cancel) {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  box-sizing:border-box;
+  flex:0 0 180px;
+  width:180px;
+  max-width:100%;
+  min-width:0;
+  min-height:48px;
+  padding:.75rem 1rem;
+  font:700 .9rem/1.3 system-ui,sans-serif;
+  text-align:center;
+  white-space:normal;
+}
+@media (max-width:640px) {
+  .eh-hike-saved-details .eh-edit-actions {
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    align-items:stretch;
+  }
+  .eh-hike-saved-details .eh-edit-actions > :is(.eh-hike-secondary, .eh-edit-cancel) {
+    width:100%;
+    padding:.65rem .45rem;
+  }
+}

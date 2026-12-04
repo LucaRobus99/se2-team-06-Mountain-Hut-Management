@@ -36,24 +36,25 @@ export default function AppNavbar() {
     return (
         <>
             <Navbar
-                expand="lg"
+                expand={user?.role === 'hiker' ? 'xl' : 'lg'}
                 expanded={expanded}
                 onToggle={(next) => setExpanded(next)}
-                className="eh-navbar"
+                className={`eh-navbar${user?.role === 'hiker' ? ' eh-navbar--hiker' : ''}`}
                 aria-label="Main navigation"
             >
                 <div className="eh-nav-inner">
                     <Navbar.Brand as={Link} to="/" className="eh-navbar-logo" aria-label="Edelweiss Hut — Home">
                         <EdelweissBrand compact />
                     </Navbar.Brand>
-                    <Navbar.Toggle aria-controls="edelweiss-navigation" className="eh-nav-toggle" />
-                    <Navbar.Collapse id="edelweiss-navigation" className="eh-nav-collapse">
+                    <Navbar.Toggle aria-expanded={expanded} aria-controls="edelweiss-navigation" className="eh-nav-toggle" />
+                    <div id="edelweiss-navigation" className={`eh-nav-collapse navbar-collapse collapse${expanded ? ' show' : ''}`}>
                         <Nav className="eh-nav-links">
                             <Nav.Link as={NavLink} to="/" end>Home</Nav.Link>
                             <Nav.Link as={NavLink} to="/menu">Menu</Nav.Link>
                             {!user && <Nav.Link as={NavLink} to="/availability">Availability</Nav.Link>}
                             <Nav.Link as={NavLink} to="/find-us">Find us</Nav.Link>
                             {!loadingAuth && user?.role === 'hiker' && <Nav.Link as={NavLink} to="/my-bookings">My Bookings</Nav.Link>}
+                            {!loadingAuth && user?.role === 'hiker' && <Nav.Link as={NavLink} to="/my-hikes">My Hikes</Nav.Link>}
                         </Nav>
 
                         <div className="eh-nav-actions">
@@ -88,7 +89,7 @@ export default function AppNavbar() {
                                 Book a table
                             </Link>
                         </div>
-                    </Navbar.Collapse>
+                    </div>
                 </div>
             </Navbar>
             {logoutError && <Alert variant="danger" className="m-2" role="alert">{logoutError}</Alert>}

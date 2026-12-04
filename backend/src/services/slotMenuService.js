@@ -1,4 +1,4 @@
-import { ConflictError, NotFoundError, UnprocessableEntityError } from '../errors/AppError.js';
+import { NotFoundError, UnprocessableEntityError } from '../errors/AppError.js';
 import { validateMenuInput } from './menuValidation.js';
 import { MEAL_TYPES } from './menuService.js';
 import { isInPast } from '../utils/hutTime.js';
@@ -16,8 +16,6 @@ import {
 const CREATE_FIELDS = new Set(['sourceMenuId', 'fromSlotMenuId', 'name', 'content', 'saveAsTemplate']);
 const UPDATE_FIELDS = new Set(['name', 'content', 'saveAsTemplate']);
 
-const nameKey = name => name.trim().toLowerCase();
-const nameConflict = () => new ConflictError('A menu with this name already exists. Choose a different name for the customized version.', 'MENU_CONFLICT');
 function toPublicMenu(row) {
   return { id: row.id, sourceMenuId: row.sourceMenuId, name: row.name, content: row.content, position: row.position };
 }
@@ -97,38 +95,19 @@ export function createSlotMenuService({ slotMenuDao, menuService, db, timeZone, 
     return row;
   }
 
-  // Label old copies instead of silently rewriting historical records.
+  /**
+   * Marks a copy that differs from the library template it came from
+   * (`variant: true`), so staff can tell a customized copy apart. The link is
+   * the template id: names are free text and may repeat.
+   */
   async function describeCopies(rows, mealId) {
     if (!rows.length) return [];
-    const templates = await menuService.listMenus({ mealId });
-    const prepared = rows.map(row => {
-      const source = templates.find(t => t.id === row.sourceMenuId);
-      const named = templates.find(t => nameKey(t.name) === nameKey(row.name));
-      const legacySuffix = source && source.content === row.content &&
-        / \(\d+\)$/.test(source.name) && nameKey(source.name.replace(/ \(\d+\)$/, '')) === nameKey(row.name);
-      return { row, source, named, legacySuffix, label: legacySuffix ? source.name : row.name };
+    const templates = new Map((await menuService.listMenus({ mealId })).map((t) => [t.id, t]));
+    return rows.map((row) => {
+      const source = templates.get(row.sourceMenuId);
+      const variant = Boolean(source && (source.content !== row.content || source.name !== row.name));
+      return { ...toPublicMenu(row), ...(variant ? { variant: true } : {}) };
     });
-    const nameCounts = new Map();
-    for (const {label} of prepared) {
-      const key = nameKey(label);
-      nameCounts.set(key, (nameCounts.get(key) || 0) + 1);
-    }
-    return prepared.map(({row, source, named, legacySuffix, label}) => {
-      const variant = Boolean(source && (source.content !== row.content || nameKey(source.name) !== nameKey(row.name)));
-      const ambiguous = (!legacySuffix && Boolean(named && named.content !== row.content)) || nameCounts.get(nameKey(label)) > 1;
-      return { ...toPublicMenu(row), ...(variant || ambiguous ? { variant: true } : {}), ...(ambiguous || legacySuffix ? { displayName: ambiguous ? `${label} · version ${row.id}` : label } : {}) };
-    });
-  }
-
-  async function validateCopyName(tx, slot, {name, content}, { current, source, saveAsTemplate } = {}) {
-    const original = current || source;
-    if (original && nameKey(original.name) === nameKey(name) && original.content !== content) throw nameConflict();
-    const template = await menuService.findByName(tx, slot.mealId, name);
-    if (template && (saveAsTemplate || template.content !== content)) throw nameConflict();
-    const copies = await slotMenuDao.listByMealAndName(tx, slot.mealId, name);
-    if (copies.some(c => c.id !== current?.id && c.slotId === slot.id)) throw nameConflict();
-    // Reusing the current canonical template is valid even if older historical copies exist.
-    if (!template && copies.some(c => c.id !== current?.id && c.content !== content)) throw nameConflict();
   }
 
   async function findSlotWithMenus(slotIdRaw) {
@@ -211,17 +190,15 @@ export function createSlotMenuService({ slotMenuDao, menuService, db, timeZone, 
         const slot = await lockEditableSlot(tx, slotId);
         let name = body.name;
         let content = body.content;
-        let source;
 
         if (sourceMenuId !== null || fromSlotMenuId !== null) {
-          source = await resolveSource(tx, slot, { sourceMenuId, fromSlotMenuId });
+          const source = await resolveSource(tx, slot, { sourceMenuId, fromSlotMenuId });
           sourceMenuId = source.sourceMenuId;
           name ??= source.name;
           content ??= source.content;
         }
 
         const validated = validateMenuInput({ name, content });
-        await validateCopyName(tx, slot, validated, { source, saveAsTemplate: body.saveAsTemplate });
         if (body.saveAsTemplate) {
           const saved = await menuService.saveAsTemplate(tx, { mealId: slot.mealId, ...validated });
           sourceMenuId = saved.id;
@@ -246,7 +223,6 @@ export function createSlotMenuService({ slotMenuDao, menuService, db, timeZone, 
         const name = validated.name ?? current.name;
         const content = validated.content ?? current.content;
 
-        await validateCopyName(tx, slot, { name, content }, { current, saveAsTemplate: body.saveAsTemplate });
         let updated = await slotMenuDao.update(tx, slotMenuId, { name, content });
         if (body.saveAsTemplate) {
           const saved = await menuService.saveAsTemplate(tx, { mealId: slot.mealId, name, content });

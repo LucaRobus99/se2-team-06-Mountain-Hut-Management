@@ -3,7 +3,6 @@ import { createTestDb } from '../helpers/dbHelper.js';
 import { createMenuDao } from '../../../src/dao/menuDao.js';
 import { createSlotMenuDao } from '../../../src/dao/slotMenuDao.js';
 import { createMealDao } from '../../../src/dao/mealDao.js';
-import { isUniqueMenuNameViolation } from '../../../src/db/errors.js';
 
 describe('MH-10 menu DAOs - Integration Tests', () => {
   let db;
@@ -38,8 +37,6 @@ describe('MH-10 menu DAOs - Integration Tests', () => {
       expect(created.updatedAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
 
       await expect(menuDao.findById(created.id)).resolves.toMatchObject({ name: 'Refuge Classic' });
-      await expect(menuDao.findByMealAndName(2, 'Refuge Classic')).resolves.toMatchObject({ id: created.id });
-      await expect(menuDao.findByMealAndName(4, 'Refuge Classic')).resolves.toBeNull();
 
       const updated = await menuDao.updateMenu(created.id, { name: 'Refuge Classic', content: 'Beef' });
       expect(updated.content).toBe('Beef');
@@ -54,9 +51,11 @@ describe('MH-10 menu DAOs - Integration Tests', () => {
       await expect(menuDao.deleteMenu(created.id)).resolves.toBe(false);
     });
 
-    it('reports a duplicate name as a unique menu-name violation', async () => {
-      const error = await menuDao.createMenu({ mealId: 2, name: 'Mountain lunch', content: 'x' }).catch((e) => e);
-      expect(isUniqueMenuNameViolation(error)).toBe(true);
+    it('stores a second menu with an existing name under its own id', async () => {
+      const twin = await menuDao.createMenu({ mealId: 2, name: 'Mountain lunch', content: 'x' });
+      const sameName = (await menuDao.listByMeal(2)).filter((m) => m.name === 'Mountain lunch');
+      expect(sameName.length).toBe(2);
+      expect(sameName.map((m) => m.id)).toContain(twin.id);
     });
 
     it('defaults updated_at in the same format the DAO writes', async () => {

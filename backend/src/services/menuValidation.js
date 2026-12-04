@@ -79,6 +79,17 @@ export function sanitizeRichText(html) {
     .join('');
 }
 
+// Linear scan instead of /<[^>]*>/g, which is quadratic on many unclosed "<"
+// (Sonar S8786). Same result: an unclosed "<" and what follows stay as text.
 function stripTags(html) {
-  return html.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ');
+  let text = '';
+  let from = 0;
+  while (from < html.length) {
+    const open = html.indexOf('<', from);
+    const close = open === -1 ? -1 : html.indexOf('>', open);
+    if (close === -1) { text += html.slice(from); break; }
+    text += html.slice(from, open);
+    from = close + 1;
+  }
+  return text.replaceAll('&nbsp;', ' ');
 }

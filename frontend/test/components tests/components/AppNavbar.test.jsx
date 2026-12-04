@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { Link, MemoryRouter } from 'react-router';
 import AppNavbar from '../../../src/components/AppNavbar.jsx';
 import { useAuth } from '../../../src/auth/AuthContext.jsx';
 
@@ -181,15 +181,30 @@ describe('AppNavbar Component Integration Tests', () => {
     const { container } = render(
       <MemoryRouter initialEntries={['/']}>
         <AppNavbar />
+        {/* Navigates from outside the navbar, so only the route-change effect can collapse it. */}
+        <Link to="/find-us">External link</Link>
       </MemoryRouter>
     );
 
-    // Simulate clicking the mobile menu toggle button
     const toggleButton = container.querySelector('.eh-nav-toggle');
-    if (toggleButton) {
-      await user.click(toggleButton);
-      // Route change triggers the useEffect that collapses the menu back to false
-    }
+    const navigation = container.querySelector('#edelweiss-navigation');
+
+    expect(toggleButton).toBeInTheDocument();
+    expect(toggleButton).toHaveClass('collapsed');
+    expect(toggleButton).toHaveAttribute('aria-expanded', 'false');
+    expect(navigation).not.toHaveClass('show');
+
+    await user.click(toggleButton);
+
+    expect(toggleButton).not.toHaveClass('collapsed');
+    expect(toggleButton).toHaveAttribute('aria-expanded', 'true');
+    expect(navigation).toHaveClass('show');
+
+    await user.click(screen.getByText('External link'));
+
+    expect(toggleButton).toHaveClass('collapsed');
+    expect(toggleButton).toHaveAttribute('aria-expanded', 'false');
+    expect(navigation).not.toHaveClass('show');
   });
 
   it('should not render role-specific or auth actions while loadingAuth is true', () => {
