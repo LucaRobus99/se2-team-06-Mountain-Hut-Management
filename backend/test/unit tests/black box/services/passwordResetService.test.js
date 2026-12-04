@@ -45,15 +45,17 @@ describe('passwordResetService - Black-Box Tests', () => {
   });
 
   describe('request (Password Recovery Initiation)', () => {
-    
-    it('should throw ValidationError if email is missing or malformed', async () => {
+    it('should throw ValidationError if email is missing, malformed, or too long', async () => {
       await expect(passwordResetService.request('')).rejects.toThrow(ValidationError);
       await expect(passwordResetService.request('invalid-email')).rejects.toThrow(ValidationError);
       await expect(passwordResetService.request(null)).rejects.toThrow(ValidationError);
+
+      const tooLongEmail = `${'a'.repeat(250)}@hut.test`;
+      await expect(passwordResetService.request(tooLongEmail)).rejects.toThrow(ValidationError);
     });
 
     it('should silently succeed and skip email/db operations if email does not exist (Anti-Enumeration)', async () => {
-      userDao.findByEmail.mockResolvedValue(null); // Account not found
+      userDao.findByEmail.mockResolvedValue(null);
 
       const result = await passwordResetService.request('unknown@hut.test');
 
@@ -62,11 +64,12 @@ describe('passwordResetService - Black-Box Tests', () => {
       expect(emailService.sendPasswordReset).not.toHaveBeenCalled();
     });
 
-    it('should successfully create a token, execute transaction, and send email when email exists', async () => {
+    it('should normalize email casing/whitespace, create a token in transaction, and send email', async () => {
       userDao.findByEmail.mockResolvedValue({ id: 1, email: 'mario@hut.test', name: 'Mario' });
 
-      const result = await passwordResetService.request('mario@hut.test');
+      const result = await passwordResetService.request('  MARIO@HUT.TEST  ');
 
+      expect(userDao.findByEmail).toHaveBeenCalledWith('mario@hut.test');
       expect(result).toEqual({ requested: true, delivery: { status: 'sent' } });
       expect(db.transaction).toHaveBeenCalledTimes(1);
       expect(passwordResetDao.replaceForUser).toHaveBeenCalled();
@@ -79,6 +82,27 @@ describe('passwordResetService - Black-Box Tests', () => {
       );
     });
 
+    it('should report skipped delivery when emailService is missing or skips sending', async () => {
+      userDao.findByEmail.mockResolvedValue({ id: 1, email: 'mario@hut.test', name: 'Mario' });
+
+      const noEmailService = createPasswordResetService({
+        db,
+        userDao,
+        passwordResetDao,
+        now: () => fixedNow,
+      });
+      await expect(noEmailService.request('mario@hut.test')).resolves.toEqual({
+        requested: true,
+        delivery: { status: 'skipped' },
+      });
+
+      emailService.sendPasswordReset.mockResolvedValueOnce({ skipped: true });
+      await expect(passwordResetService.request('mario@hut.test')).resolves.toEqual({
+        requested: true,
+        delivery: { status: 'skipped' },
+      });
+    });
+
     it('should handle email delivery failure gracefully without revealing account existence', async () => {
       userDao.findByEmail.mockResolvedValue({ id: 1, email: 'mario@hut.test', name: 'Mario' });
       emailService.sendPasswordReset.mockRejectedValueOnce(new Error('SMTP down'));
@@ -87,16 +111,22 @@ describe('passwordResetService - Black-Box Tests', () => {
 
       expect(result).toEqual({ requested: true, delivery: { status: 'failed' } });
     });
-
   });
 
   describe('reset (Password Execution)', () => {
-    
-    it('should throw ValidationError if token or newPassword format is invalid', async () => {
-      // Token troppo corto
-      await expect(passwordResetService.reset('shorttoken', 'Password123!')).rejects.toThrow(ValidationError);
-      // Password troppo corta (< 8 caratteri)
-      await expect(passwordResetService.reset('validtokenlongenough123456', 'short')).rejects.toThrow(ValidationError);
+    it('should throw ValidationError if token or newPassword length/format is invalid', async () => {
+      await expect(passwordResetService.reset('shorttoken', 'Password123!')).rejects.toThrow(
+        ValidationError
+      );
+      await expect(
+        passwordResetService.reset('a'.repeat(201), 'Password123!')
+      ).rejects.toThrow(ValidationError);
+      await expect(
+        passwordResetService.reset('validtokenlongenough123456', 'short')
+      ).rejects.toThrow(ValidationError);
+      await expect(
+        passwordResetService.reset('validtokenlongenough123456', 'p'.repeat(129))
+      ).rejects.toThrow(ValidationError);
     });
 
     it('should throw ValidationError (INVALID_RESET_TOKEN) if token is invalid or expired', async () => {
@@ -113,11 +143,17 @@ describe('passwordResetService - Black-Box Tests', () => {
       await passwordResetService.reset('validtokenlongenough123456', 'NewSecurePassword123!');
 
       expect(db.transaction).toHaveBeenCalledTimes(1);
-      expect(passwordResetDao.markUsed).toHaveBeenCalledWith(expect.anything(), 10, fixedNow.toISOString());
-      expect(userDao.changePassword).toHaveBeenCalledWith(expect.anything(), 1, expect.any(String));
+      expect(passwordResetDao.markUsed).toHaveBeenCalledWith(
+        expect.anything(),
+        10,
+        fixedNow.toISOString()
+      );
+      expect(userDao.changePassword).toHaveBeenCalledWith(
+        expect.anything(),
+        1,
+        expect.any(String)
+      );
       expect(passwordResetDao.deleteForUser).toHaveBeenCalledWith(expect.anything(), 1);
     });
-
   });
-
 });

@@ -32,7 +32,7 @@ vi.mock('mailgun.js', () => {
 
 describe('emailService - White-Box Tests', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    mockCreateMessage.mockReset();
     shouldThrowOnClientInit = false;
     createdClients.length = 0;
   });
@@ -233,29 +233,64 @@ describe('emailService - White-Box Tests', () => {
 
       warnSpy.mockRestore();
     });
+
+    it('sets party_requirements to null when size still exceeds maxVariablesBytes after emptying list', async () => {
+      mockCreateMessage.mockResolvedValueOnce({ id: '<nulled-msg>' });
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+      const service = createEmailService({
+        apiKey: 'key',
+        domain: 'hut.org',
+        maxVariablesBytes: 30,
+      });
+
+      await service.sendBookingEmail('created', 'guest@example.com', {
+        booking_id: 88,
+        party_requirements: [{ description: 'Gluten free', allergies: true }],
+      });
+
+      const sentPayload = mockCreateMessage.mock.calls[0][1];
+      const parsedVars = JSON.parse(sentPayload['h:X-Mailgun-Variables']);
+      expect(parsedVars.party_requirements_truncated).toBe(true);
+      expect(parsedVars.party_requirements).toBeNull();
+
+      warnSpy.mockRestore();
+    });
+
+    it('throws on unknown booking email kind', async () => {
+      const service = createEmailService({ apiKey: 'key', domain: 'hut.org' });
+      await expect(service.sendBookingEmail('invalid', 'a@example.com')).rejects.toThrow(
+        'Unknown booking email: invalid'
+      );
+    });
   });
 
   describe('Retry & Region Failover Branches', () => {
-    it('retries transient errors (503 / network code) and stops immediately on non-transient 400', async () => {
+    it('retries transient errors (503 / 429 / network code) and stops immediately on non-transient 400', async () => {
       const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
       const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
       const service = createEmailService({
         apiKey: 'key',
         domain: 'hut.org',
-        retryDelaysMs: [0, 0],
+        retryDelaysMs: [0, 0, 0, 0],
       });
 
       const transientErr = Object.assign(new Error('Service Unavailable'), { status: 503 });
+      const netErr = Object.assign(new Error('Connection reset'), { code: 'ECONNRESET' });
+      const rateLimitErr = Object.assign(new Error('Too Many Requests'), { status: 429 });
+
       mockCreateMessage
         .mockRejectedValueOnce(transientErr)
-        .mockResolvedValueOnce({ id: '<recovered>' });
+        .mockRejectedValueOnce(netErr)
+        .mockRejectedValueOnce(rateLimitErr)
+        .mockResolvedValueOnce({ id: '<recovered-after-3>' });
 
       const okRes = await service.sendBookingEmail('cancelled', 'user@example.com', {
         booking_id: 10,
       });
-      expect(okRes).toEqual({ id: '<recovered>' });
-      expect(mockCreateMessage).toHaveBeenCalledTimes(2);
+      expect(okRes).toEqual({ id: '<recovered-after-3>' });
+      expect(mockCreateMessage).toHaveBeenCalledTimes(4);
 
       mockCreateMessage.mockReset();
       const nonTransientErr = Object.assign(new Error('Invalid recipient'), { status: 400 });
@@ -289,12 +324,10 @@ describe('emailService - White-Box Tests', () => {
       const first = await service.sendBookingEmail('created', 'a@example.com', { booking_id: 1 });
       expect(first).toEqual({ id: '<eu-ok>' });
 
-      // Second call uses switched region directly on first attempt
       const second = await service.sendBookingEmail('created', 'b@example.com', { booking_id: 2 });
       expect(second).toEqual({ id: '<eu-second>' });
       expect(mockCreateMessage).toHaveBeenCalledTimes(3);
 
-      // Both regions failing with 401
       const serviceFailBoth = createEmailService({
         apiKey: 'key',
         domain: 'hut.org',
@@ -317,7 +350,7 @@ describe('emailService - White-Box Tests', () => {
   });
 
   describe('verifyTemplates, sendPasswordReset & Config Factory', () => {
-    it('verifies templates across responses and handles fetch errors', async () => {
+    it('verifies templates across responses, region failover, and fetch errors', async () => {
       const disabled = createEmailService({});
       await expect(disabled.verifyTemplates()).resolves.toEqual({
         enabled: false,
@@ -326,6 +359,11 @@ describe('emailService - White-Box Tests', () => {
 
       const fetchMock = vi
         .fn()
+        .mockResolvedValueOnce({
+          ok: false,
+          status: 401,
+          json: async () => ({}),
+        })
         .mockResolvedValueOnce({
           ok: true,
           status: 200,
@@ -407,7 +445,6 @@ describe('emailService - White-Box Tests', () => {
       ).rejects.toThrow('Reset failed');
       expect(errSpy).toHaveBeenCalledWith(
         'Failed to send password reset email:',
-        // Only provider metadata is logged, never the error body or recipient.
         { status: null, code: null }
       );
       errSpy.mockRestore();
