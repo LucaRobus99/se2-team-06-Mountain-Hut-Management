@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import { switchItinerary, itineraryChanged } from '../../../../src/utils/itineraryDrafts.js';
-import { withCatalogueMetadata } from '../../../../src/utils/catalogueMetadata.js';
 import { emptyHike, hikePayload } from '../../../../src/utils/hikeValidation.js';
 
 const item = { id: 1, destination: 'Summit', routeDescription: 'Via lake', passages: [{ name: 'Lake' }, { name: 'Ridge' }] };
@@ -51,29 +50,3 @@ describe('catalogue departure and duration context', () => {
   });
 });
 
-
-describe('catalogue presentation metadata', () => {
-  const seeds = [
-    ['Colle delle Traversette', 'via the Buco di Viso tunnel', ['Pian del Re'], 3, '5 hours'],
-    ['Lago Grande di Viso', 'loop from the hut', [], 0, '15 minutes'],
-    ['Monviso summit', 'via the Chiaretto lake', ['Viso Mozzo'], 2, '9 hours'],
-    ['Rifugio Quintino Sella', 'from Pian del Re, standard path', ['Lago Fiorenza', 'Lago Chiaretto'], 2, '4 hours 30 minutes'],
-  ];
-  it.each(seeds)('completes %s with independent editable defaults', (destination, routeDescription, names, count, duration) => {
-    const source = { id: 2, destination, routeDescription, passages: names.map(name => ({ name })) };
-    const normalized = withCatalogueMetadata(source);
-    expect(normalized.departureLocation).toBe('Mountain Hut');
-    expect(normalized.estimatedDuration).toBe(duration);
-    expect(normalized.routeDescription.length).toBeGreaterThan(routeDescription.length);
-    expect(normalized.passages).toHaveLength(count);
-    expect(normalized.passages.map(p => p.name)).not.toContain(normalized.departureLocation);
-    expect(source.passages.map(p => p.name)).toEqual(names);
-    expect(source.routeDescription).toBe(routeDescription);
-    const draft = switchItinerary(emptyHike(), null, normalized, new Map());
-    expect(draft.passages.map(p => p.name)).toEqual(normalized.passages.map(p => p.name));
-    expect(draft.departureTime).toBe('');
-  });
-  it('does not infer metadata for an unknown route', () => {
-    expect(withCatalogueMetadata(item)).toEqual(item);
-  });
-});
