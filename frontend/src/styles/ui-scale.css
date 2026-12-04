@@ -1,0 +1,152 @@
+/* MHM-136 — shared visual scale, independent of the current route.
+   Keep the H-06 desktop root density, responsive layouts and touch targets.
+   Equivalent semantic roles share a size; captions and data remain distinct. */
+:root {
+  --eh-type-page: clamp(2.8rem, 4.5vw, 4.7rem);
+  --eh-type-workspace: clamp(2.15rem, 3vw, 3rem);
+  --eh-type-section: 1.7rem;
+  --eh-type-card: 1.45rem;
+  --eh-type-form-title: 2rem;
+  --eh-type-lead: 1.15rem;
+  --eh-type-body: 1.05rem;
+  --eh-type-control: 1rem;
+  --eh-type-label: 1rem;
+  --eh-type-secondary: .9rem;
+  --eh-type-caption: .8rem;
+  --eh-panel-padding: clamp(1.2rem, 2vw, 1.8rem);
+}
+
+/* Public and personal page headings: same scale, different compositions.
+   The landing hero remains a promotional headline, not a form heading. */
+.eh-banner-content h1,
+.eh-profile-hero h1,
+.eh-account-page--split .eh-account-hero h1,
+.eh-find-us-page .eh-find-us-heading h1,
+.eh-simple-page h1 { font-size: var(--eh-type-page); }
+
+.eh-banner-content > p:last-child,
+.eh-profile-hero p:not(.eh-profile-eyebrow),
+.eh-account-page--split .eh-account-hero p:not(.eh-profile-eyebrow),
+.eh-find-us-page .eh-find-us-heading > p:last-child { font-size: var(--eh-type-lead); }
+
+.eh-results-heading h2,
+.eh-availability-prompt h2,
+.eh-my-bookings-head h2,
+.eh-journey-toolbar h2,
+.eh-hike-intro h2,
+.eh-hike-panel h2,
+.eh-hike-summary h2,
+.eh-hike-section-head h2,
+.eh-account-heading h2,
+.pm-service-heading h2,
+.pm-cta h2,
+.eh-about-page h2 { font-size: var(--eh-type-section); }
+
+.eh-booking-list-topline h3,
+.eh-bookings-state h3,
+.eh-selection-summary h3,
+.eh-hike-card h3,
+.eh-manage-card-text strong,
+.eh-account-form h3,
+.eh-account-security-head h3 { font-size: var(--eh-type-card); }
+
+/* Authentication, booking and hike receipt titles. */
+.eh-login-card h1,
+.eh-booking-card h1,
+.eh-booking-card--review h1,
+.eh-booking-card--blocked h1,
+.eh-booking-card--confirmed .eh-confirmation-heading h1,
+.eh-booking-complete h2 { font-size: var(--eh-type-form-title); }
+
+.eh-booking-intro,
+.eh-booking-review-heading > p,
+.eh-confirmation-subtitle,
+.eh-my-bookings-head p,
+.eh-journey-toolbar p,
+.eh-hike-intro p,
+.eh-hike-section-head p,
+.eh-account-heading > p,
+.eh-feature-copy p:not(.eh-eyebrow),
+.eh-about-page p:not(.eh-page-eyebrow):not(.eh-about-lead) { font-size: var(--eh-type-body); }
+
+/* Form labels and controls keep their existing typefaces and dimensions. */
+.eh-field label,
+.eh-availability-field label,
+.eh-login-form label,
+.eh-register-card .eh-register-field label,
+.eh-hike-field label,
+.eh-account-form label,
+.eh-edit-field > label,
+.staff-inline-date label,
+.staff-field label,
+.staff-overview-date label { font-size: var(--eh-type-label); }
+
+.eh-field input,
+.eh-availability-field > input,
+.eh-availability-field .ea-control,
+.eh-login-form input:not([type='checkbox']):not([type='radio']),
+.eh-login-form textarea,
+.eh-hike-field input,
+.eh-hike-field textarea,
+.eh-hike-field .staff-time-trigger,
+.eh-account-form input,
+.eh-account-form textarea,
+.eh-edit-field > input,
+.eh-edit-field > select,
+.staff-shell .staff-field input:not([type='checkbox']):not([type='radio']),
+.staff-shell .staff-field select,
+.staff-shell .sr-page .sr-search input,
+.staff-shell .sr-page .sr-contact-grid input,
+.sr-page .sr-contact-grid textarea { font-size: var(--eh-type-control); }
+
+.eh-button,
+.eh-header-book,
+.eh-hike-secondary,
+.eh-edit-cancel,
+.eh-booking-list-action,
+.eh-bookings-filter,
+.staff-primary-button,
+.staff-outline-button { font-size: var(--eh-type-control); }
+
+.eh-booking-list-meta,
+.eh-manage-card-text small,
+.eh-hike-help,
+.eh-hike-summary-note,
+.eh-hike-duration-hint,
+.eh-register-hint,
+.eh-account-field-hint,
+.staff-hint,
+.staff-panel-heading p,
+.sr-section-heading p,
+.sr-help { font-size: var(--eh-type-secondary); }
+
+.eh-page-eyebrow,
+.eh-profile-eyebrow,
+.eh-hike-eyebrow,
+.staff-eyebrow { font-size: var(--eh-type-caption); }
+
+/* Staff workspace: match semantic sizes across dashboard, slots, menus,
+   reservations and account, without turning dense tables into hero layouts. */
+.staff-page-heading h1,
+.staff-slots-page .staff-page-heading h1 { font-size: var(--eh-type-workspace); }
+.staff-page-heading p:not(.staff-eyebrow) { font-size: var(--eh-type-body); }
+.staff-panel-heading h2,
+.sr-section-heading h2,
+.staff-account-page h2 { font-size: var(--eh-type-section); }
+.staff-panel-heading h3,
+.staff-menu-editor-heading h3,
+.staff-menu-paper h3 { font-size: var(--eh-type-card); }
+
+.eh-hike-panel,
+.eh-journey-toolbar,
+.eh-confirmation-reservation,
+.staff-panel { padding: var(--eh-panel-padding); }
+
+/* Preserve compact responsive controls and the established navigation sizing. */
+@media (max-width: 640px) {
+  :root {
+    --eh-type-page: clamp(2.2rem, 8vw, 3rem);
+    --eh-type-section: 1.5rem;
+    --eh-type-form-title: 1.8rem;
+  }
+}
