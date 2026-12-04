@@ -66,17 +66,6 @@ export function createSlotMenuDao(db) {
       return rows;
     },
 
-    /** All copies sharing a name, including historical copies. */
-    async listByMealAndName(...args) {
-      const { db: exec, args: a } = executorOf(args);
-      const [mealId, name] = a;
-      const { rows } = await exec.query(
-        `SELECT sm.id, sm.slot_id AS "slotId", sm.name, sm.content, sm.source_menu_id AS "sourceMenuId"
-         FROM slot_menus sm JOIN slots s ON s.id = sm.slot_id
-         WHERE s.meal_id = $1 AND lower(btrim(sm.name)) = lower(btrim($2))`, [mealId, name]);
-      return rows;
-    },
-
     /** A slot menu only when it belongs to that slot. */
     async findInSlot(...args) {
       const { db: exec, args: a } = executorOf(args);

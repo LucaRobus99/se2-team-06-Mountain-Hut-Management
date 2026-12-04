@@ -7,9 +7,7 @@ import { MenuDrawer, MenuPreviewDrawer } from './MenuDrawer.jsx';
 import { StaffMenuEditor } from './StaffMenuEditor.jsx';
 import '../styles/staff-menus.css';
 
-const nameKey = name => name.trim().toLowerCase();
 const canonicalContent = content => menuToHtml(htmlToMenuText(content));
-const nameConflict = () => new Error('A menu with this name already exists. Choose a different name for the customized version.');
 
 function MenuPreview({ onClick }) {
   return <button type="button" className="staff-menu-action staff-menu-preview-button" onClick={onClick}>View menu <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" strokeLinecap="round" strokeLinejoin="round"/></svg></button>;
@@ -47,7 +45,8 @@ export default function SlotMenuAssignments({ slot, created = false, onClose, on
   }
   function pick(menu) {
     const key = `template:${menu.id}`;
-    if ([...pending, ...(view?.menus || [])].some(m => nameKey(m.name) === nameKey(menu.name))) return;
+    // The same library menu is added once per slot; it is matched by id, never by name.
+    if ([...pending, ...(view?.menus || [])].some(m => m.key === key || m.sourceMenuId === menu.id)) return;
     setPending(old => [...old, { ...menu, key, payload: { sourceMenuId: menu.id } }]);
   }
   async function savePending() {
@@ -64,13 +63,7 @@ export default function SlotMenuAssignments({ slot, created = false, onClose, on
   }
   function validateEditor(input) {
     const item = editing;
-    const sameName = m => nameKey(m.name) === nameKey(input.name);
-    const otherSelected = [...pending.filter(m=>m.key !== item.key), ...view.menus.filter(m=>item.kind !== 'existing' || m.id !== item.menu?.id)];
-    if (otherSelected.some(sameName)) throw nameConflict();
-    if (item.menu && sameName(item.menu) && canonicalContent(item.menu.content) !== canonicalContent(input.content)) throw nameConflict();
-    const template = library.find(sameName);
-    if (template && (input.saveAsTemplate || canonicalContent(template.content) !== canonicalContent(input.content))) throw nameConflict();
-    // Preserve the exact stored rich text when the editor only round-tripped it.
+    // Names may repeat: menus are identified by id. Preserve the exact stored rich text when the editor only round-tripped it.
     if (item.menu && canonicalContent(item.menu.content) === canonicalContent(input.content)) input = {...input, content:item.menu.content};
     return input;
   }
@@ -106,7 +99,7 @@ export default function SlotMenuAssignments({ slot, created = false, onClose, on
         <div className="staff-assignment-heading"><h3>Available menus</h3><button type="button" className="staff-menu-action staff-menu-action-edit" disabled={busy} onClick={()=>setEditing({kind:'new'})}>+ Create menu</button></div>
         <input className="staff-menu-search" aria-label="Search compatible menus" placeholder={`Search ${mealLabel(slot.meal).toLowerCase()} menus…`} value={search} onChange={e=>setSearch(e.target.value)}/>
         {library.filter(m=>m.name.toLowerCase().includes(search.toLowerCase())).map(m=>{
-          const added = [...pending,...view.menus].some(x=>nameKey(x.name)===nameKey(m.name) || x.key===`template:${m.id}` || x.sourceMenuId===m.id);
+          const added = [...pending,...view.menus].some(x=>x.key===`template:${m.id}` || x.sourceMenuId===m.id);
           return <div className="staff-menu-list-item staff-choice-card" key={m.id}>
             <div className="staff-choice-heading"><strong>{m.name}</strong><div className="staff-choice-actions"><MenuPreview onClick={()=>setPreview({...m,meal:slot.meal})}/><button type="button" className={`staff-primary-button ${added?'is-added':''}`} disabled={busy || added} onClick={()=>pick(m)}>{added?'✓ Added':'+ Add'}</button></div></div>
           </div>;
@@ -116,8 +109,8 @@ export default function SlotMenuAssignments({ slot, created = false, onClose, on
       </div>}
       <div className="staff-assignment-selected"><div className="staff-selected-heading"><h3>Menus for this slot</h3><span>{view.menus.length + pending.length}</span></div>
         {!view.menus.length && !pending.length && <div className="staff-menu-info">No menus yet. {editable ? 'Add one now or return later.' : 'No menu was assigned.'}</div>}
-        {view.menus.map(m=><div className="staff-menu-list-item staff-menu-stacked" key={m.id}><strong>{m.displayName || m.name}{m.variant && <small className="staff-menu-variant">Modified version</small>}</strong><div className="staff-menu-actions"><MenuPreview onClick={()=>setPreview({...m,meal:slot.meal})}/>{editable && <><button type="button" className="staff-menu-action" disabled={busy || Boolean(editing)} onClick={()=>setEditing({kind:'existing',menu:m})}>Edit</button><button type="button" className="staff-menu-action staff-menu-action-delete" disabled={busy || Boolean(editing)} onClick={()=>{setConfirmation({title:'Remove menu?',message:`Remove ${m.name} from this service only? Other services remain unchanged.`,action:()=>mutate(async()=>{await deleteSlotMenu(slotId,m.id);setNotice('Menu removed.');})});}}>Remove</button></>}</div></div>)}
-        {pending.map(m=><div className="staff-menu-list-item staff-menu-stacked" key={m.key}><strong>{m.name}{m.payload?.sourceMenuId && library.some(t=>t.id===m.payload.sourceMenuId && (nameKey(t.name)!==nameKey(m.name)||canonicalContent(t.content)!==canonicalContent(m.content))) && <small className="staff-menu-variant">Customized</small>}</strong><div className="staff-menu-actions"><MenuPreview onClick={()=>setPreview({...m,meal:slot.meal})}/><button type="button" className="staff-menu-action" disabled={busy || Boolean(editing)} onClick={()=>setEditing({kind:'pending',menu:m,key:m.key,payload:m.payload})}>Customize</button><button type="button" className="staff-menu-action staff-menu-action-delete" disabled={busy || Boolean(editing)} onClick={()=>setPending(old=>old.filter(x=>x.key!==m.key))}>Remove</button></div></div>)}
+        {view.menus.map(m=><div className="staff-menu-list-item staff-menu-stacked" key={m.id}><strong>{m.name}{m.variant && <small className="staff-menu-variant">Modified version</small>}</strong><div className="staff-menu-actions"><MenuPreview onClick={()=>setPreview({...m,meal:slot.meal})}/>{editable && <><button type="button" className="staff-menu-action" disabled={busy || Boolean(editing)} onClick={()=>setEditing({kind:'existing',menu:m})}>Edit</button><button type="button" className="staff-menu-action staff-menu-action-delete" disabled={busy || Boolean(editing)} onClick={()=>{setConfirmation({title:'Remove menu?',message:`Remove ${m.name} from this service only? Other services remain unchanged.`,action:()=>mutate(async()=>{await deleteSlotMenu(slotId,m.id);setNotice('Menu removed.');})});}}>Remove</button></>}</div></div>)}
+        {pending.map(m=><div className="staff-menu-list-item staff-menu-stacked" key={m.key}><strong>{m.name}{m.payload?.sourceMenuId && library.some(t=>t.id===m.payload.sourceMenuId && (t.name.trim()!==m.name.trim()||canonicalContent(t.content)!==canonicalContent(m.content))) && <small className="staff-menu-variant">Customized</small>}</strong><div className="staff-menu-actions"><MenuPreview onClick={()=>setPreview({...m,meal:slot.meal})}/><button type="button" className="staff-menu-action" disabled={busy || Boolean(editing)} onClick={()=>setEditing({kind:'pending',menu:m,key:m.key,payload:m.payload})}>Customize</button><button type="button" className="staff-menu-action staff-menu-action-delete" disabled={busy || Boolean(editing)} onClick={()=>setPending(old=>old.filter(x=>x.key!==m.key))}>Remove</button></div></div>)}
       </div>
     </div>}
     {preview && <MenuPreviewDrawer menu={preview} onClose={()=>setPreview(null)}/>}
@@ -131,5 +124,5 @@ export function SlotMenuSummary({ slot, onOpen, revision }) {
   const [state,setState]=useState(null);
   const [error,setError]=useState('');
   useEffect(()=>{let active=true;setError('');listSlotMenus(slot.id).then(v=>{if(active)setState(v);}).catch(e=>{if(active){setState(null);setError(e.message);}});return()=>{active=false;};},[slot.id,revision]);
-  return <div className="staff-slot-menu-summary"><small className="staff-menu-kicker">{state ? `MENUS · ${state.menus.length}` : 'MENUS'}</small>{error ? <p className="staff-field-error">{error}</p> : !state ? <p>Loading menus…</p> : state.menus.length ? <div className="staff-slot-tables">{state.menus.map(m=><span key={m.id}>{m.displayName || m.name}{m.variant && !m.displayName ? " · Modified" : ""}</span>)}</div> : <p className="staff-muted">No menu yet</p>}{onOpen && <button type="button" className={`staff-slot-menu-action ${state && !state.editable ? 'is-readonly' : ''}`} onClick={()=>onOpen(slot)} disabled={!state && !error}>{state && !state.editable ? 'View menus · Read only' : state?.menus.length ? 'Edit menus →' : '+ Add menus'}</button>}</div>;
+  return <div className="staff-slot-menu-summary"><small className="staff-menu-kicker">{state ? `MENUS · ${state.menus.length}` : 'MENUS'}</small>{error ? <p className="staff-field-error">{error}</p> : !state ? <p>Loading menus…</p> : state.menus.length ? <div className="staff-slot-tables">{state.menus.map(m=><span key={m.id}>{m.name}{m.variant ? " · Modified" : ""}</span>)}</div> : <p className="staff-muted">No menu yet</p>}{onOpen && <button type="button" className={`staff-slot-menu-action ${state && !state.editable ? 'is-readonly' : ''}`} onClick={()=>onOpen(slot)} disabled={!state && !error}>{state && !state.editable ? 'View menus · Read only' : state?.menus.length ? 'Edit menus →' : '+ Add menus'}</button>}</div>;
 }
