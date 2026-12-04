@@ -23,7 +23,7 @@ describe('StaffDatePicker Component Tests', () => {
     expect(triggerButton).toBeInTheDocument();
   });
 
-  it('should open the calendar dialog when clicked and show month title', async () => {
+  it('should open the calendar dialog when clicked, show month title, and highlight today', async () => {
     const user = userEvent.setup();
     render(
       <StaffDatePicker
@@ -39,11 +39,12 @@ describe('StaffDatePicker Component Tests', () => {
     const dialog = screen.getByRole('dialog', { name: /select a date/i });
     expect(dialog).toBeInTheDocument();
     expect(screen.getByText('November 2026')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /18 Nov 2026/i })).toHaveClass('today');
   });
 
-  it('should allow navigating months using previous and next arrow buttons', async () => {
+  it('should allow navigating months using previous and next arrow buttons and sync month on reopen', async () => {
     const user = userEvent.setup();
-    render(
+    const { rerender } = render(
       <StaffDatePicker
         id="date-picker"
         value="2026-11-15"
@@ -59,6 +60,18 @@ describe('StaffDatePicker Component Tests', () => {
 
     await user.click(screen.getByRole('button', { name: /next month/i }));
     expect(screen.getByText('November 2026')).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+    rerender(
+      <StaffDatePicker
+        id="date-picker"
+        value="2026-12-05"
+        onChange={() => {}}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: /filter date|choose a date/i }));
+    expect(screen.getByText('December 2026')).toBeInTheDocument();
   });
 
   it('should trigger onChange with selected date and close calendar when clicking a day', async () => {
@@ -159,9 +172,10 @@ describe('StaffDatePicker Component Tests', () => {
     await user.pointer({ target: dialog, keys: '[MouseLeft]' });
     expect(screen.getByRole('dialog', { name: /select a date/i })).toBeInTheDocument();
 
-    // Close with Escape
+    // Close with Escape and return focus to trigger
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(triggerButton).toHaveFocus();
 
     // Reopen and close with outside pointerdown
     await user.click(triggerButton);
@@ -236,7 +250,7 @@ describe('StaffDatePicker Component Tests', () => {
     expect(outsideDay).toHaveClass('outside');
   });
 
-  it('should support week selectionMode with empty value, day click, and "This week" button', async () => {
+  it('should support week selectionMode with empty value, day click, focus return, and "This week" button', async () => {
     const handleChange = vi.fn();
     const user = userEvent.setup();
 
@@ -256,10 +270,11 @@ describe('StaffDatePicker Component Tests', () => {
     await user.click(trigger);
     expect(screen.getByRole('dialog', { name: /select a week/i })).toBeInTheDocument();
 
-    // Clicking Wednesday 18 Nov 2026 selects Monday 2026-11-16
+    // Clicking Wednesday 18 Nov 2026 selects Monday 2026-11-16 and focuses trigger
     await user.click(screen.getByRole('button', { name: /18 Nov 2026/i }));
     expect(handleChange).toHaveBeenCalledWith('2026-11-16');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
 
     // Rerender with selected Monday value and test "This week" button
     rerender(

@@ -2,7 +2,6 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { createSlotMenuService } from '../../../../src/services/slotMenuService.js';
 import { createMenuService } from '../../../../src/services/menuService.js';
 import {
-  ConflictError,
   NotFoundError,
   UnprocessableEntityError,
   ValidationError,
@@ -22,6 +21,7 @@ function createFakeEnvironment(currentDateIso = '2026-11-29T09:00:00.000Z') {
     [11, { id: 11, date: '2027-06-13', start_time: '12:00', end_time: '13:00', status: 'available', mealId: 2, meal: 'lunch' }],
     [12, { id: 12, date: '2026-11-20', start_time: '12:00', end_time: '13:00', status: 'available', mealId: 2, meal: 'lunch' }],
     [13, { id: 13, date: '2027-06-12', start_time: '19:00', end_time: '20:00', status: 'off', mealId: 4, meal: 'dinner' }],
+    [14, { id: 14, date: '2027-06-12', start_time: '18:30', end_time: '20:00', status: 'available', mealId: 4, meal: 'dinner' }],
   ]);
   const copies = new Map();
   let nextId = 200;
@@ -37,15 +37,6 @@ function createFakeEnvironment(currentDateIso = '2026-11-29T09:00:00.000Z') {
       return row;
     },
     findById: async (...args) => menus.get(args.at(-1)) ?? null,
-    findByMealAndName: async (...args) => {
-      const name = String(args.at(-1)).trim().toLowerCase();
-      const mealId = args.at(-2);
-      return [...menus.values()].find((m) => m.mealId === mealId && m.name.trim().toLowerCase() === name) ?? null;
-    },
-    hasConflictingSlotName: async (_tx, mealId, name, content) =>
-      [...copies.values()].some(
-        (c) => slots.get(c.slotId)?.mealId === mealId && c.name.trim().toLowerCase() === name.trim().toLowerCase() && c.content !== content
-      ),
     updateMenu: async (_tx, id, patch) => {
       const current = menus.get(id);
       if (!current) return null;
@@ -76,10 +67,6 @@ function createFakeEnvironment(currentDateIso = '2026-11-29T09:00:00.000Z') {
       [...slots.values()].filter((s) => s.date === date && (!mealType || s.meal === mealType)),
     listBySlot: async (slotId) => [...copies.values()].filter((c) => c.slotId === slotId),
     listBySlotIds: async (ids) => [...copies.values()].filter((c) => ids.includes(c.slotId)),
-    listByMealAndName: async (_tx, mealId, name) =>
-      [...copies.values()].filter(
-        (c) => slots.get(c.slotId)?.mealId === mealId && c.name.trim().toLowerCase() === name.trim().toLowerCase()
-      ),
     findInSlot: async (_tx, slotId, slotMenuId) => {
       const row = copies.get(slotMenuId);
       return row && row.slotId === slotId ? row : null;
@@ -149,16 +136,21 @@ describe('slotMenuService - Black-Box Tests', () => {
     expect((await service.listSlotMenus(10)).menus).toEqual([]);
   });
 
-  it('edits only the target slot copy with a new name without changing the template', async () => {
+  it('edits only the target slot copy, marks customized copies as variant, and leaves template unchanged', async () => {
     const fromTemplate = await service.addSlotMenu(10, { sourceMenuId: 1 });
+    const initialList = await service.listSlotMenus(10);
+    expect(initialList.menus[0].variant).toBeUndefined();
 
     await service.updateSlotMenu(10, fromTemplate.id, {
       name: 'Alpine Special',
       content: '<p>Updated Stew</p>',
     });
-    expect((await service.listSlotMenus(10)).menus[0]).toMatchObject({
+
+    const updatedList = await service.listSlotMenus(10);
+    expect(updatedList.menus[0]).toMatchObject({
       name: 'Alpine Special',
       content: '<p>Updated Stew</p>',
+      variant: true,
     });
     expect((await menuService.getMenuById(1)).content).toBe('<p>Stew</p>');
   });
@@ -211,11 +203,17 @@ describe('slotMenuService - Black-Box Tests', () => {
     });
 
     const publicDay = await service.publicMenusByDate({ date: '2027-06-12' });
-    expect(publicDay.slots.map((s) => s.slotId)).toEqual([10]);
+    expect(publicDay.slots.map((s) => s.slotId)).toEqual([10, 14]);
+    expect(publicDay.meal).toBeNull();
+
+    const publicDinnerOnly = await service.publicMenusByDate({ date: '2027-06-12', meal: 'dinner' });
+    expect(publicDinnerOnly.slots.map((s) => s.slotId)).toEqual([14]);
+    expect(publicDinnerOnly.meal).toBe('dinner');
+
     await expect(service.publicSlotMenus(13)).rejects.toBeInstanceOf(NotFoundError);
   });
 
-  it('supports saveAsTemplate and rejects duplicate names or invalid inputs', async () => {
+  it('supports saveAsTemplate on create and update, allows repeated names, and rejects invalid inputs', async () => {
     const saved = await service.addSlotMenu(10, {
       name: 'Hut Special',
       content: '<p>Polenta</p>',
@@ -224,10 +222,35 @@ describe('slotMenuService - Black-Box Tests', () => {
     expect(saved.sourceMenuId).toBeDefined();
     expect((await menuService.getMenuById(saved.sourceMenuId)).name).toBe('Hut Special');
 
-    await expect(
-      service.addSlotMenu(10, { name: 'Hut Special', content: '<p>Different Polenta</p>' })
-    ).rejects.toBeInstanceOf(ConflictError);
+    // Repeated names are allowed
+    const repeated = await service.addSlotMenu(10, {
+      name: 'Hut Special',
+      content: '<p>Different Polenta</p>',
+    });
+    expect(repeated.name).toBe('Hut Special');
 
+    // Updating a slot menu with saveAsTemplate links to a newly created template
+    const promoted = await service.updateSlotMenu(10, repeated.id, {
+      name: 'Promoted Polenta',
+      saveAsTemplate: true,
+    });
+    expect(promoted.sourceMenuId).toBeDefined();
+    expect(promoted.sourceMenuId).not.toBe(saved.sourceMenuId);
+    expect((await menuService.getMenuById(promoted.sourceMenuId)).name).toBe('Promoted Polenta');
+
+    // Invalid inputs and source conflicts
+    await expect(
+      service.addSlotMenu(10, { sourceMenuId: 1, fromSlotMenuId: 90 })
+    ).rejects.toBeInstanceOf(ValidationError);
+    await expect(
+      service.addSlotMenu(10, { name: 'X', content: 'Y', extraField: true })
+    ).rejects.toBeInstanceOf(ValidationError);
+    await expect(
+      service.addSlotMenu(10, { name: 'X', content: 'Y', saveAsTemplate: 'yes' })
+    ).rejects.toBeInstanceOf(ValidationError);
+    await expect(service.updateSlotMenu(10, 999999, { name: 'Missing' })).rejects.toBeInstanceOf(
+      NotFoundError
+    );
     await expect(service.publicMenusByDate({})).rejects.toBeInstanceOf(ValidationError);
     await expect(service.publicMenusByDate({ date: 'bad-date' })).rejects.toBeInstanceOf(ValidationError);
     await expect(service.publicMenusByDate({ date: '2027-06-12', meal: 'brunch' })).rejects.toBeInstanceOf(

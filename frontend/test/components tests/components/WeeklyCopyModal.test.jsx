@@ -76,6 +76,33 @@ describe('WeeklyCopyModal Component Tests', () => {
     expect(onConfirm).toHaveBeenCalledTimes(1);
   });
 
+  it('calls onCancel on Escape when open and not busy, and renders slot/day counts and scope note', async () => {
+    const user = userEvent.setup();
+    const onCancel = vi.fn();
+
+    render(
+      <WeeklyCopyModal
+        review={baseReview}
+        loading={false}
+        busy={false}
+        error=""
+        onCancel={onCancel}
+        onConfirm={vi.fn()}
+      />
+    );
+
+    const dialog = screen.getByRole('dialog', { name: /confirm weekly schedule copy/i });
+    expect(within(dialog).getByText('5')).toBeInTheDocument();
+    expect(within(dialog).getByText('3 / 7')).toBeInTheDocument();
+    expect(within(dialog).getByText('0')).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(/only service times, meals and table configurations are copied\./i)
+    ).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
   it('warns when destination has existing slots and shows "Replace and copy"', async () => {
     const user = userEvent.setup();
     const onConfirm = vi.fn();

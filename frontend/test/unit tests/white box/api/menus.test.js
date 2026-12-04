@@ -45,6 +45,15 @@ describe('menus API client - White-Box Tests', () => {
       });
     });
 
+    it('returns null when response is ok but body JSON fails to parse', async () => {
+      fetchMock.mockResolvedValueOnce({
+        ok: true,
+        json: vi.fn().mockRejectedValueOnce(new SyntaxError('Bad JSON')),
+      });
+
+      await expect(createMenu({ name: 'Test' })).resolves.toBeNull();
+    });
+
     it('throws connection error when fetch rejects', async () => {
       fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
 
@@ -65,6 +74,16 @@ describe('menus API client - White-Box Tests', () => {
       await expect(createMenu({})).rejects.toMatchObject({
         message: 'Validation failed',
         details,
+      });
+
+      fetchMock.mockResolvedValueOnce({
+        ok: false,
+        json: vi.fn().mockResolvedValueOnce({}),
+      });
+
+      await expect(createMenu({})).rejects.toMatchObject({
+        message: 'Unable to save the menu.',
+        details: [],
       });
 
       fetchMock.mockResolvedValueOnce({
@@ -101,7 +120,7 @@ describe('menus API client - White-Box Tests', () => {
       );
     });
 
-    it('throws when response is not ok or body.slots is not an array', async () => {
+    it('throws when response is not ok, body.slots is not an array, or fetch rejects', async () => {
       fetchMock.mockResolvedValueOnce({
         ok: true,
         json: vi.fn().mockResolvedValueOnce({ slots: null }),
@@ -117,6 +136,10 @@ describe('menus API client - White-Box Tests', () => {
       });
 
       await expect(getPublicMenus({ date: 'bad', meal: 'lunch' })).rejects.toThrow('Bad date');
+
+      const netErr = new Error('Network error');
+      fetchMock.mockRejectedValueOnce(netErr);
+      await expect(getPublicMenus({ date: '2026-12-01', meal: 'lunch' })).rejects.toBe(netErr);
     });
   });
 
@@ -189,7 +212,7 @@ describe('menus API client - White-Box Tests', () => {
       });
     });
 
-    it('throws error message from response body or fallback on non-204 failure', async () => {
+    it('throws error message from response body or fallback on non-204 failure or fetch rejection', async () => {
       fetchMock.mockResolvedValueOnce({
         status: 403,
         ok: false,
@@ -203,6 +226,10 @@ describe('menus API client - White-Box Tests', () => {
         json: vi.fn().mockRejectedValueOnce(new Error('Invalid JSON')),
       });
       await expect(listMenus()).rejects.toThrow('Unable to complete the menu request.');
+
+      const fetchErr = new Error('Fetch failed');
+      fetchMock.mockRejectedValueOnce(fetchErr);
+      await expect(listMenus()).rejects.toBe(fetchErr);
     });
   });
 });

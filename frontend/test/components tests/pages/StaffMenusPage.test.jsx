@@ -125,7 +125,7 @@ describe('StaffMenusPage - Component Tests', () => {
     addSlotMenu.mockResolvedValue({ id: 50 });
   });
 
-  it('renders create tab by default and switches to menu library with search and meal filtering', async () => {
+  it('renders create tab by default and switches to menu library with search, meal filtering, and empty state', async () => {
     const user = userEvent.setup();
     render(<StaffMenusPage />);
 
@@ -151,6 +151,9 @@ describe('StaffMenusPage - Component Tests', () => {
     await user.selectOptions(screen.getByLabelText(/meal filter/i), 'dinner');
     expect(screen.queryByText('Alpine Lunch')).not.toBeInTheDocument();
     expect(screen.getByText('Refuge Dinner')).toBeInTheDocument();
+
+    await user.type(searchInput, 'NonExistent');
+    expect(screen.getByRole('heading', { name: /no matching menus/i })).toBeInTheDocument();
   });
 
   it('shows error alert with retry button when loading menus fails', async () => {
@@ -188,7 +191,7 @@ describe('StaffMenusPage - Component Tests', () => {
     expect(screen.queryByRole('dialog', { name: /preview alpine lunch/i })).not.toBeInTheDocument();
   });
 
-  it('edits a menu template, refreshes the list, and shows confirmation notice', async () => {
+  it('supports canceling edit and saving a menu template with confirmation notice', async () => {
     const user = userEvent.setup();
     render(<StaffMenusPage />);
 
@@ -197,8 +200,12 @@ describe('StaffMenusPage - Component Tests', () => {
 
     const editButtons = screen.getAllByRole('button', { name: /^edit$/i });
     await user.click(editButtons[0]);
-
     expect(screen.getByTestId('menu-editor-drawer')).toHaveTextContent('Editing Alpine Lunch');
+
+    await user.click(screen.getByRole('button', { name: /cancel edit/i }));
+    expect(screen.queryByTestId('menu-editor-drawer')).not.toBeInTheDocument();
+
+    await user.click(editButtons[0]);
     await user.click(screen.getByRole('button', { name: /save edit/i }));
 
     await waitFor(() => {
@@ -211,7 +218,9 @@ describe('StaffMenusPage - Component Tests', () => {
     });
   });
 
-  it('confirms deletion of a menu template and shows error if deletion fails', async () => {
+  it('shows error if deletion fails and confirms deletion when successful', async () => {
+    deleteMenu.mockRejectedValueOnce(new Error('Cannot delete menu'));
+
     const user = userEvent.setup();
     render(<StaffMenusPage />);
 
@@ -221,38 +230,60 @@ describe('StaffMenusPage - Component Tests', () => {
     const deleteButtons = screen.getAllByRole('button', { name: /^delete$/i });
     await user.click(deleteButtons[0]);
 
-    expect(screen.getByRole('heading', { name: /delete menu template/i })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /delete template/i }));
+    const modal = screen.getByRole('dialog');
+    await user.click(within(modal).getByRole('button', { name: /delete template/i }));
+    expect(await within(modal).findByText('Cannot delete menu')).toBeInTheDocument();
+
+    await user.click(within(modal).getByRole('button', { name: /delete template/i }));
 
     await waitFor(() => {
-      expect(deleteMenu).toHaveBeenCalledWith(1);
+      expect(deleteMenu).toHaveBeenCalledTimes(2);
       expect(screen.getByText(/alpine lunch was removed from the library\./i)).toBeInTheDocument();
     });
   });
 
-  it('assigns a menu template to compatible slots in AssignTemplate modal', async () => {
-    listStaffSlots.mockResolvedValueOnce({
-      slots: [
-        { id: 10, meal: 'lunch' },
-        { id: 11, meal: 'dinner' },
-        { id: 12, meal: 'lunch' },
-      ],
-    });
-    listSlotMenus
-      .mockResolvedValueOnce({
+  it('assigns a menu template to compatible slots, disables already assigned or non-editable slots, and handles errors', async () => {
+    const slotMenusById = {
+      10: {
         slotId: 10,
         startTime: '12:00',
         endTime: '13:30',
         editable: true,
         menus: [],
-      })
-      .mockResolvedValueOnce({
+      },
+      12: {
         slotId: 12,
         startTime: '13:30',
         endTime: '15:00',
         editable: false,
         menus: [],
-      });
+      },
+      13: {
+        slotId: 13,
+        startTime: '15:00',
+        endTime: '16:00',
+        editable: true,
+        menus: [{ id: 99, name: 'Alpine Lunch', sourceMenuId: 1 }],
+      },
+    };
+
+    listStaffSlots
+      .mockRejectedValueOnce(new Error('Slots load error'))
+      .mockResolvedValueOnce({
+        slots: [
+          { id: 10, meal: 'lunch' },
+          { id: 11, meal: 'dinner' },
+          { id: 12, meal: 'lunch' },
+          { id: 13, meal: 'lunch' },
+        ],
+      })
+      .mockResolvedValueOnce({ slots: [] });
+
+    listSlotMenus.mockImplementation(async (slotId) => slotMenusById[slotId]);
+
+    addSlotMenu
+      .mockRejectedValueOnce(new Error('Assignment failed'))
+      .mockResolvedValueOnce({ id: 50 });
 
     const user = userEvent.setup();
     render(<StaffMenusPage />);
@@ -263,23 +294,40 @@ describe('StaffMenusPage - Component Tests', () => {
     const assignButtons = screen.getAllByRole('button', { name: /assign to slots/i });
     await user.click(assignButtons[0]);
 
+    expect(await screen.findByText(/slots load error/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /retry/i }));
+
     await waitFor(() => {
-      expect(listStaffSlots).toHaveBeenCalledWith('2026-12-01');
       expect(listSlotMenus).toHaveBeenCalledWith(10);
       expect(listSlotMenus).toHaveBeenCalledWith(12);
+      expect(listSlotMenus).toHaveBeenCalledWith(13);
     });
 
+    expect(screen.getByText('Already assigned')).toBeInTheDocument();
+    expect(screen.getByText(/read only · service started/i)).toBeInTheDocument();
+
     const checkboxes = screen.getAllByRole('checkbox');
-    expect(checkboxes).toHaveLength(2);
+    expect(checkboxes).toHaveLength(3);
     expect(checkboxes[0]).not.toBeDisabled();
     expect(checkboxes[1]).toBeDisabled();
+    expect(checkboxes[2]).toBeDisabled();
 
     await user.click(checkboxes[0]);
+    expect(checkboxes[0]).toBeChecked();
+    await user.click(screen.getByRole('button', { name: /confirm assignment/i }));
+    expect(await screen.findByText(/assignment failed/i)).toBeInTheDocument();
+
+    expect(checkboxes[0]).toBeChecked();
     await user.click(screen.getByRole('button', { name: /confirm assignment/i }));
 
     await waitFor(() => {
-      expect(addSlotMenu).toHaveBeenCalledWith(10, { sourceMenuId: 1 });
+      expect(addSlotMenu).toHaveBeenLastCalledWith(10, { sourceMenuId: 1 });
       expect(screen.getByText(/menu assigned to 1 service\./i)).toBeInTheDocument();
     });
+
+    const dateInput = document.getElementById('assign-template-date');
+    await user.clear(dateInput);
+    await user.type(dateInput, '2026-12-05');
+    expect(await screen.findByText(/no compatible services/i)).toBeInTheDocument();
   });
 });

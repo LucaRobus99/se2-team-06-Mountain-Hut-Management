@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import MenuPage from '../../../src/pages/MenuPage.jsx';
@@ -24,42 +24,97 @@ describe('MenuPage Component Tests', () => {
     expect(link.getAttribute('href')).toMatch(/^\/availability\?date=\d{4}-\d{2}-\d{2}&meal=lunch$/);
   });
 
-  it('opens and closes service and menu independently, without automatically displaying menus', async () => {
+  it('opens and closes service and menu independently, including via "Close service"', async () => {
     getPublicMenus.mockResolvedValue([lunch, empty]);
-    const user = userEvent.setup(); show();
+    const user = userEvent.setup();
+    show();
+
     const service = await screen.findByRole('button', { name: /12:00.*13:00/ });
     expect(service).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByRole('group', { name: /choose a menu/i })).not.toBeInTheDocument();
+
     await user.click(service);
     expect(service).toHaveAttribute('aria-expanded', 'true');
+    const closeServiceBtn = screen.getByRole('button', { name: /close service/i });
+    expect(closeServiceBtn).toBeInTheDocument();
+
     const menu = within(screen.getByRole('group', { name: /choose a menu/i })).getByRole('button', { name: /mountain lunch/i });
     expect(screen.queryByText('Polenta €18')).not.toBeInTheDocument();
+
     await user.click(menu);
     expect(menu).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByText('Polenta €18')).toBeInTheDocument();
+
     await user.click(menu);
     expect(screen.queryByText('Polenta €18')).not.toBeInTheDocument();
-    await user.click(service);
+
+    await user.click(closeServiceBtn);
     expect(screen.queryByRole('group', { name: /choose a menu/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /close service/i })).not.toBeInTheDocument();
   });
 
   it('shows coming soon only for the selected empty service and resets when the meal changes', async () => {
     getPublicMenus.mockResolvedValueOnce([lunch, empty]);
-    const user = userEvent.setup(); show();
+    const user = userEvent.setup();
+    show();
+
     await user.click(await screen.findByRole('button', { name: /13:00.*14:00/ }));
     expect(screen.getByRole('heading', { name: /menu coming soon/i })).toBeInTheDocument();
+
     await user.click(screen.getByRole('button', { name: 'Breakfast' }));
     expect(await screen.findByRole('heading', { name: /no services scheduled/i })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: /menu coming soon/i })).not.toBeInTheDocument();
     expect(getPublicMenus).toHaveBeenLastCalledWith(expect.objectContaining({ meal: 'breakfast' }));
   });
 
-  it('reports real API errors and retries successfully', async () => {
-    getPublicMenus.mockRejectedValueOnce(new Error('Network unavailable'));
-    const user = userEvent.setup(); show();
+  it('updates fetched date and availability CTA for past vs future dates', async () => {
+    const user = userEvent.setup();
+    show();
+
+    const dateInput = screen.getByLabelText(/choose your visit date/i);
+    await user.click(dateInput);
+    const dialog = await screen.findByRole('dialog');
+    const dayButtons = within(dialog).getAllByRole('button').filter(btn => /^\d+$/.test(btn.textContent?.trim() || ''));
+    const targetDay = dayButtons.find(btn => btn.textContent.trim() === '1') || dayButtons[0];
+    await user.click(targetDay);
+
+    await waitFor(() => {
+      expect(getPublicMenus).toHaveBeenCalledTimes(2);
+    });
+
+    const calledDate = getPublicMenus.mock.calls.at(-1)[0].date;
+    const todayIso = new Intl.DateTimeFormat('sv-SE', {
+      timeZone: 'Europe/Rome',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date());
+
+    const availabilityLink = screen.getByRole('link', { name: /check availability/i });
+    if (calledDate < todayIso) {
+      expect(screen.getByText(/explore upcoming services and plan your next visit\./i)).toBeInTheDocument();
+      expect(availabilityLink.getAttribute('href')).toBe(`/availability?date=${todayIso}&meal=lunch`);
+    } else {
+      expect(availabilityLink.getAttribute('href')).toBe(`/availability?date=${calledDate}&meal=lunch`);
+    }
+
+    fireEvent.change(dateInput, { target: { value: calledDate } });
+    expect(getPublicMenus).toHaveBeenCalledTimes(2);
+  });
+
+  it('reports real API errors, uses fallback error message, and retries successfully', async () => {
+    getPublicMenus.mockRejectedValueOnce(new Error('Network unavailable')).mockRejectedValueOnce({});
+    const user = userEvent.setup();
+    show();
+
     expect(await screen.findByRole('alert')).toHaveTextContent('Network unavailable');
     await user.click(screen.getByRole('button', { name: /try again/i }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Unable to load menus.');
+
+    getPublicMenus.mockResolvedValueOnce([]);
+    await user.click(screen.getByRole('button', { name: /try again/i }));
     expect(await screen.findByRole('heading', { name: /no services scheduled/i })).toBeInTheDocument();
-    expect(getPublicMenus).toHaveBeenCalledTimes(2);
+    expect(getPublicMenus).toHaveBeenCalledTimes(3);
   });
 });

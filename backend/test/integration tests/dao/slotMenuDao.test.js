@@ -46,7 +46,7 @@ describe('slotMenuDao - Integration Tests', () => {
     });
   });
 
-  it('creates sequential slot menus, finds copies by meal/name, updates, links source, and deletes', async () => {
+  it('creates sequential slot menus, lists by slot and slotIds, updates, links/unlinks source, and deletes', async () => {
     const first = await dao.create(9, { name: 'Mountain Special', content: 'Polenta' });
     const second = await dao.create(9, {
       sourceMenuId: 2,
@@ -70,14 +70,10 @@ describe('slotMenuDao - Integration Tests', () => {
     const bySlot = await dao.listBySlot(9);
     expect(bySlot.map((m) => m.id)).toEqual([first.id, second.id]);
 
-    const byIds = await dao.listBySlotIds([9]);
-    expect(byIds).toHaveLength(2);
+    const byIds = await dao.listBySlotIds([9, 3]);
+    expect(byIds.length).toBeGreaterThanOrEqual(2);
+    expect(byIds.filter((m) => m.slotId === 9).map((m) => m.id)).toEqual([first.id, second.id]);
     await expect(dao.listBySlotIds([])).resolves.toEqual([]);
-
-    const matchingCopies = await dao.listByMealAndName(first.mealId ?? 2, 'MOUNTAIN SPECIAL');
-    expect(matchingCopies.map((m) => m.id)).toEqual(
-      expect.arrayContaining([first.id, second.id])
-    );
 
     await expect(dao.findInSlot(9, first.id)).resolves.toMatchObject({ id: first.id });
     await expect(dao.findInSlot(4, first.id)).resolves.toBeNull();
@@ -90,6 +86,13 @@ describe('slotMenuDao - Integration Tests', () => {
       meal: 'lunch',
     });
 
+    // findWithMeal still resolves even if the slot is archived
+    await db.query("UPDATE slots SET archived_at = '2026-11-10T00:00:00.000Z' WHERE id = 9");
+    await expect(dao.findWithMeal(first.id)).resolves.toMatchObject({
+      name: 'Mountain Special',
+      meal: 'lunch',
+    });
+
     const updated = await dao.update(first.id, {
       name: 'Mountain Special Updated',
       content: 'Polenta con formaggio',
@@ -99,14 +102,28 @@ describe('slotMenuDao - Integration Tests', () => {
       name: 'Mountain Special Updated',
       content: 'Polenta con formaggio',
     });
+    expect(updated.updatedAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
     await expect(dao.update(999999, { name: 'Nope', content: 'Nope' })).resolves.toBeNull();
 
     const linked = await dao.setSource(first.id, 2);
     expect(linked).toMatchObject({ id: first.id, sourceMenuId: 2 });
+
+    const unlinked = await dao.setSource(first.id, null);
+    expect(unlinked).toMatchObject({ id: first.id, sourceMenuId: null });
     await expect(dao.setSource(999999, 2)).resolves.toBeNull();
 
     await expect(dao.delete(first.id)).resolves.toBe(true);
     await expect(dao.delete(first.id)).resolves.toBe(false);
     await expect(dao.delete(second.id)).resolves.toBe(true);
+  });
+
+  it('cascades deletion when a slot is deleted', async () => {
+    const created = await dao.create(9, { name: 'Cascade Menu', content: 'Soup' });
+    await expect(dao.findInSlot(9, created.id)).resolves.toMatchObject({ id: created.id });
+
+    await db.query('DELETE FROM slot_tables WHERE slot_id = 9');
+    await db.query('DELETE FROM slots WHERE id = 9');
+
+    await expect(dao.listBySlot(9)).resolves.toEqual([]);
   });
 });

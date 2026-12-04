@@ -82,6 +82,34 @@ describe('SlotConfirmModal Component', () => {
     expect(screen.getByText(/no tables assigned · 0 seats available/i)).toBeInTheDocument();
   });
 
+  it('should render selected menus list or fallback message when menus are empty', () => {
+    const { rerender } = render(
+      <SlotConfirmModal
+        show={true}
+        summary={{ ...mockSummary, menus: ['Alpine Lunch', 'Vegetarian'] }}
+        onCancel={vi.fn()}
+        onConfirm={vi.fn()}
+      />
+    );
+
+    expect(screen.getByRole('heading', { name: /menus/i })).toBeInTheDocument();
+    expect(screen.getByText('Alpine Lunch')).toBeInTheDocument();
+    expect(screen.getByText('Vegetarian')).toBeInTheDocument();
+
+    rerender(
+      <SlotConfirmModal
+        show={true}
+        summary={{ ...mockSummary, menus: [] }}
+        onCancel={vi.fn()}
+        onConfirm={vi.fn()}
+      />
+    );
+
+    expect(
+      screen.getByText(/no menus selected\. you can add them before the service starts\./i)
+    ).toBeInTheDocument();
+  });
+
   it('should call onCancel when cancel button is clicked', async () => {
     const onCancelMock = vi.fn();
     const user = userEvent.setup();

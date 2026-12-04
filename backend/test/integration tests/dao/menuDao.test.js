@@ -37,12 +37,14 @@ describe('MH-10 menu DAOs - Integration Tests', () => {
       expect(created.updatedAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
 
       await expect(menuDao.findById(created.id)).resolves.toMatchObject({ name: 'Refuge Classic' });
+      await expect(menuDao.findById(999999)).resolves.toBeNull();
 
-      const updated = await menuDao.updateMenu(created.id, { name: 'Refuge Classic', content: 'Beef' });
-      expect(updated.content).toBe('Beef');
+      const updated = await menuDao.updateMenu(created.id, { name: 'Refuge Classic Updated', content: 'Beef' });
+      expect(updated).toMatchObject({ id: created.id, name: 'Refuge Classic Updated', content: 'Beef' });
+      expect(updated.updatedAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
       await expect(menuDao.updateMenu(99999, { name: 'x', content: 'y' })).resolves.toBeNull();
 
-      expect((await menuDao.listByMeal(2)).map((m) => m.name)).toContain('Refuge Classic');
+      expect((await menuDao.listByMeal(2)).map((m) => m.name)).toContain('Refuge Classic Updated');
       const all = await menuDao.listAll();
       expect(all.length).toBeGreaterThanOrEqual(7);
       expect(all[0]).toHaveProperty('meal');
@@ -51,11 +53,28 @@ describe('MH-10 menu DAOs - Integration Tests', () => {
       await expect(menuDao.deleteMenu(created.id)).resolves.toBe(false);
     });
 
-    it('stores a second menu with an existing name under its own id', async () => {
-      const twin = await menuDao.createMenu({ mealId: 2, name: 'Mountain lunch', content: 'x' });
+    it('stores multiple menus with the same name under distinct ids and preserves ordering', async () => {
+      const existing = (await menuDao.listByMeal(2))
+        .filter((m) => m.name === 'Mountain lunch')
+        .map((m) => m.id);
+
+      const first = await menuDao.createMenu({ mealId: 2, name: 'Mountain lunch', content: 'first' });
+      const second = await menuDao.createMenu({ mealId: 2, name: 'Mountain lunch', content: 'second' });
+
       const sameName = (await menuDao.listByMeal(2)).filter((m) => m.name === 'Mountain lunch');
-      expect(sameName.length).toBe(2);
-      expect(sameName.map((m) => m.id)).toContain(twin.id);
+      expect(sameName.map((m) => m.id)).toEqual([...existing, first.id, second.id]);
+
+      const all = await menuDao.listAll();
+      for (let i = 1; i < all.length; i++) {
+        const prev = all[i - 1];
+        const curr = all[i];
+        expect(
+          prev.mealId < curr.mealId ||
+            (prev.mealId === curr.mealId &&
+              (prev.name.localeCompare(curr.name) < 0 ||
+                (prev.name === curr.name && prev.id <= curr.id)))
+        ).toBe(true);
+      }
     });
 
     it('defaults updated_at in the same format the DAO writes', async () => {
@@ -64,11 +83,49 @@ describe('MH-10 menu DAOs - Integration Tests', () => {
       );
       expect(rows[0].updated_at).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
     });
+
+    it('supports passing an explicit transaction executor and rolls back on error', async () => {
+      let createdId;
+
+      await db.transaction(async (tx) => {
+        const created = await menuDao.createMenu(tx, {
+          mealId: 2,
+          name: 'Tx Menu',
+          content: 'Soup',
+        });
+        createdId = created.id;
+        await expect(menuDao.findById(tx, created.id)).resolves.toMatchObject({ name: 'Tx Menu' });
+        await menuDao.updateMenu(tx, created.id, { name: 'Tx Menu', content: 'Updated Soup' });
+        await expect(menuDao.deleteMenu(tx, created.id)).resolves.toBe(true);
+      });
+
+      await expect(menuDao.findById(createdId)).resolves.toBeNull();
+
+      let rolledBackId;
+      await expect(
+        db.transaction(async (tx) => {
+          const created = await menuDao.createMenu(tx, {
+            mealId: 2,
+            name: 'Rolled Back Menu',
+            content: 'Temp',
+          });
+          rolledBackId = created.id;
+          throw new Error('force rollback');
+        })
+      ).rejects.toThrow('force rollback');
+
+      await expect(menuDao.findById(rolledBackId)).resolves.toBeNull();
+    });
   });
 
   describe('slotMenuDao (slot copies)', () => {
     it('finds only active slots, with their meal', async () => {
-      await expect(slotMenuDao.findActiveSlot(3)).resolves.toMatchObject({ id: 3, mealId: 2, meal: 'lunch', start_time: '12:00' });
+      await expect(slotMenuDao.findActiveSlot(3)).resolves.toMatchObject({
+        id: 3,
+        mealId: 2,
+        meal: 'lunch',
+        start_time: '12:00',
+      });
       await db.transaction(async (tx) => {
         await expect(slotMenuDao.findActiveSlot(tx, 3, { forUpdate: true })).resolves.toMatchObject({ id: 3 });
       });
@@ -110,8 +167,12 @@ describe('MH-10 menu DAOs - Integration Tests', () => {
     });
 
     it('finds any slot menu with the meal of its slot', async () => {
-      await expect(slotMenuDao.findWithMeal(3)).resolves.toEqual({
-        sourceMenuId: 5, name: 'Hut dinner', content: 'Pasta, main course and dessert', mealId: 4, meal: 'dinner',
+      await expect(slotMenuDao.findWithMeal(3)).resolves.toMatchObject({
+        sourceMenuId: 5,
+        name: 'Hut dinner',
+        content: 'Pasta, main course and dessert',
+        mealId: 4,
+        meal: 'dinner',
       });
       await expect(slotMenuDao.findWithMeal(99999)).resolves.toBeNull();
     });
@@ -119,61 +180,15 @@ describe('MH-10 menu DAOs - Integration Tests', () => {
     it('keeps the copy when its template is deleted and drops copies with their slot', async () => {
       await menuDao.deleteMenu(2);
       const [copy] = await slotMenuDao.listBySlot(3);
-      expect(copy).toMatchObject({ name: 'Mountain lunch', content: 'Polenta with cheese and a dessert', sourceMenuId: null });
+      expect(copy).toMatchObject({
+        name: 'Mountain lunch',
+        content: 'Polenta with cheese and a dessert',
+        sourceMenuId: null,
+      });
 
       await db.query('DELETE FROM slot_tables WHERE slot_id = 3');
       await db.query('DELETE FROM slots WHERE id = 3');
       await expect(slotMenuDao.listBySlot(3)).resolves.toEqual([]);
     });
   });
-
-  it('detects conflicting slot menu names case-insensitively and ignores matching content or other meals', async () => {
-      await expect(
-        menuDao.findByMealAndName(2, '  REFUGE CLASSIC  ')
-      ).resolves.toBeNull();
-
-      const created = await menuDao.createMenu({
-        mealId: 2,
-        name: 'Alpine Special',
-        content: 'Polenta',
-      });
-
-      await expect(
-        menuDao.findByMealAndName(2, '  alpine special  ')
-      ).resolves.toMatchObject({ id: created.id });
-
-      await slotMenuDao.create(3, {
-        sourceMenuId: created.id,
-        name: 'Alpine Special',
-        content: 'Different dishes',
-      });
-
-      await expect(
-        menuDao.hasConflictingSlotName(2, '  alpine special  ', 'Polenta')
-      ).resolves.toBe(true);
-
-      await expect(
-        menuDao.hasConflictingSlotName(2, 'Alpine Special', 'Different dishes')
-      ).resolves.toBe(false);
-
-      await expect(
-        menuDao.hasConflictingSlotName(4, 'Alpine Special', 'Polenta')
-      ).resolves.toBe(false);
-
-      await menuDao.deleteMenu(created.id);
-    });
-
-    it('supports passing an explicit transaction executor to menuDao methods', async () => {
-      await db.transaction(async (tx) => {
-        const created = await menuDao.createMenu(tx, {
-          mealId: 2,
-          name: 'Tx Menu',
-          content: 'Soup',
-        });
-        await expect(menuDao.findById(tx, created.id)).resolves.toMatchObject({ name: 'Tx Menu' });
-        await menuDao.updateMenu(tx, created.id, { name: 'Tx Menu', content: 'Updated Soup' });
-        await expect(menuDao.deleteMenu(tx, created.id)).resolves.toBe(true);
-      });
-    });
-    
 });

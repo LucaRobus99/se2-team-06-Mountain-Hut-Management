@@ -27,7 +27,7 @@ describe('menuContent - White-Box Tests', () => {
       );
     });
 
-    it('builds nested unordered and ordered lists based on 2-space indentation and tag switches', () => {
+    it('builds nested unordered and ordered lists, handles same-depth list tag switches, and preserves whitespace-only list items', () => {
       const input = [
         '- Root UL',
         '  - Child UL',
@@ -36,6 +36,7 @@ describe('menuContent - White-Box Tests', () => {
         '  * Sibling UL (*)',
         '1. Root OL',
         '  - Nested UL under OL',
+        '-   ',
       ].join('\n');
 
       expect(menuToHtml(input)).toBe(
@@ -51,8 +52,12 @@ describe('menuContent - White-Box Tests', () => {
         '</ul>' +
         '<ol>' +
           '<li>Root OL<ul><li>Nested UL under OL</li></ul></li>' +
-        '</ol>'
+        '</ol>' +
+        '<ul><li> </li></ul>'
       );
+
+      const sameDepthSwitch = ['- Bullet', '1. Numbered'].join('\n');
+      expect(menuToHtml(sameDepthSwitch)).toBe('<ul><li>Bullet</li></ul><ol><li>Numbered</li></ol>');
     });
   });
 
@@ -68,8 +73,9 @@ describe('menuContent - White-Box Tests', () => {
       expect(htmlToMenuText(html)).toBe('**Bold** and **Strong** and *Italic* and *Em*\nNext line');
     });
 
-    it('reconstructs indented ul and ol items and handles empty input', () => {
+    it('reconstructs indented ul and ol items, ignores non-element/non-text nodes, and handles empty input', () => {
       const html = [
+        '<!-- comment node -->',
         '<ul>',
           '<li>Polenta<ul><li>Concia</li></ul></li>',
         '</ul>',

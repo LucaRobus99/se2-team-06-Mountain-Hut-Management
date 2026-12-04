@@ -2,6 +2,19 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { createTestDb } from '../helpers/dbHelper.js';
 import { createSlotDao } from '../../../src/dao/slotDao.js';
 
+async function insertBookingForSlot(db, slotId, status, partySize = 2) {
+  const { rows: userRows } = await db.query('SELECT id FROM users ORDER BY id LIMIT 1');
+  const hikerId = userRows[0]?.id ?? 1;
+
+  const { rows } = await db.query(
+    `INSERT INTO bookings (slot_id, hiker_id, contact_name, party_size, status)
+     VALUES ($1, $2, $3, $4, $5)
+     RETURNING id`,
+    [slotId, hikerId, 'Test Guest', partySize, status]
+  );
+  return rows[0].id;
+}
+
 describe('SlotDao - Integration Tests', () => {
   let db;
   let slotDao;
@@ -50,6 +63,12 @@ describe('SlotDao - Integration Tests', () => {
       const slots = await slotDao.listByDate('2099-01-01');
       expect(slots).toEqual([]);
     });
+
+    it('should exclude archived slots', async () => {
+      await db.query("UPDATE slots SET archived_at = '2026-11-01T00:00:00.000Z' WHERE id = 3");
+      const slots = await slotDao.listByDate('2026-11-15');
+      expect(slots.some((s) => s.id === 3)).toBe(false);
+    });
   });
 
   describe('findMealByType', () => {
@@ -94,6 +113,30 @@ describe('SlotDao - Integration Tests', () => {
       const withExclusion = await slotDao.getTablesWithFreeForSlots([3], 999999);
 
       expect(withExclusion).toEqual(withoutExclusion);
+    });
+
+    it('should reduce free seats for confirmed bookings and restore them when excluded via exceptBookingId', async () => {
+      const meal = await slotDao.findMealByType('lunch');
+      const slotId = await slotDao.createSlot({
+        date: '2026-12-15',
+        startTime: '12:00',
+        endTime: '13:00',
+        mealId: meal.id,
+      });
+      const tableId = await slotDao.createTable({ label: 'FreeSeatTable', seats: 6 });
+      await slotDao.addTableToSlot(slotId, tableId, 6);
+
+      const bookingId = await insertBookingForSlot(db, slotId, 'confirmed', 4);
+      await db.query(
+        `INSERT INTO booking_seats (booking_id, table_id, seats) VALUES ($1, $2, 4)`,
+        [bookingId, tableId]
+      );
+
+      const [withBooking] = await slotDao.getTablesWithFreeForSlots([slotId]);
+      expect(withBooking.free).toBe(2);
+
+      const [withoutBooking] = await slotDao.getTablesWithFreeForSlots([slotId], bookingId);
+      expect(withoutBooking.free).toBe(6);
     });
 
     it('should return an empty array for a slot that has no tables assigned (zero capacity)', async () => {
@@ -142,6 +185,19 @@ describe('SlotDao - Integration Tests', () => {
       expect(typeof newSlotId).toBe('number');
     });
 
+    it('should default status to available when omitted in createSlot', async () => {
+      const meal = await slotDao.findMealByType('breakfast');
+      const slotId = await slotDao.createSlot({
+        date: '2026-12-03',
+        startTime: '08:00',
+        endTime: '09:00',
+        mealId: meal.id,
+      });
+
+      const created = await slotDao.findById(slotId);
+      expect(created.status).toBe('available');
+    });
+
     it('should find a table by label, create a new table, list it, and delete it', async () => {
       const label = 'TestTable-99';
       let table = await slotDao.findTableByLabel(label);
@@ -162,6 +218,22 @@ describe('SlotDao - Integration Tests', () => {
 
       const deletedAgain = await slotDao.deleteTable(newTableId);
       expect(deletedAgain).toBe(false);
+    });
+
+    it('should mark assigned tables as non-removable in listTables', async () => {
+      const meal = await slotDao.findMealByType('lunch');
+      const slotId = await slotDao.createSlot({
+        date: '2026-12-04',
+        startTime: '12:00',
+        endTime: '13:00',
+        mealId: meal.id,
+      });
+      const tableId = await slotDao.createTable({ label: 'AssignedTable', seats: 4 });
+      await slotDao.addTableToSlot(slotId, tableId, 4);
+
+      const tables = await slotDao.listTables();
+      const target = tables.find((t) => t.id === tableId);
+      expect(target.removable).toBe(false);
     });
 
     it('should add a table to a slot', async () => {
@@ -219,6 +291,38 @@ describe('SlotDao - Integration Tests', () => {
 
       const after = await slotDao.listByDateRange('2026-12-10', '2026-12-10');
       expect(after).toEqual([]);
+    });
+
+    it('should archive and switch off slots with bookings while deleting slots without bookings in clearSlotsByDateRange', async () => {
+      const meal = await slotDao.findMealByType('dinner');
+
+      const bookedSlotId = await slotDao.createSlot({
+        date: '2026-12-20',
+        startTime: '19:00',
+        endTime: '20:00',
+        mealId: meal.id,
+        status: 'available',
+      });
+      const freeSlotId = await slotDao.createSlot({
+        date: '2026-12-20',
+        startTime: '20:30',
+        endTime: '21:30',
+        mealId: meal.id,
+        status: 'available',
+      });
+
+      await insertBookingForSlot(db, bookedSlotId, 'cancelled', 2);
+
+      await slotDao.clearSlotsByDateRange('2026-12-20', '2026-12-20');
+
+      expect(await slotDao.listByDateRange('2026-12-20', '2026-12-20')).toEqual([]);
+      expect(await slotDao.findById(freeSlotId)).toBeNull();
+
+      const archivedSlot = await slotDao.findById(bookedSlotId);
+      expect(archivedSlot).toMatchObject({ id: bookedSlotId, status: 'off' });
+
+      const { rows } = await db.query('SELECT archived_at FROM slots WHERE id = $1', [bookedSlotId]);
+      expect(rows[0].archived_at).toBeTruthy();
     });
   });
 });

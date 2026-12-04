@@ -42,15 +42,17 @@ describe('slotMenuDao - White-Box Tests', () => {
       expect(params).toEqual(['2026-12-01']);
     });
 
-    it('includes meal_type filter when mealType is provided', async () => {
-      await dao.listActiveSlotsByDate('2026-12-01', 'dinner');
-      const [sql, params] = db.query.mock.calls[0];
+    it('includes meal_type filter when mealType is provided and supports tx', async () => {
+      tx.query.mockResolvedValueOnce({ rows: [{ id: 2 }] });
+      await expect(dao.listActiveSlotsByDate(tx, '2026-12-01', 'dinner')).resolves.toEqual([{ id: 2 }]);
+      const [sql, params] = tx.query.mock.calls[0];
       expect(sql).toContain('AND m.meal_type = $2');
       expect(params).toEqual(['2026-12-01', 'dinner']);
+      expect(db.query).not.toHaveBeenCalled();
     });
   });
 
-  describe('listBySlot, listBySlotIds, listByMealAndName, findInSlot, findWithMeal', () => {
+  describe('listBySlot, listBySlotIds, findInSlot, findWithMeal', () => {
     it('queries slot menus with expected ordering and short-circuits on empty slotIds', async () => {
       await expect(dao.listBySlotIds([])).resolves.toEqual([]);
       expect(db.query).not.toHaveBeenCalled();
@@ -64,14 +66,14 @@ describe('slotMenuDao - White-Box Tests', () => {
       expect(db.query.mock.calls[1][1]).toEqual([[7, 8]]);
     });
 
-    it('normalizes meal/name lookup in listByMealAndName and checks slot ownership in findInSlot', async () => {
-      await dao.listByMealAndName(2, '  Alpine Lunch  ');
-      expect(db.query.mock.calls[0][0]).toContain('lower(btrim(sm.name)) = lower(btrim($2))');
-      expect(db.query.mock.calls[0][1]).toEqual([2, '  Alpine Lunch  ']);
+    it('checks slot ownership in findInSlot and returns null when not found', async () => {
+      db.query.mockResolvedValueOnce({ rows: [{ id: 4, slotId: 10 }] });
+      await expect(dao.findInSlot(10, 4)).resolves.toEqual({ id: 4, slotId: 10 });
+      expect(db.query.mock.calls[0][0]).toContain('WHERE id = $1 AND slot_id = $2');
+      expect(db.query.mock.calls[0][1]).toEqual([4, 10]);
 
-      await dao.findInSlot(10, 4);
-      expect(db.query.mock.calls[1][0]).toContain('WHERE id = $1 AND slot_id = $2');
-      expect(db.query.mock.calls[1][1]).toEqual([4, 10]);
+      db.query.mockResolvedValueOnce({ rows: [] });
+      await expect(dao.findInSlot(10, 999)).resolves.toBeNull();
     });
 
     it('joins slots and meals in findWithMeal and uses tx when provided', async () => {
@@ -85,28 +87,45 @@ describe('slotMenuDao - White-Box Tests', () => {
   });
 
   describe('create, update, setSource, delete', () => {
-    it('computes next position on create and defaults sourceMenuId to null', async () => {
+    it('computes next position on create, defaults sourceMenuId to null, and supports tx', async () => {
       const created = { id: 1, slotId: 5, sourceMenuId: null, name: 'Soup', content: 'Hot', position: 0 };
       db.query.mockResolvedValueOnce({ rows: [created] });
 
       await expect(dao.create(5, { name: 'Soup', content: 'Hot' })).resolves.toEqual(created);
       expect(db.query.mock.calls[0][0]).toContain('COALESCE(MAX(position) + 1, 0)');
       expect(db.query.mock.calls[0][1]).toEqual([5, null, 'Soup', 'Hot']);
+
+      const linkedCreated = { id: 2, slotId: 5, sourceMenuId: 8, name: 'Stew', content: 'Warm', position: 1 };
+      tx.query.mockResolvedValueOnce({ rows: [linkedCreated] });
+
+      await expect(dao.create(tx, 5, { sourceMenuId: 8, name: 'Stew', content: 'Warm' })).resolves.toEqual(linkedCreated);
+      expect(tx.query.mock.calls[0][1]).toEqual([5, 8, 'Stew', 'Warm']);
+      expect(db.query).toHaveBeenCalledTimes(1);
     });
 
-    it('updates content/name, links sourceMenuId, and deletes rows returning boolean', async () => {
+    it('updates content/name, links/unlinks sourceMenuId, and deletes rows with tx support', async () => {
       db.query.mockResolvedValueOnce({ rows: [] });
       await expect(dao.update(99, { name: 'X', content: 'Y' })).resolves.toBeNull();
+
+      const updated = { id: 99, name: 'Updated', content: 'New' };
+      tx.query.mockResolvedValueOnce({ rows: [updated] });
+      await expect(dao.update(tx, 99, { name: 'Updated', content: 'New' })).resolves.toEqual(updated);
+      expect(tx.query.mock.calls[0][0]).toContain('UPDATE slot_menus SET name = $2, content = $3');
+      expect(tx.query.mock.calls[0][1]).toEqual([99, 'Updated', 'New']);
 
       db.query.mockResolvedValueOnce({ rows: [{ id: 1, sourceMenuId: 4 }] });
       await expect(dao.setSource(1, 4)).resolves.toEqual({ id: 1, sourceMenuId: 4 });
       expect(db.query.mock.calls[1][1]).toEqual([1, 4]);
 
+      tx.query.mockResolvedValueOnce({ rows: [] });
+      await expect(dao.setSource(tx, 999, null)).resolves.toBeNull();
+      expect(tx.query.mock.calls[1][1]).toEqual([999, null]);
+
       db.query.mockResolvedValueOnce({ rows: [], rowCount: 1 });
       await expect(dao.delete(1)).resolves.toBe(true);
 
-      db.query.mockResolvedValueOnce({ rows: [], rowCount: 0 });
-      await expect(dao.delete(1)).resolves.toBe(false);
+      tx.query.mockResolvedValueOnce({ rows: [], rowCount: 0 });
+      await expect(dao.delete(tx, 1)).resolves.toBe(false);
     });
   });
 });

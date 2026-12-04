@@ -111,8 +111,6 @@ describe('slotService - Black-Box Tests', () => {
     });
 
     it('should include slots within hiker cut-off when staff mode is enabled', async () => {
-      // fixedNow is 2026-08-14T07:00:00.000Z -> 09:00 in Europe/Rome (CEST, UTC+2).
-      // A slot at 09:30 is too late for hikers (2h lead) but allowed for staff.
       const slots = [
         { id: 201, date: '2026-08-14', start_time: '09:30', end_time: '10:30', meal: 'breakfast', status: 'available' },
       ];
@@ -217,6 +215,22 @@ describe('slotService - Black-Box Tests', () => {
       expect(seating.slotId).toBe(201);
       expect(seating.partySize).toBe(2);
     });
+
+    it('should fail when available seats cannot fit the requested party size', async () => {
+      slotDao.findById.mockResolvedValue({
+        id: 101,
+        date: '2026-08-14',
+        start_time: '14:00',
+        end_time: '15:00',
+        status: 'available',
+        meal: 'lunch',
+      });
+      slotDao.getTablesWithFreeForSlot.mockResolvedValue([
+        { id: 1, label: 'T1', seats: 2, free: 1 },
+      ]);
+
+      await expect(slotService.getSeating(101, { partySize: 4 })).rejects.toThrow();
+    });
   });
 
   describe('Staff Slot Management (getSlot, listSlots, createSlot)', () => {
@@ -242,14 +256,32 @@ describe('slotService - Black-Box Tests', () => {
       expect(result.tables.length).toBe(1);
     });
 
-    it('should successfully create a new slot when valid body and staff user are provided', async () => {
+    it('should list slots defaulting date to today and filtering by meal when provided', async () => {
+      slotDao.listByDate.mockResolvedValue([
+        { id: 10, date: '2026-08-14', start_time: '12:00', end_time: '13:00', status: 'available', meal: 'lunch' },
+        { id: 11, date: '2026-08-14', start_time: '19:00', end_time: '20:00', status: 'available', meal: 'dinner' },
+      ]);
+      slotDao.getTablesWithFreeForSlots.mockResolvedValue([
+        { slot_id: 10, id: 1, label: 'T1', seats: 4, free: 4 },
+      ]);
+
+      const res = await slotService.listSlots(mockStaff, { meal: 'lunch' });
+      expect(slotDao.listByDate).toHaveBeenCalledWith('2026-08-14');
+      expect(res.date).toBe('2026-08-14');
+      expect(res.meal).toBe('lunch');
+      expect(res.slots).toHaveLength(1);
+      expect(res.slots[0].id).toBe(10);
+    });
+
+    it('should successfully create a new slot with tableLabel and create unknown catalog tables on the fly', async () => {
       slotDao.findMealByType.mockResolvedValue({
         id: 2,
         meal_type: 'lunch',
       });
       slotDao.listByDate.mockResolvedValue([]);
       slotDao.createSlot.mockResolvedValue(105);
-      slotDao.findTableByLabel.mockResolvedValue({ id: 1, seats: 4 });
+      slotDao.findTableByLabel.mockResolvedValue(null);
+      slotDao.createTable.mockResolvedValue(8);
       slotDao.addTableToSlot.mockResolvedValue();
 
       slotDao.findById.mockResolvedValue({
@@ -261,7 +293,7 @@ describe('slotService - Black-Box Tests', () => {
         meal: 'lunch',
       });
       slotDao.getTablesWithFreeForSlot.mockResolvedValue([
-        { id: 1, label: 'T1', seats: 4, free: 4 },
+        { id: 8, label: 'T8', seats: 4, free: 4 },
       ]);
 
       const result = await slotService.createSlot(mockStaff, {
@@ -269,11 +301,12 @@ describe('slotService - Black-Box Tests', () => {
         startTime: '12:30',
         endTime: '13:30',
         meal: 'lunch',
-        tables: [{ tableIdentifier: 'T1', seats: 4 }],
+        tables: [{ tableLabel: 'T8', seats: 4 }],
       });
 
       expect(result.id).toBe(105);
-      expect(slotDao.createSlot).toHaveBeenCalled();
+      expect(slotDao.createTable).toHaveBeenCalledWith(slotDao, { label: 'T8', seats: 4 });
+      expect(slotDao.addTableToSlot).toHaveBeenCalledWith(slotDao, 105, 8, 4);
     });
   });
 
@@ -429,7 +462,9 @@ describe('slotService - Black-Box Tests', () => {
       ).rejects.toThrow(ValidationError);
     });
 
-    it('should delete a catalog table or throw NotFoundError / ConflictError when in use', async () => {
+    it('should delete a catalog table, validate id, or throw NotFoundError / ConflictError when in use', async () => {
+      await expect(slotService.deleteCatalogTable(mockStaff, 'invalid')).rejects.toThrow(ValidationError);
+
       slotDao.deleteTable.mockResolvedValueOnce(true);
       await expect(slotService.deleteCatalogTable(mockStaff, 5)).resolves.toBeUndefined();
 
@@ -443,7 +478,7 @@ describe('slotService - Black-Box Tests', () => {
   });
 
   describe('Weekly copy (previewWeeklyCopy & copyWeeklySchedule)', () => {
-    it('should validate week dates and Monday constraints', async () => {
+    it('should validate week dates, Monday constraints, order, and past targets', async () => {
       // 2026-08-17 is Monday; 2026-08-18 is Tuesday
       await expect(
         slotService.previewWeeklyCopy(mockStaff, {
@@ -458,6 +493,35 @@ describe('slotService - Black-Box Tests', () => {
           targetWeekStart: '2026-08-10',
         })
       ).rejects.toThrow(ValidationError);
+
+      await expect(
+        slotService.previewWeeklyCopy(mockStaff, {
+          sourceWeekStart: '2026-08-24',
+          targetWeekStart: '2026-08-17',
+        })
+      ).rejects.toThrow(ValidationError);
+    });
+
+    it('should reject empty source week or destination week with confirmed bookings', async () => {
+      slotDao.listByDateRange.mockResolvedValueOnce([]);
+      await expect(
+        slotService.previewWeeklyCopy(mockStaff, {
+          sourceWeekStart: '2026-08-17',
+          targetWeekStart: '2026-08-24',
+        })
+      ).rejects.toThrow(ValidationError);
+
+      slotDao.listByDateRange.mockResolvedValueOnce([
+        { id: 10, date: '2026-08-17', start_time: '12:00', end_time: '13:00', meal_id: 2, status: 'available' },
+      ]);
+      slotDao.hasAnyConfirmedBookingInRange.mockResolvedValueOnce(true);
+
+      await expect(
+        slotService.previewWeeklyCopy(mockStaff, {
+          sourceWeekStart: '2026-08-17',
+          targetWeekStart: '2026-08-24',
+        })
+      ).rejects.toThrow(ConflictError);
     });
 
     it('should preview and copy a week schedule while rejecting stale previews', async () => {
@@ -490,6 +554,17 @@ describe('slotService - Black-Box Tests', () => {
           sourceWeekStart: '2026-08-17',
           targetWeekStart: '2026-08-24',
           expectedRevision: 'wrong-revision',
+        })
+      ).rejects.toThrow(ConflictError);
+
+      slotDao.listByDateRange
+        .mockResolvedValueOnce(sourceSlots)
+        .mockResolvedValueOnce([]);
+      await expect(
+        slotService.copyWeeklySchedule(mockStaff, {
+          sourceWeekStart: '2026-08-17',
+          targetWeekStart: '2026-08-24',
+          expectedSourceSlotIds: [999],
         })
       ).rejects.toThrow(ConflictError);
 

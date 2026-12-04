@@ -1,18 +1,33 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import RegisterPage from '../../../src/pages/RegisterPage.jsx';
 import { useAuth } from '../../../src/auth/AuthContext.jsx';
+import { getPendingBooking } from '../../../src/utils/pendingBooking.js';
 
-// Mock AuthContext
 vi.mock('../../../src/auth/AuthContext.jsx', () => ({
   useAuth: vi.fn(),
 }));
 
+vi.mock('../../../src/utils/pendingBooking.js', () => ({
+  getPendingBooking: vi.fn(() => null),
+}));
+
+function LocationStateProbe({ label }) {
+  const location = useLocation();
+  return (
+    <div>
+      <span>{label}</span>
+      <pre data-testid="location-state">{JSON.stringify(location.state)}</pre>
+    </div>
+  );
+}
+
 describe('RegisterPage Component Integration Tests', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    getPendingBooking.mockReturnValue(null);
   });
 
   it('should render registration form inputs and heading', () => {
@@ -24,7 +39,6 @@ describe('RegisterPage Component Integration Tests', () => {
       </MemoryRouter>
     );
 
-    // Verify heading and main input fields
     expect(screen.getByRole('heading', { level: 1, name: /create your account/i })).toBeInTheDocument();
     expect(screen.getByLabelText(/full name/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/mobile number/i)).toBeInTheDocument();
@@ -44,11 +58,8 @@ describe('RegisterPage Component Integration Tests', () => {
       </MemoryRouter>
     );
 
-    // Submit form without filling fields
-    const submitButton = screen.getByRole('button', { name: /^create account/i });
-    await user.click(submitButton);
+    await user.click(screen.getByRole('button', { name: /^create account/i }));
 
-    // Verify validation messages appear
     expect(await screen.findByText(/enter your full name/i)).toBeInTheDocument();
     expect(screen.getByText(/enter your mobile number/i)).toBeInTheDocument();
     expect(screen.getByText(/enter your email address/i)).toBeInTheDocument();
@@ -67,17 +78,14 @@ describe('RegisterPage Component Integration Tests', () => {
       </MemoryRouter>
     );
 
-    // Fill out the registration form
     await user.type(screen.getByLabelText(/full name/i), 'Mario Rossi');
     await user.type(screen.getByLabelText(/mobile number/i), '+393334445566');
     await user.type(screen.getByLabelText(/^email/i), 'mario.rossi@example.com');
     await user.type(screen.getByLabelText(/^password/i, { selector: 'input' }), 'securePassword123');
     await user.type(screen.getByLabelText(/confirm password/i, { selector: 'input' }), 'securePassword123');
 
-    // Click submit
     await user.click(screen.getByRole('button', { name: /^create account/i }));
 
-    // Verify signUp was called with correct sanitized data
     await waitFor(() => {
       expect(mockSignUp).toHaveBeenCalledWith({
         name: 'Mario Rossi',
@@ -104,7 +112,6 @@ describe('RegisterPage Component Integration Tests', () => {
       </MemoryRouter>
     );
 
-    // Fill form and submit
     await user.type(screen.getByLabelText(/full name/i), 'Mario Rossi');
     await user.type(screen.getByLabelText(/mobile number/i), '+393334445566');
     await user.type(screen.getByLabelText(/^email/i), 'existing@example.com');
@@ -113,11 +120,10 @@ describe('RegisterPage Component Integration Tests', () => {
 
     await user.click(screen.getByRole('button', { name: /^create account/i }));
 
-    // Verify specific error message is shown for the email field
     expect(await screen.findByText(/this email is already registered/i)).toBeInTheDocument();
   });
 
-  it('validates format, length, password mismatch, and optional fields on submit', async () => {
+  it('validates format, length bounds, password mismatch, and optional fields on submit', async () => {
     useAuth.mockReturnValue({ user: null, loadingAuth: false, signUp: vi.fn() });
     const user = userEvent.setup();
 
@@ -137,10 +143,10 @@ describe('RegisterPage Component Integration Tests', () => {
     const submitBtn = screen.getByRole('button', { name: /^create account/i });
 
     fireEvent.change(nameInput, { target: { value: 'a'.repeat(101) } });
-    await user.type(phoneInput, '123');
-    await user.type(emailInput, 'invalid-email');
-    await user.type(passwordInput, 'short');
-    await user.type(confirmInput, 'different');
+    fireEvent.change(phoneInput, { target: { value: '+39' + '1'.repeat(30) } });
+    fireEvent.change(emailInput, { target: { value: 'a'.repeat(250) + '@test.com' } });
+    fireEvent.change(passwordInput, { target: { value: 'p'.repeat(129) } });
+    fireEvent.change(confirmInput, { target: { value: 'different' } });
     fireEvent.change(notesInput, { target: { value: 'n'.repeat(1001) } });
     fireEvent.change(emergencyInput, { target: { value: 'e'.repeat(201) } });
 
@@ -149,7 +155,7 @@ describe('RegisterPage Component Integration Tests', () => {
     expect(await screen.findByText(/use 100 characters or fewer/i)).toBeInTheDocument();
     expect(screen.getByText(/enter a valid number with at least 6 digits/i)).toBeInTheDocument();
     expect(screen.getByText(/enter a valid email address/i)).toBeInTheDocument();
-    expect(screen.getByText(/use at least 8 characters/i)).toBeInTheDocument();
+    expect(screen.getByText(/use 128 characters or fewer/i)).toBeInTheDocument();
     expect(screen.getByText(/passwords do not match/i)).toBeInTheDocument();
     expect(screen.getByText(/use 1000 characters or fewer/i)).toBeInTheDocument();
     expect(screen.getByText(/use 200 characters or fewer/i)).toBeInTheDocument();
@@ -224,22 +230,71 @@ describe('RegisterPage Component Integration Tests', () => {
 
     const submitBtn = screen.getByRole('button', { name: /^create account/i });
 
-    // 1. Field-specific server error
     await user.click(submitBtn);
     expect(await screen.findByText('Phone already in use')).toBeInTheDocument();
 
-    // 2. General VALIDATION_ERROR fallback
     await user.click(submitBtn);
     expect(await screen.findByText('Invalid registration payload')).toBeInTheDocument();
 
-    // 3. Generic empty error fallback
     await user.click(submitBtn);
     expect(
       await screen.findByText('Unable to create your account. Please try again.')
     ).toBeInTheDocument();
 
-    // 4. Successful signUp navigates to /availability when from is '/book' without bookingDraft
     await user.click(submitBtn);
     expect(await screen.findByText('Availability Redirect')).toBeInTheDocument();
+  });
+
+  it('preserves pending booking draft and handles loadingAuth / authenticated user redirect', async () => {
+    const draft = { slotId: 7, guests: 3 };
+    getPendingBooking.mockReturnValue(draft);
+    const mockSignUp = vi.fn().mockResolvedValue({});
+    const user = userEvent.setup();
+
+    useAuth.mockReturnValue({ user: null, loadingAuth: true, signUp: mockSignUp });
+    const { rerender, unmount } = render(
+      <MemoryRouter initialEntries={['/register']}>
+        <Routes>
+          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/book" element={<LocationStateProbe label="Booking Draft Page" />} />
+          <Route path="/login" element={<LocationStateProbe label="Login Page" />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByRole('button', { name: /creating account\.\.\./i })).toBeDisabled();
+    expect(screen.getByLabelText(/full name/i)).toBeDisabled();
+
+    useAuth.mockReturnValue({ user: null, loadingAuth: false, signUp: mockSignUp });
+    rerender(
+      <MemoryRouter initialEntries={['/register']}>
+        <Routes>
+          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/book" element={<LocationStateProbe label="Booking Draft Page" />} />
+          <Route path="/login" element={<LocationStateProbe label="Login Page" />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    await user.click(screen.getByRole('link', { name: /log in/i }));
+    expect(await screen.findByText('Login Page')).toBeInTheDocument();
+    expect(JSON.parse(screen.getByTestId('location-state').textContent)).toEqual({
+      from: '/book',
+      bookingDraft: draft,
+    });
+
+    unmount();
+    getPendingBooking.mockReturnValue(null);
+    useAuth.mockReturnValue({ user: { id: 1, role: 'hiker' }, loadingAuth: false, signUp: mockSignUp });
+
+    render(
+      <MemoryRouter initialEntries={['/register']}>
+        <Routes>
+          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/" element={<div>Home Page</div>} />
+        </Routes>
+      </MemoryRouter>
+    );
+    expect(await screen.findByText('Home Page')).toBeInTheDocument();
   });
 });

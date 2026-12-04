@@ -37,9 +37,13 @@ describe('menuService (library) - White-Box Unit Tests', () => {
       await expect(service.resolveMeal('LUNCH')).resolves.toBe(LUNCH);
     });
 
-    it('rejects missing or invalid meals and reports unknown ones as 404', async () => {
-      await expect(service.resolveMeal(undefined)).rejects.toBeInstanceOf(ValidationError);
-      await expect(service.resolveMeal('brunch')).rejects.toBeInstanceOf(ValidationError);
+    it('rejects missing or invalid meals with the requested field name and reports unknown ones as 404', async () => {
+      await expect(service.resolveMeal(undefined, 'mealType')).rejects.toMatchObject({
+        details: [{ field: 'mealType', rule: 'required' }],
+      });
+      await expect(service.resolveMeal('brunch', 'mealType')).rejects.toMatchObject({
+        details: [{ field: 'mealType', rule: 'invalid' }],
+      });
       await expect(service.resolveMeal({})).rejects.toBeInstanceOf(ValidationError);
       await expect(service.resolveMeal(99)).rejects.toMatchObject({ code: 'MEAL_NOT_FOUND' });
       mealDao.findByType.mockResolvedValueOnce(null);
@@ -50,23 +54,34 @@ describe('menuService (library) - White-Box Unit Tests', () => {
   describe('createMenu', () => {
     it('validates, resolves the meal and creates the template in a transaction', async () => {
       const created = await service.createMenu({ meal: 'lunch', name: ' Alpine ', content: '<p onclick="x">Stew</p>' });
+      expect(db.transaction).toHaveBeenCalledTimes(1);
       expect(menuDao.createMenu).toHaveBeenCalledWith(tx, { mealId: 2, name: 'Alpine', content: '<p>Stew</p>' });
       expect(created.id).toBe(10);
+
       await service.createMenu({ mealId: 2, name: 'B', content: 'x' });
       expect(menuDao.createMenu).toHaveBeenLastCalledWith(tx, { mealId: 2, name: 'B', content: 'x' });
     });
 
     it('does not check names (they may repeat) and passes database errors through', async () => {
-      await expect(service.createMenu({ meal: 'lunch', name: 'Alpine', content: 'x' })).resolves.toMatchObject({ id: 10, name: 'Alpine' });
+      await expect(service.createMenu({ meal: 'lunch', name: 'Alpine', content: 'x' })).resolves.toMatchObject({
+        id: 10,
+        name: 'Alpine',
+      });
 
       const other = new Error('boom');
       menuDao.createMenu.mockRejectedValueOnce(other);
       await expect(service.createMenu({ meal: 'lunch', name: 'Alpine', content: 'x' })).rejects.toBe(other);
     });
 
-    it('rejects invalid input before touching the database', async () => {
+    it('rejects invalid or unknown meals before opening a transaction', async () => {
       await expect(service.createMenu()).rejects.toBeInstanceOf(ValidationError);
       expect(mealDao.findById).not.toHaveBeenCalled();
+      expect(db.transaction).not.toHaveBeenCalled();
+
+      await expect(service.createMenu({ mealId: 999, name: 'Alpine', content: 'Stew' })).rejects.toMatchObject({
+        code: 'MEAL_NOT_FOUND',
+      });
+      expect(db.transaction).not.toHaveBeenCalled();
     });
   });
 
@@ -91,6 +106,8 @@ describe('menuService (library) - White-Box Unit Tests', () => {
 
     it('validates the id and reports a missing menu', async () => {
       await expect(service.updateMenu('abc', {})).rejects.toBeInstanceOf(ValidationError);
+      expect(db.transaction).not.toHaveBeenCalled();
+
       menuDao.findById.mockResolvedValue(null);
       await expect(service.updateMenu(7, {})).rejects.toMatchObject({ code: 'MENU_NOT_FOUND' });
     });
@@ -100,23 +117,31 @@ describe('menuService (library) - White-Box Unit Tests', () => {
     it('reads one template or 404', async () => {
       menuDao.findById.mockResolvedValueOnce(TEMPLATE);
       await expect(service.getMenuById('7')).resolves.toBe(TEMPLATE);
+      expect(menuDao.findById).toHaveBeenLastCalledWith(7);
+
       await expect(service.getMenuById('0')).rejects.toBeInstanceOf(ValidationError);
+
       menuDao.findById.mockResolvedValueOnce(null);
-      await expect(service.getMenuById(7)).rejects.toBeInstanceOf(NotFoundError);
+      await expect(service.getMenuById(7)).rejects.toMatchObject({ code: 'MENU_NOT_FOUND' });
     });
 
-    it('uses the given executor when one is passed', async () => {
+    it('uses the given executor when one is passed and throws 404 when absent', async () => {
       menuDao.findById.mockResolvedValueOnce(TEMPLATE);
       await service.getMenuOrThrow(7, tx);
       expect(menuDao.findById).toHaveBeenCalledWith(tx, 7);
+
+      menuDao.findById.mockResolvedValueOnce(null);
+      await expect(service.getMenuOrThrow(7, tx)).rejects.toMatchObject({ code: 'MENU_NOT_FOUND' });
     });
 
-    it('lists all templates or those of one meal', async () => {
+    it('lists all templates or those of one meal and validates meal filters', async () => {
       await expect(service.listMenus()).resolves.toEqual(['all menus']);
       await expect(service.listMenus({ meal: '' })).resolves.toEqual(['all menus']);
       await expect(service.listMenus({ meal: 'lunch' })).resolves.toEqual(['lunch menus']);
       await expect(service.listMenus({ mealId: '2' })).resolves.toEqual(['lunch menus']);
       expect(menuDao.listByMeal).toHaveBeenCalledWith(2);
+
+      await expect(service.listMenus({ mealId: 'abc' })).rejects.toBeInstanceOf(ValidationError);
     });
 
     it('parseMenuId names the field it validates', () => {
@@ -133,15 +158,20 @@ describe('menuService (library) - White-Box Unit Tests', () => {
     it('always deletes (slots keep their copies) and 404s on a missing menu', async () => {
       await expect(service.deleteMenu('7')).resolves.toBeUndefined();
       expect(menuDao.deleteMenu).toHaveBeenCalledWith(tx, 7);
+
       menuDao.deleteMenu.mockResolvedValueOnce(false);
       await expect(service.deleteMenu(7)).rejects.toMatchObject({ code: 'MENU_NOT_FOUND' });
+
       await expect(service.deleteMenu('x')).rejects.toBeInstanceOf(ValidationError);
     });
   });
 
   describe('saveAsTemplate', () => {
     it('creates a new template even when the name already exists, without suffixing it', async () => {
-      await expect(service.saveAsTemplate(tx, { mealId: 2, name: 'Alpine', content: 'x' })).resolves.toMatchObject({ id: 10, name: 'Alpine' });
+      await expect(service.saveAsTemplate(tx, { mealId: 2, name: 'Alpine', content: 'x' })).resolves.toMatchObject({
+        id: 10,
+        name: 'Alpine',
+      });
       expect(menuDao.createMenu).toHaveBeenCalledWith(tx, { mealId: 2, name: 'Alpine', content: 'x' });
     });
 
@@ -150,41 +180,4 @@ describe('menuService (library) - White-Box Unit Tests', () => {
       expect(saved.name).toBe('Alpine special');
     });
   });
-
-  it('rejects when hasConflictingSlotName returns true on createMenu', async () => {
-      menuDao.hasConflictingSlotName.mockResolvedValueOnce(true);
-
-      await expect(
-        service.createMenu({ meal: 'lunch', name: 'Alpine', content: 'New text' })
-      ).rejects.toMatchObject({ code: 'MENU_CONFLICT' });
-
-      expect(menuDao.hasConflictingSlotName).toHaveBeenCalledWith(tx, 2, 'Alpine', 'New text');
-      expect(menuDao.createMenu).not.toHaveBeenCalled();
-    });
-
-    it('checks hasConflictingSlotName when renaming with different normalized name, and delegates findByName', async () => {
-      menuDao.findById.mockResolvedValue(TEMPLATE);
-      menuDao.hasConflictingSlotName.mockResolvedValueOnce(true);
-
-      await expect(
-        service.updateMenu(7, { name: 'New Name', content: 'Updated' })
-      ).rejects.toMatchObject({ code: 'MENU_CONFLICT' });
-
-      expect(menuDao.hasConflictingSlotName).toHaveBeenCalledWith(tx, 2, 'New Name', 'Updated');
-
-      menuDao.findByMealAndName.mockResolvedValueOnce(TEMPLATE);
-      await expect(service.findByName(tx, 2, 'Alpine')).resolves.toBe(TEMPLATE);
-      expect(menuDao.findByMealAndName).toHaveBeenCalledWith(tx, 2, 'Alpine');
-    });
-
-    it('rejects saveAsTemplate when hasConflictingSlotName returns true', async () => {
-      menuDao.hasConflictingSlotName.mockResolvedValueOnce(true);
-
-      await expect(
-        service.saveAsTemplate(tx, { mealId: 2, name: 'Alpine', content: 'Variant' })
-      ).rejects.toMatchObject({ code: 'MENU_CONFLICT' });
-
-      expect(menuDao.createMenu).not.toHaveBeenCalled();
-    });
-    
 });

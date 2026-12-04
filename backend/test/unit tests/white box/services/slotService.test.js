@@ -124,6 +124,22 @@ describe('slotService - White-Box Tests', () => {
         );
       }
     });
+
+    it('should exclude slots that cannot seat partySize in listAvailableSlots', async () => {
+      slotDao.listByDate.mockResolvedValueOnce([
+        { id: 101, date: '2026-08-14', start_time: '12:00', end_time: '13:00', meal: 'lunch', status: 'available' },
+      ]);
+      slotDao.getTablesWithFreeForSlots.mockResolvedValueOnce([
+        { slot_id: 101, id: 1, label: 'T1', seats: 4, free: 1 },
+      ]);
+
+      const res = await slotService.listAvailableSlots({
+        date: '2026-08-14',
+        meal: 'lunch',
+        partySize: 3,
+      });
+      expect(res.slots).toEqual([]);
+    });
   });
 
   describe('Internal Seating Query Validation Branches (validateSeatingQuery)', () => {
@@ -212,6 +228,45 @@ describe('slotService - White-Box Tests', () => {
         );
       }
     });
+
+    it('should validate table array items for conflicts, duplicates, length, and seats', async () => {
+      await expect(
+        slotService.createSlot(mockStaff, {
+          date: '2026-08-14',
+          startTime: '12:00',
+          endTime: '13:00',
+          meal: 'lunch',
+          tables: [{ tableIdentifier: 'T1', tableLabel: 'T1', seats: 4 }],
+        })
+      ).rejects.toMatchObject({
+        details: expect.arrayContaining([expect.objectContaining({ rule: 'conflict' })]),
+      });
+
+      await expect(
+        slotService.createSlot(mockStaff, {
+          date: '2026-08-14',
+          startTime: '12:00',
+          endTime: '13:00',
+          meal: 'lunch',
+          tables: [
+            { tableIdentifier: 'T1', seats: 4 },
+            { tableIdentifier: 'T1', seats: 4 },
+          ],
+        })
+      ).rejects.toMatchObject({
+        details: expect.arrayContaining([expect.objectContaining({ rule: 'duplicate' })]),
+      });
+
+      await expect(
+        slotService.createSlot(mockStaff, {
+          date: '2026-08-14',
+          startTime: '12:00',
+          endTime: '13:00',
+          meal: 'lunch',
+          tables: [{ tableIdentifier: 'x'.repeat(51), seats: 4 }],
+        })
+      ).rejects.toThrow(ValidationError);
+    });
   });
 
   describe('Internal Past-Time and Overlap Safety Net Branches', () => {
@@ -237,24 +292,73 @@ describe('slotService - White-Box Tests', () => {
       }
     });
 
-    it('should catch database-level overlap errors in transaction safety net and wrap them as ConflictError', async () => {
+    it('should suggest endTime when starting before an existing slot and startTime when starting inside', async () => {
+      slotDao.findMealByType.mockResolvedValue({ id: 2, meal_type: 'lunch' });
+      slotDao.listByDate.mockResolvedValue([
+        { id: 10, start_time: '12:00', end_time: '13:00' },
+        { id: 11, start_time: '13:00', end_time: '14:00' },
+      ]);
+
+      await expect(
+        slotService.createSlot(mockStaff, {
+          date: '2026-08-14',
+          startTime: '11:00',
+          endTime: '12:30',
+          meal: 'lunch',
+        })
+      ).rejects.toMatchObject({
+        code: 'SLOT_OVERLAP',
+        details: [expect.objectContaining({ field: 'endTime', suggestedEndTime: '12:00' })],
+      });
+
+      await expect(
+        slotService.createSlot(mockStaff, {
+          date: '2026-08-14',
+          startTime: '12:15',
+          endTime: '13:15',
+          meal: 'lunch',
+        })
+      ).rejects.toMatchObject({
+        code: 'SLOT_OVERLAP',
+        details: [expect.objectContaining({ field: 'startTime', suggestedStartTime: '14:00' })],
+      });
+    });
+
+    it('should catch database-level overlap errors in transaction safety net and rethrow unrelated errors', async () => {
       slotDao.findMealByType.mockResolvedValue({ id: 2, meal_type: 'lunch' });
       slotDao.listByDate.mockResolvedValue([]);
       slotDao.createSlot.mockRejectedValueOnce(new Error('sqlite error: overlaps another slot'));
 
-      try {
-        await slotService.createSlot(mockStaff, {
+      await expect(
+        slotService.createSlot(mockStaff, {
           date: '2026-08-14',
           startTime: '12:00',
           endTime: '13:00',
           meal: 'lunch',
           tables: [{ tableIdentifier: 'T1', seats: 4 }],
-        });
-        expect.fail('Should have thrown ConflictError');
-      } catch (err) {
-        expect(err).toBeInstanceOf(ConflictError);
-        expect(err.code).toBe('SLOT_OVERLAP');
-      }
+        })
+      ).rejects.toMatchObject({ code: 'SLOT_OVERLAP' });
+
+      const dbDown = new Error('connection refused');
+      slotDao.createSlot.mockRejectedValueOnce(dbDown);
+      await expect(
+        slotService.createSlot(mockStaff, {
+          date: '2026-08-14',
+          startTime: '12:00',
+          endTime: '13:00',
+          meal: 'lunch',
+        })
+      ).rejects.toBe(dbDown);
+
+      slotDao.findMealByType.mockResolvedValueOnce(null);
+      await expect(
+        slotService.createSlot(mockStaff, {
+          date: '2026-08-14',
+          startTime: '12:00',
+          endTime: '13:00',
+          meal: 'lunch',
+        })
+      ).rejects.toBeInstanceOf(ValidationError);
     });
   });
 
@@ -341,7 +445,6 @@ describe('slotService - White-Box Tests', () => {
     });
 
     it('should cover weekly copy validation, conflicts, stale preview and copy execution', async () => {
-      // Missing / invalid / order / past target week
       await expect(slotService.previewWeeklyCopy(mockStaff, {})).rejects.toThrow(ValidationError);
       await expect(
         slotService.previewWeeklyCopy(mockStaff, { sourceWeekStart: '2026-08-18', targetWeekStart: '2026-08-24' })
@@ -353,13 +456,11 @@ describe('slotService - White-Box Tests', () => {
         slotService.previewWeeklyCopy(mockStaff, { sourceWeekStart: '2026-08-24', targetWeekStart: '2026-08-17' })
       ).rejects.toThrow(ValidationError);
 
-      // Empty source week
       slotDao.listByDateRange.mockResolvedValueOnce([]);
       await expect(
         slotService.previewWeeklyCopy(mockStaff, { sourceWeekStart: '2026-08-17', targetWeekStart: '2026-08-24' })
       ).rejects.toThrow(ValidationError);
 
-      // Confirmed booking conflict in destination week
       slotDao.listByDateRange.mockResolvedValueOnce([
         { id: 10, date: '2026-08-17', start_time: '12:00', end_time: '13:00', meal_id: 2, status: 'available' },
       ]);
@@ -368,7 +469,6 @@ describe('slotService - White-Box Tests', () => {
         slotService.previewWeeklyCopy(mockStaff, { sourceWeekStart: '2026-08-17', targetWeekStart: '2026-08-24' })
       ).rejects.toMatchObject({ code: 'WEEKLY_COPY_CONFLICT' });
 
-      // Valid preview + stale expectedSourceSlotIds / expectedTargetSlotIds + successful copy
       const srcSlots = [
         { id: 10, date: '2026-08-17', start_time: '12:00', end_time: '13:00', meal_id: 2, status: 'available' },
       ];
