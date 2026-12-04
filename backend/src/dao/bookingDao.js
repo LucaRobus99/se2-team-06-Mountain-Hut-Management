@@ -190,20 +190,37 @@ export function createBookingDao(db) {
     async getRequirementsByBookingIds(...args) {
       const { db: exec, args: a } = executorOf(args);
       const ids = a[0];
-      const byBooking = new Map(ids.map((id) => [id, []]));
-      if (ids.length === 0) return byBooking;
-      const placeholders = ids.map((_, i) => `$${i + 1}`).join(', ');
-      const { rows } = await exec.query(
-        `SELECT booking_id AS "bookingId", description, allergies
-         FROM booking_requirements
-         WHERE booking_id IN (${placeholders})
-         ORDER BY booking_id, id`,
-        ids
-      );
-      for (const row of rows) byBooking.get(row.bookingId)?.push(toRequirement(row));
-      return byBooking;
+      const rows = await fetchRequirementRows(exec, ids);
+      return groupRequirementsByBooking(ids, rows);
     },
   };
+}
+
+/**
+ * Requirement rows of the given bookings, ordered by booking then insertion.
+ * No ids means no query: `IN ()` is invalid SQL.
+ */
+async function fetchRequirementRows(exec, ids) {
+  if (ids.length === 0) return [];
+  const placeholders = ids.map((_, i) => `$${i + 1}`).join(', ');
+  const { rows } = await exec.query(
+    `SELECT booking_id AS "bookingId", description, allergies
+     FROM booking_requirements
+     WHERE booking_id IN (${placeholders})
+     ORDER BY booking_id, id`,
+    ids
+  );
+  return rows;
+}
+
+/**
+ * Map bookingId -> requirements. Every requested id is present (bookings without
+ * requirements get []); rows for ids that were not requested are ignored.
+ */
+function groupRequirementsByBooking(ids, rows) {
+  const byBooking = new Map(ids.map((id) => [id, []]));
+  for (const row of rows) byBooking.get(row.bookingId)?.push(toRequirement(row));
+  return byBooking;
 }
 
 /** The allergy flag is stored as 0/1 (SMALLINT); the API uses booleans. */
