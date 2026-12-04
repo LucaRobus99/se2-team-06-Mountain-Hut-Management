@@ -1,5 +1,3 @@
-import { withCatalogueMetadata } from '../utils/catalogueMetadata.js';
-
 /** MH-20 uses the authenticated session cookie, never a client-supplied owner. */
 async function request(path, options = {}) {
   let response;
@@ -36,8 +34,8 @@ export function getHike(id, signal) {
 /** Read-only catalogue; an empty array is a valid response. */
 export async function listHikeCatalogue(signal) {
   const body = await request('/api/hikes/catalogue', { signal });
-  if (!Array.isArray(body) || body.some(item => !item || !Number.isSafeInteger(item.id) || typeof item.destination !== 'string' || typeof item.routeDescription !== 'string' || !Array.isArray(item.passages) || item.passages.some(point => typeof point?.name !== 'string'))) {
+  if (!Array.isArray(body) || body.some(item => !item || !Number.isSafeInteger(item.id) || typeof item.destination !== 'string' || typeof item.departureLocation !== 'string' || typeof item.routeDescription !== 'string' || (item.estimatedDurationMin !== null && !Number.isSafeInteger(item.estimatedDurationMin)) || !Array.isArray(item.passages) || item.passages.some(point => typeof point?.name !== 'string'))) {
     throw new Error('Invalid itinerary catalogue received.');
   }
-  return body.map(withCatalogueMetadata);
+  return body;
 }

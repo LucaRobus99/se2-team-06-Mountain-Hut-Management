@@ -15,6 +15,7 @@ export function validateHike(draft, now = new Date()) {
   const errors = {};
   for (const field of ['departureLocation', 'destination', 'routeDescription']) if (!draft[field].trim()) errors[field] = 'This field is required.';
   if (draft.destination.trim().length > 100) errors.destination = 'Use at most 100 characters.';
+  if (draft.departureLocation.trim().length > 100) errors.departureLocation = 'Use at most 100 characters.';
   for (const field of ['departureDate', 'returnDate']) if (!validDate(draft[field])) errors[field] = 'Choose a valid date.';
   for (const field of ['departureTime', 'returnTime']) if (!validTime(draft[field])) errors[field] = 'Choose a valid time.';
   if (validDate(draft.departureDate) && draft.departureDate < hutDateTime(now).slice(0, 10)) errors.departureDate = 'The planned departure date cannot be in the past.';
@@ -30,11 +31,20 @@ export function hikePayload(draft) {
   const { destination, departureLocation, routeDescription, departureDate, departureTime, returnDate, returnTime, passages } = draft;
   return {
     destination: destination.trim(),
-    routeDescription: departureLocation?.trim() ? `Departure location: ${departureLocation.trim()}\n\n${routeDescription.trim()}` : routeDescription.trim(),
+    departureLocation: departureLocation.trim(),
+    routeDescription: routeDescription.trim(),
     departureAt: `${departureDate}T${departureTime}`,
     expectedReturnAt: `${returnDate}T${returnTime}`,
     passagePoints: passages.map(point => point.name.trim()),
   };
+}
+/** Catalog durations come in whole minutes: 270 → "4 hours 30 minutes"; missing → null. */
+export function formatDuration(minutes) {
+  if (!Number.isSafeInteger(minutes) || minutes <= 0) return null;
+  const unit = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return [hours && unit(hours, 'hour'), rest && unit(rest, 'minute')].filter(Boolean).join(' ');
 }
 export function readableHikeDate(date) {
   return validDate(date) ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`)) : 'Not selected';

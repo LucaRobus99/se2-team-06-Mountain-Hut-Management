@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Offcanvas } from 'react-bootstrap';
 import { listHikeCatalogue } from '../api/hikes.js';
 import { HikeIcon, HikeError } from './HikeUI.jsx';
+import { formatDuration } from '../utils/hikeValidation.js';
 
 export default function PredefinedHikeSelector({ selected, onSelect, disabled }) {
   const [expanded, setExpanded] = useState(false);
@@ -49,7 +50,7 @@ export default function PredefinedHikeSelector({ selected, onSelect, disabled })
                 <div><dt>Departure</dt><dd>{item.departureLocation || 'To be specified'}</dd></div>
                 <div><dt>Route description</dt><dd>{item.routeDescription}</dd></div>
                 <div><dt>Passage points</dt><dd>{item.passages.length ? item.passages.map(point => point.name).join(' → ') : 'None'}</dd></div>
-                <div><dt>Estimated round-trip duration</dt><dd className="eh-hike-catalogue-duration">{item.estimatedDuration ? <>Approx. {item.estimatedDuration}</> : 'Not available'}</dd></div>
+                <div><dt>Estimated round-trip duration</dt><dd className="eh-hike-catalogue-duration">{formatDuration(item.estimatedDurationMin) ? <>Approx. {formatDuration(item.estimatedDurationMin)}</> : 'Not available'}</dd></div>
               </dl>
             </div>
             <button type="button" className="eh-hike-secondary" disabled={disabled} onClick={() => choose(item)}>{selected?.id === item.id ? 'Selected' : 'Use itinerary'}</button>

@@ -26,6 +26,7 @@ export function createHikeService({ hikeDao, predefinedHikeDao, db, timeZone, no
     return {
       id: hike.id,
       destination: hike.destination,
+      departureLocation: hike.departureLocation ?? null,
       routeDescription: hike.routeDescription,
       departureDate: hike.departureAt.split('T')[0],
       departureTime: hike.departureAt.split('T')[1],
@@ -63,6 +64,7 @@ export function createHikeService({ hikeDao, predefinedHikeDao, db, timeZone, no
         return hikeDao.createHike(tx, {
           hikerId: user.id,
           destination: data.destination,
+          departureLocation: data.departureLocation,
           route: data.routeDescription,
           departureAt: data.departureAt,
           expectedReturnAt: data.expectedReturnAt,
@@ -102,8 +104,10 @@ export function createHikeService({ hikeDao, predefinedHikeDao, db, timeZone, no
       return items.map((item) => ({
         id: item.id,
         destination: item.destination,
-        routeDescription: item.routeDescription ?? item.route,
-        passages: (item.passagePoints ?? item.passage_points ?? []).map((point) => ({ name: point })),
+        departureLocation: item.departureLocation,
+        routeDescription: item.route,
+        passages: item.passagePoints.map((point) => ({ name: point })),
+        estimatedDurationMin: item.estimatedDurationMin,
       }));
     },
   };

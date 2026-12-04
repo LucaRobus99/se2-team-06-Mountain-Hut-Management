@@ -5,6 +5,7 @@ const HIKE_COLUMNS = [
   'h.id',
   'h.hiker_id',
   'h.destination',
+  'h.departure_location',
   'h.route',
   'h.passage_points',
   'h.departure_at',
@@ -20,6 +21,7 @@ function toRow(row) {
     id: row.id,
     hikerId: row.hiker_id,
     destination: row.destination,
+    departureLocation: row.departure_location ?? null,
     routeDescription: row.route,
     passagePoints: row.passage_points ?? [],
     departureAt: row.departure_at,
@@ -38,15 +40,15 @@ export function createHikeDao(db) {
   const executorOf = createExecutorOf(db);
 
   return {
-    /** Inserts a hike and returns it. `passagePoints` defaults to []. */
+    /** Inserts a hike and returns it. `passagePoints` defaults to [], `departureLocation` to null. */
     async createHike(...args) {
       const { db: exec, args: a } = executorOf(args);
-      const { hikerId, destination, route, passagePoints = [], departureAt, expectedReturnAt } = a[0];
+      const { hikerId, destination, departureLocation = null, route, passagePoints = [], departureAt, expectedReturnAt } = a[0];
       const { rows } = await exec.query(
-        `INSERT INTO hikes AS h (hiker_id, destination, route, passage_points, departure_at, expected_return_at)
-         VALUES ($1, $2, $3, $4, $5, $6)
+        `INSERT INTO hikes AS h (hiker_id, destination, departure_location, route, passage_points, departure_at, expected_return_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
          RETURNING ${HIKE_COLUMNS}`,
-        [hikerId, destination, route, passagePoints, departureAt, expectedReturnAt]
+        [hikerId, destination, departureLocation, route, passagePoints, departureAt, expectedReturnAt]
       );
       return toRow(rows[0]);
     },
