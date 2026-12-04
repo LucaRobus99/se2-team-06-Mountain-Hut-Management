@@ -14,13 +14,6 @@ export function createDb({ databaseUrl, pgliteDir, memory = false } = {}) {
   return createPgliteDb(pgliteDir);
 }
 
-/** Human-readable target for the startup log (never prints the password). */
 export function describeDb({ databaseUrl, pgliteDir }) {
-  if (!databaseUrl) return `PGlite (${pgliteDir})`;
-  try {
-    const url = new URL(databaseUrl);
-    return `PostgreSQL ${url.hostname}:${url.port || 5432}${url.pathname}`;
-  } catch {
-    return 'PostgreSQL';
-  }
+  return databaseUrl ? 'PostgreSQL (DATABASE_URL)' : `PGlite (${pgliteDir})`;
 }
