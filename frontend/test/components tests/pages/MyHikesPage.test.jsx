@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, act, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import MyHikesPage from '../../../src/pages/MyHikesPage.jsx';
@@ -59,7 +59,7 @@ describe('MyHikesPage Component Tests', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
     vi.setSystemTime(new Date('2026-12-04T12:00:00Z'));
   });
 
@@ -103,7 +103,14 @@ describe('MyHikesPage Component Tests', () => {
       '/my-hikes/confirmation/1'
     );
 
-    await user.click(screen.getByRole('button', { name: /close details/i }));
+    // Close via mobile back button
+    await user.click(screen.getByRole('button', { name: /← back to your hikes/i }));
+    expect(screen.queryByRole('region', { name: 'Hike details' })).not.toBeInTheDocument();
+
+    // Open and close by toggling the card button again
+    await user.click(screen.getByRole('button', { name: /open hike #1: seceda/i }));
+    expect(screen.getByRole('region', { name: 'Hike details' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /close hike #1: seceda/i }));
     expect(screen.queryByRole('region', { name: 'Hike details' })).not.toBeInTheDocument();
   });
 
@@ -130,6 +137,38 @@ describe('MyHikesPage Component Tests', () => {
     await user.click(screen.getByRole('button', { name: /open hike #4: sassolungo/i }));
     const detailsSection = screen.getByRole('region', { name: 'Hike details' });
     expect(detailsSection.querySelector('.eh-edit-status')).toHaveTextContent('Cancelled');
+  });
+
+  it('updates hike categorization when the periodic timer passes returnDate/returnTime', async () => {
+    listHikes.mockResolvedValueOnce([
+      {
+        id: 10,
+        destination: 'Cima Coppi',
+        departureDate: '2026-12-04',
+        departureTime: '08:00',
+        returnDate: '2026-12-04',
+        returnTime: '13:01',
+        status: 'planned',
+      },
+    ]);
+
+    render(
+      <MemoryRouter>
+        <MyHikesPage />
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText(/cima coppi · 08:00/i)).toBeInTheDocument();
+    const upcomingBtn = screen.getByRole('button', { name: /upcoming/i });
+    const pastBtn = screen.getByRole('button', { name: /past/i });
+    expect(within(upcomingBtn).getByText('1')).toBeInTheDocument();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60000);
+    });
+
+    expect(within(upcomingBtn).getByText('0')).toBeInTheDocument();
+    expect(within(pastBtn).getByText('1')).toBeInTheDocument();
   });
 
   it('displays confirmation note when navigated with registered state and handles empty tabs', async () => {

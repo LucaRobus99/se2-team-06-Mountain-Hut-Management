@@ -155,7 +155,15 @@ describe('RegisterHikePage Component Tests', () => {
     expect(screen.getByText(/since you have customized the route/i)).toBeInTheDocument();
   });
 
-  it('submits a valid hike and navigates to confirmation page with saved id', async () => {
+  it('shows busy state during submission, submits a valid hike, and navigates to confirmation page', async () => {
+    let resolveRegister;
+    registerHike.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveRegister = resolve;
+        })
+    );
+
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
 
     render(
@@ -177,6 +185,11 @@ describe('RegisterHikePage Component Tests', () => {
     expect(submitBtn).not.toBeDisabled();
 
     await user.click(submitBtn);
+
+    expect(screen.getByRole('button', { name: /registering…/i })).toBeDisabled();
+    expect(screen.getByRole('link', { name: /cancel/i })).toHaveAttribute('aria-disabled', 'true');
+
+    resolveRegister({ id: 42 });
 
     await waitFor(() => {
       expect(registerHike).toHaveBeenCalledWith(
@@ -242,12 +255,7 @@ describe('RegisterHikePage Component Tests', () => {
     expect(screen.getByRole('button', { name: /register hike/i })).toBeDisabled();
   });
 
-  it('displays server error message, field errors, and reloads hikes on 409 conflict', async () => {
-    const conflictErr = new Error('Hike time conflict');
-    conflictErr.status = 409;
-    conflictErr.details = [{ field: 'destination', message: 'Destination already booked' }];
-    registerHike.mockRejectedValueOnce(conflictErr);
-
+  it('displays validation prompt on invalid submit, server field errors on 409, and clears error on edit', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
 
     render(
@@ -257,6 +265,17 @@ describe('RegisterHikePage Component Tests', () => {
     );
 
     await waitFor(() => expect(listHikes).toHaveBeenCalledTimes(1));
+
+    const form = document.querySelector('form');
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+
+    expect(await screen.findByText('Please correct the highlighted fields.')).toBeInTheDocument();
+
+    const conflictErr = new Error('Hike time conflict');
+    conflictErr.status = 409;
+    conflictErr.details = [{ field: 'destination', message: 'Destination already booked' }];
+    registerHike.mockRejectedValueOnce(conflictErr);
+
     await fillValidForm(user);
     await user.click(screen.getByRole('button', { name: /register hike/i }));
 
@@ -265,5 +284,8 @@ describe('RegisterHikePage Component Tests', () => {
     expect(alerts.some((el) => el.textContent?.includes('Destination already booked'))).toBe(true);
 
     await waitFor(() => expect(listHikes).toHaveBeenCalledTimes(2));
+
+    await user.type(screen.getByLabelText(/^destination/i), ' Updated');
+    expect(screen.queryByText('Destination already booked')).not.toBeInTheDocument();
   });
 });
