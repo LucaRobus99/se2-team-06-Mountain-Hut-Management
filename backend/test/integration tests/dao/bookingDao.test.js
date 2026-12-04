@@ -7,13 +7,11 @@ describe('BookingDao - Integration Tests', () => {
   let bookingDao;
 
   beforeEach(() => {
-    // Initialize a clean test database (PostgreSQL) with schema and seed data
     db = createTestDb();
     bookingDao = createBookingDao(db);
   });
 
   afterEach(async () => {
-    // Close the database connection after each test
     await db.close();
   });
 
@@ -21,7 +19,7 @@ describe('BookingDao - Integration Tests', () => {
     it('should successfully create a new booking and retrieve it by ID with joined slot and meal details', async () => {
       const newBooking = {
         slotId: 1,
-        hikerId: 3, // Hanna Hiker from seed
+        hikerId: 3,
         createdBy: null,
         contactName: 'Hanna Hiker',
         email: 'hiker@hut.test',
@@ -33,7 +31,6 @@ describe('BookingDao - Integration Tests', () => {
       expect(bookingId).toBeDefined();
       expect(typeof bookingId).toBe('number');
 
-      // Retrieve the created booking and verify fields and joins matching the DAO query
       const retrieved = await bookingDao.findById(bookingId);
       expect(retrieved).toBeDefined();
       expect(retrieved).not.toBeNull();
@@ -51,11 +48,27 @@ describe('BookingDao - Integration Tests', () => {
       expect(retrieved.meal).toBe('breakfast');
     });
 
+    it('should default omitted optional fields to null on create', async () => {
+      const bookingId = await bookingDao.create({
+        slotId: 1,
+        hikerId: 3,
+        contactName: 'Minimal Hiker',
+        partySize: 1,
+      });
+
+      const retrieved = await bookingDao.findById(bookingId);
+      expect(retrieved.hiker_id).toBe(3);
+      expect(retrieved.created_by).toBeNull();
+      expect(retrieved.contact_name).toBe('Minimal Hiker');
+      expect(retrieved.email).toBeNull();
+      expect(retrieved.phone).toBeNull();
+    });
+
     it('should successfully create a booking created by staff (createdBy set)', async () => {
       const staffBooking = {
         slotId: 2,
         hikerId: null,
-        createdBy: 1, // Staff ID from seed
+        createdBy: 1,
         contactName: 'Guest Visitor',
         email: 'guest@hut.test',
         phone: '9876543210',
@@ -102,11 +115,30 @@ describe('BookingDao - Integration Tests', () => {
       });
       expect(secondId).toBeGreaterThan(firstId);
     });
+
+    it('should support passing an explicit executor (transaction client)', async () => {
+      let createdId;
+      await db.transaction(async (tx) => {
+        createdId = await bookingDao.create(tx, {
+          slotId: 1,
+          hikerId: 3,
+          contactName: 'Tx Hiker',
+          partySize: 2,
+        });
+        await bookingDao.insertSeats(tx, createdId, [{ tableId: 1, seats: 2 }]);
+      });
+
+      const found = await bookingDao.findById(createdId);
+      expect(found).not.toBeNull();
+      expect(found.contact_name).toBe('Tx Hiker');
+
+      const seats = await bookingDao.getSeatAssignments(createdId);
+      expect(seats).toEqual([{ tableId: 1, tableLabel: 'T1', seats: 2 }]);
+    });
   });
 
   describe('insertSeats, getSeatAssignments and deleteSeats', () => {
     it('should insert seat assignments for a booking and retrieve them correctly ordered', async () => {
-      // Create a parent booking first
       const bookingId = await bookingDao.create({
         slotId: 2,
         hikerId: 3,
@@ -122,7 +154,6 @@ describe('BookingDao - Integration Tests', () => {
 
       await bookingDao.insertSeats(bookingId, assignments);
 
-      // Retrieve seat assignments and verify table labels and seat counts
       const retrievedSeats = await bookingDao.getSeatAssignments(bookingId);
       expect(retrievedSeats).toBeInstanceOf(Array);
       expect(retrievedSeats.length).toBe(2);
@@ -234,7 +265,6 @@ describe('BookingDao - Integration Tests', () => {
 
   describe('findConfirmedByHikerAndSlot', () => {
     it('should find a confirmed booking for a specific hiker and slot', async () => {
-      // Create a confirmed booking
       const bookingId = await bookingDao.create({
         slotId: 4,
         hikerId: 3,
@@ -249,9 +279,17 @@ describe('BookingDao - Integration Tests', () => {
       expect(found.id).toBe(bookingId);
     });
 
-    it('should return null if no confirmed booking exists for that hiker and slot combination', async () => {
-      const found = await bookingDao.findConfirmedByHikerAndSlot(3, 99);
-      expect(found).toBeNull();
+    it('should return null when booking is cancelled or does not exist for hiker and slot', async () => {
+      const bookingId = await bookingDao.create({
+        slotId: 4,
+        hikerId: 3,
+        contactName: 'Hanna Hiker',
+        partySize: 2,
+      });
+      await bookingDao.cancelIfConfirmed(bookingId);
+
+      await expect(bookingDao.findConfirmedByHikerAndSlot(3, 4)).resolves.toBeNull();
+      await expect(bookingDao.findConfirmedByHikerAndSlot(3, 99)).resolves.toBeNull();
     });
   });
 
@@ -267,7 +305,6 @@ describe('BookingDao - Integration Tests', () => {
       expect(reqs.length).toBe(1);
       expect(reqs[0]).toMatchObject({ description: 'Peanut allergy', allergies: true });
 
-      // Replace existing requirements with a new entry
       await bookingDao.replaceRequirements(bookingId, [
         { description: 'Gluten free', allergies: false },
       ]);
@@ -338,14 +375,11 @@ describe('BookingDao - Integration Tests', () => {
         partySize: 2,
       });
 
-      // First cancellation succeeds
       await bookingDao.cancelIfConfirmed(bookingId);
 
-      // Second cancellation fails because the booking is no longer 'confirmed'
       const successAgain = await bookingDao.cancelIfConfirmed(bookingId);
       expect(successAgain).toBe(false);
 
-      // Non-existent booking ID returns false
       const successNonExistent = await bookingDao.cancelIfConfirmed(9999);
       expect(successNonExistent).toBe(false);
     });

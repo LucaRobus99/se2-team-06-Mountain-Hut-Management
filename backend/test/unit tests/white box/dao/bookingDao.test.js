@@ -204,6 +204,7 @@ describe('bookingDao - White-Box Tests', () => {
       await dao.replaceRequirements(tx, 30, [{ description: 'Lactose free', allergies: true }]);
 
       expect(tx.query).toHaveBeenCalledTimes(2);
+      expect(db.query).not.toHaveBeenCalled();
       expect(tx.query.mock.calls[0][0]).toContain('DELETE FROM booking_requirements WHERE booking_id = $1');
       expect(tx.query.mock.calls[0][1]).toEqual([30]);
       expect(tx.query.mock.calls[1][0]).toContain('INSERT INTO booking_requirements');
@@ -216,6 +217,7 @@ describe('bookingDao - White-Box Tests', () => {
       await dao.replaceRequirements(tx, 30, []);
 
       expect(tx.query).toHaveBeenCalledTimes(1);
+      expect(db.query).not.toHaveBeenCalled();
       expect(tx.query.mock.calls[0][0]).toContain('DELETE FROM booking_requirements WHERE booking_id = $1');
       expect(tx.query.mock.calls[0][1]).toEqual([30]);
     });
@@ -268,6 +270,18 @@ describe('bookingDao - White-Box Tests', () => {
       expect(result.get(1)).toEqual([]);
       expect(result.has(999)).toBe(false);
     });
+
+    it('should use the transaction executor in getRequirementsByBookingIds when passed first', async () => {
+      tx.query.mockResolvedValue({
+        rows: [{ bookingId: 1, description: 'Tx req', allergies: 0 }],
+      });
+
+      const result = await dao.getRequirementsByBookingIds(tx, [1]);
+
+      expect(result.get(1)).toEqual([{ description: 'Tx req', allergies: false }]);
+      expect(tx.query).toHaveBeenCalledTimes(1);
+      expect(db.query).not.toHaveBeenCalled();
+    });
   });
 
   describe('cancelIfConfirmed', () => {
@@ -289,6 +303,14 @@ describe('bookingDao - White-Box Tests', () => {
       const success = await dao.cancelIfConfirmed(12);
 
       expect(success).toBe(false);
+    });
+
+    it('should use the transaction executor in cancelIfConfirmed when passed first', async () => {
+      tx.query.mockResolvedValue({ rowCount: 1 });
+
+      await expect(dao.cancelIfConfirmed(tx, 12)).resolves.toBe(true);
+      expect(tx.query).toHaveBeenCalledTimes(1);
+      expect(db.query).not.toHaveBeenCalled();
     });
   });
 });
