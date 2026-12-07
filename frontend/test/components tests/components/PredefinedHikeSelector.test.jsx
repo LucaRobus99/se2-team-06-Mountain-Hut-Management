@@ -81,16 +81,16 @@ describe('PredefinedHikeSelector', () => {
       expect(screen.getByText('Bivacco Giordano')).toBeInTheDocument();
     });
 
-    expect(screen.getByText('Pravatch')).toBeInTheDocument();
+    expect(screen.getByText('All suggested hikes start and end at Edelweiss Hut.')).toBeInTheDocument();
+    expect(screen.queryByText('Pravatch')).not.toBeInTheDocument();
     expect(screen.getByText('Colle del Nivolet → Alpe Lavassey')).toBeInTheDocument();
     expect(screen.getByText(/Approx\./)).toBeInTheDocument();
 
-    expect(screen.getByText('To be specified')).toBeInTheDocument();
     expect(screen.getByText('None')).toBeInTheDocument();
     expect(screen.getByText('Not available')).toBeInTheDocument();
   });
 
-  it('filters itineraries by destination, departure, description, or passage point', async () => {
+  it('filters itineraries by destination, description, or passage point', async () => {
     listHikeCatalogue.mockResolvedValueOnce(sampleHikes);
 
     render(<PredefinedHikeSelector selected={null} onSelect={vi.fn()} />);
@@ -127,7 +127,7 @@ describe('PredefinedHikeSelector', () => {
     await userEvent.click(useButtons[0]);
 
     expect(onSelect).toHaveBeenCalledTimes(1);
-    expect(onSelect).toHaveBeenCalledWith(sampleHikes[0]);
+    expect(onSelect).toHaveBeenCalledWith({ ...sampleHikes[0], departureLocation: 'Edelweiss Hut' });
   });
 
   it('renders selected itinerary summary, highlights selected card, and supports returning to custom route', async () => {

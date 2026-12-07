@@ -212,7 +212,7 @@ describe('SlotMenuAssignments & SlotMenuSummary - Component Tests', () => {
         />
       );
 
-      expect(await screen.findByText('Modified version')).toBeInTheDocument();
+      expect(await screen.findByText('Customized for this slot')).toBeInTheDocument();
 
       await user.click(screen.getByRole('button', { name: 'Edit' }));
       expect(screen.getByText('Editing:Alpine Stew')).toBeInTheDocument();
@@ -230,6 +230,9 @@ describe('SlotMenuAssignments & SlotMenuSummary - Component Tests', () => {
 
       await user.click(screen.getByRole('button', { name: 'Remove' }));
       expect(screen.getByText('Remove menu?')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(menusApi.deleteSlotMenu).not.toHaveBeenCalled();
+      await user.click(screen.getByRole('button', { name: 'Remove' }));
       await user.click(screen.getByRole('button', { name: 'Confirm' }));
 
       await waitFor(() => {
@@ -267,7 +270,7 @@ describe('SlotMenuAssignments & SlotMenuSummary - Component Tests', () => {
       await user.click(within(stewCard).getByRole('button', { name: '+ Add' }));
       await user.click(screen.getByRole('button', { name: 'Customize' }));
       await user.click(screen.getByRole('button', { name: 'Save Editor' }));
-      expect(screen.getByText('Customized')).toBeInTheDocument();
+      expect(screen.getByText('Customized for this slot')).toBeInTheDocument();
 
       // Create a brand new custom menu via editor
       await user.click(screen.getByRole('button', { name: '+ Create menu' }));
@@ -390,13 +393,15 @@ describe('SlotMenuAssignments & SlotMenuSummary - Component Tests', () => {
 
       expect(await screen.findByText('MENUS · 2')).toBeInTheDocument();
       expect(screen.getByText(/Polenta/)).toBeInTheDocument();
-      expect(screen.getByText(/· Modified/)).toBeInTheDocument();
+      expect(screen.getByText(/· Customized/)).toBeInTheDocument();
       expect(screen.getByText('Salad')).toBeInTheDocument();
 
-      const actionBtn = screen.getByRole('button', { name: 'Edit menus →' });
+      const actionBtn = screen.getByRole('button', { name: 'Manage menus →' });
       expect(actionBtn).toBeEnabled();
       await user.click(actionBtn);
       expect(onOpen).toHaveBeenCalledWith(sampleSlot);
+      expect(screen.queryByRole('button', { name: /Edit Polenta|Remove Salad/ })).not.toBeInTheDocument();
+      expect(onOpen).toHaveBeenCalledTimes(1);
     });
 
     it('renders read-only label when editable is false and shows error message on failure', async () => {

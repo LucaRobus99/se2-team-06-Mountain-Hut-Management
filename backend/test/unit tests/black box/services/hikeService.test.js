@@ -111,13 +111,21 @@ describe('hikeService - Black-Box Tests', () => {
     await expect(service.getHike({}, 1)).rejects.toBeInstanceOf(UnauthorizedError);
   });
 
+  it('uses the hut as departure when the client omits the location', async () => {
+    const payload = makeHikePayload();
+    delete payload.departureLocation;
+    const saved = await service.registerHike(hikerA, payload);
+    expect(saved.departureLocation).toBe('Edelweiss Hut');
+    await expect(service.getHike(hikerA, saved.id)).resolves.toMatchObject({ departureLocation: 'Edelweiss Hut' });
+  });
+
   it('registers a planned hike, formats response fields, and lists hikes newest first', async () => {
     const first = await service.registerHike(hikerA, makeHikePayload());
 
     expect(first).toEqual({
       id: first.id,
       destination: 'Rifugio Gastaldi',
-      departureLocation: 'Balme',
+      departureLocation: 'Edelweiss Hut',
       routeDescription: 'Sentiero 215',
       departureDate: '2027-07-01',
       departureTime: '08:00',
@@ -224,7 +232,7 @@ describe('hikeService - Black-Box Tests', () => {
       {
         id: 'pre-1',
         destination: 'Rifugio Levi Molinari',
-        departureLocation: 'Malciaussia',
+        departureLocation: 'Edelweiss Hut',
         routeDescription: 'Sentiero 215',
         passages: [{ name: 'Colle della Dieta' }],
         estimatedDurationMin: 240,

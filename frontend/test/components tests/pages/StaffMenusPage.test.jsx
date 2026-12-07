@@ -156,6 +156,22 @@ describe('StaffMenusPage - Component Tests', () => {
     expect(screen.getByRole('heading', { name: /no matching menus/i })).toBeInTheDocument();
   });
 
+  it('closes and reopens both operation cards', async () => {
+    const user = userEvent.setup();
+    render(<StaffMenusPage />);
+    const create = screen.getByRole('button', { name: /create a menu/i });
+    const library = screen.getByRole('button', { name: /menu library/i });
+    await user.click(create);
+    expect(create).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByTestId('menu-editor-create')).not.toBeInTheDocument();
+    await user.click(library);
+    expect(await screen.findByText('Alpine Lunch')).toBeInTheDocument();
+    await user.click(library);
+    expect(screen.queryByRole('heading', { name: /your menu library/i })).not.toBeInTheDocument();
+    await user.click(create);
+    expect(screen.getByTestId('menu-editor-create')).toBeInTheDocument();
+  });
+
   it('shows error alert with retry button when loading menus fails', async () => {
     listMenus
       .mockRejectedValueOnce(new Error('Failed to fetch menus'))

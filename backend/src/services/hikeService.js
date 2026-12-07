@@ -4,6 +4,8 @@ import { validateHikeInput } from './hikeValidation.js';
 import { isInPast } from '../utils/hutTime.js';
 import { EXPECTED, invalid, invalidFields, parsePositiveInt } from '../utils/validation.js';
 
+const HUT_NAME = 'Edelweiss Hut';
+
 /**
  * MH-20: planned-hike registrations, one hiker at a time.
  *
@@ -64,7 +66,8 @@ export function createHikeService({ hikeDao, predefinedHikeDao, db, timeZone, no
         return hikeDao.createHike(tx, {
           hikerId: user.id,
           destination: data.destination,
-          departureLocation: data.departureLocation,
+          // New registrations always start at the hut, even for legacy clients.
+          departureLocation: HUT_NAME,
           route: data.routeDescription,
           departureAt: data.departureAt,
           expectedReturnAt: data.expectedReturnAt,
@@ -104,7 +107,7 @@ export function createHikeService({ hikeDao, predefinedHikeDao, db, timeZone, no
       return items.map((item) => ({
         id: item.id,
         destination: item.destination,
-        departureLocation: item.departureLocation,
+        departureLocation: HUT_NAME,
         routeDescription: item.route,
         passages: item.passagePoints.map((point) => ({ name: point })),
         estimatedDurationMin: item.estimatedDurationMin,

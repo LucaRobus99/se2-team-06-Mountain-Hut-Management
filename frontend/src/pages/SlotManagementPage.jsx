@@ -35,7 +35,7 @@ function Field({ id, label, hint, error, children }) {
   );
 }
 
-function DailySlotManagement() {
+function DailySlotManagement({ operation, dailyOpened, operations, weeklyPanel, weeklyRevision }) {
   const [viewDate, setViewDate] = useState(todayInHut);
   const [slots, setSlots] = useState([]);
   const [loadingSlots, setLoadingSlots] = useState(false);
@@ -81,10 +81,13 @@ function DailySlotManagement() {
   const [menuRevision, setMenuRevision] = useState(0);
   const successRef = useRef(null);
   const scheduleRef = useRef(null);
+  const menuPanelRef = useRef(null);
+  useEffect(() => { if (menuTarget) menuPanelRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }); }, [menuTarget]);
   const [formError, setFormError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
 
   useEffect(() => {
+    if (!dailyOpened) return;
     let active = true;
     setLoadingCatalog(true);
     setCatalogError('');
@@ -93,7 +96,7 @@ function DailySlotManagement() {
     }).catch(error => { if (active) setCatalogError(error.message); })
       .finally(() => { if (active) setLoadingCatalog(false); });
     return () => { active = false; };
-  }, [refresh]);
+  }, [refresh, dailyOpened]);
 
   useEffect(() => {
     if (!viewDate) { setSlots([]); return; }
@@ -105,7 +108,7 @@ function DailySlotManagement() {
     }).catch((error) => { if (active) setListError(error.message); })
       .finally(() => { if (active) setLoadingSlots(false); });
     return () => { active = false; };
-  }, [viewDate, refresh]);
+  }, [viewDate, refresh, weeklyRevision]);
 
   useEffect(() => {
     if (mode !== 'copy' || !sourceDate) return;
@@ -244,7 +247,7 @@ function DailySlotManagement() {
       try {
         for (const menu of pendingSlot.menus) { await addSlotMenu(result.id, menu.payload); savedCount++; }
       } catch (error) {
-        setAssignmentWarning(`Slot created. ${savedCount} of ${pendingSlot.menus.length} menus assigned. ${error.message} Open Edit menus in the schedule to finish assigning the remaining menus.`);
+        setAssignmentWarning(`Slot created. ${savedCount} of ${pendingSlot.menus.length} menus assigned. ${error.message} Open Manage menus in the schedule to finish assigning the remaining menus.`);
         setMenuTarget({ slot: result, created: false, remaining: pendingSlot.menus.slice(savedCount) });
       }
       setConfirmOpen(false);
@@ -275,12 +278,10 @@ function DailySlotManagement() {
 
   return (
     <div className="staff-page staff-daily-slot-content">
-      {menuTarget && <SlotMenuAssignments key={menuTarget.slot.id} slot={menuTarget.slot} created={menuTarget.created} initialPending={menuTarget.remaining} initialError={menuTarget.remaining ? assignmentWarning : undefined} onChanged={()=>setMenuRevision(n=>n+1)} onClose={()=>{setMenuTarget(null);setMenuRevision(n=>n+1);}}/>}
-      <div hidden={Boolean(menuTarget)} className="staff-menu-daily-wrapper">
       {assignmentWarning && <Alert variant="warning" dismissible onClose={()=>setAssignmentWarning('')}>{assignmentWarning}</Alert>}
       <section className="staff-panel" ref={scheduleRef}>
-        <div className="staff-panel-heading"><div><h2>Daily schedule</h2><p>Check existing slots before creating a new one. Scroll horizontally to explore all services.</p></div>
-          <div className="staff-inline-date"><label htmlFor="staff-view-date">Date</label><StaffDatePicker id="staff-view-date" value={viewDate} onChange={setViewDate} ariaLabel="Choose schedule date" /></div>
+        <div className="staff-panel-heading"><div><h2>Daily schedule</h2><p>View the day’s services and manage their menus. Scroll horizontally to explore all slots.</p></div>
+          <div className="staff-inline-date"><label htmlFor="staff-view-date">Date</label><StaffDatePicker id="staff-view-date" value={viewDate} onChange={setViewDate} disabled={Boolean(menuTarget)} ariaLabel="Choose schedule date" /></div>
         </div>
         {listError && <Alert variant="danger" role="alert">{listError}</Alert>}
         {loadingSlots ? <p className="staff-muted" role="status"><Spinner animation="border" size="sm" as="span" /> Loading schedule…</p>
@@ -293,11 +294,15 @@ function DailySlotManagement() {
               <div className="staff-slot-tables">{slot.tables.length ? slot.tables.map((t) => (
                 <span key={t.tableId}>{t.tableIdentifier}: {t.seats}</span>
               )) : <em>No tables assigned · 0 seats available</em>}</div>
-              <SlotMenuSummary slot={slot} revision={menuRevision} onOpen={s=>setMenuTarget({slot:s,created:false})}/>
+              <SlotMenuSummary slot={slot} revision={menuRevision} disabled={Boolean(menuTarget)} onOpen={s=>setMenuTarget({slot:s,created:false})}/>
             </article>
           ))}</div> : <div className="staff-empty"><h3>No slots for this date</h3><p>Create one below to set up a new service.</p></div>}
       </section>
 
+      {menuTarget && <div ref={menuPanelRef} className="staff-menu-target"><SlotMenuAssignments key={menuTarget.slot.id} slot={menuTarget.slot} created={menuTarget.created} initialPending={menuTarget.remaining} initialError={menuTarget.remaining ? assignmentWarning : undefined} onChanged={()=>setMenuRevision(n=>n+1)} onClose={()=>{setMenuTarget(null);setMenuRevision(n=>n+1);scheduleRef.current?.scrollIntoView?.({behavior:"smooth",block:"start"});}}/></div>}
+      {operations}
+      <div className="staff-slot-operation-detail" id="staff-operation-daily" hidden={operation !== 'daily'}>
+      {dailyOpened && <div className="staff-menu-daily-wrapper">
       <section className="staff-panel staff-create-panel" aria-labelledby="staff-create-title">
         <div className="staff-panel-heading"><h2 id="staff-create-title">Create a slot</h2></div>
         {createdSlot && (
@@ -426,14 +431,16 @@ function DailySlotManagement() {
         </Modal.Footer>
       </Modal>
 
+      </div>}
       </div>
+      {weeklyPanel}
       <SlotConfirmModal show={confirmOpen} summary={pendingSlot?.summary} onCancel={() => setConfirmOpen(false)} onConfirm={handleConfirm} busy={saving} />
     </div>
   );
 }
 
 const OPERATIONS = [
-  { id: 'daily', title: 'Create a new slot', description: 'View the daily schedule and configure a new service slot.' },
+  { id: 'daily', title: 'Create a new slot', description: 'Configure a new service slot.' },
   { id: 'weekly', title: 'Repeat weekly schedule', description: 'Reuse an entire week of service slots in another week.' },
 ];
 
@@ -441,6 +448,7 @@ export default function SlotManagementPage() {
   const [operation, setOperation] = useState(null);
   const [dailyOpened, setDailyOpened] = useState(false);
   const [weeklyOpened, setWeeklyOpened] = useState(false);
+  const [weeklyRevision, setWeeklyRevision] = useState(0);
 
   function toggleOperation(id) {
     if (id === 'daily') setDailyOpened(true);
@@ -455,7 +463,8 @@ export default function SlotManagementPage() {
           <p>Choose an operation to manage your hut’s service schedule.</p></div>
       </div>
       <div className={`staff-slot-workspace ${operation ? 'has-operation' : ''}`}>
-        <div className="staff-slot-operations" aria-label="Slot management operations">
+        <DailySlotManagement operation={operation} dailyOpened={dailyOpened} weeklyRevision={weeklyRevision}
+          operations={<div className="staff-slot-operations" aria-label="Slot management operations">
           {OPERATIONS.map(item => (
             <button key={item.id} type="button" className={`staff-operation-card ${operation === item.id ? 'is-selected' : ''}`}
               aria-expanded={operation === item.id} aria-controls={`staff-operation-${item.id}`} onClick={() => toggleOperation(item.id)}>
@@ -470,11 +479,9 @@ export default function SlotManagementPage() {
               <span className="staff-operation-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="m9 5 7 7-7 7" strokeLinecap="round" strokeLinejoin="round"/></svg></span>
             </button>
           ))}
-        </div>
-        <div className="staff-slot-operation-detail" hidden={!operation}>
-          <div id="staff-operation-daily" hidden={operation !== 'daily'}>{dailyOpened && <DailySlotManagement />}</div>
-          <div id="staff-operation-weekly" hidden={operation !== 'weekly'}>{weeklyOpened && <WeeklySchedulePanel active={operation === 'weekly'} />}</div>
-        </div>
+        </div>}
+          weeklyPanel={<div className="staff-slot-operation-detail" id="staff-operation-weekly" hidden={operation !== 'weekly'}>{weeklyOpened && <WeeklySchedulePanel active={operation === 'weekly'} onCopied={() => setWeeklyRevision(n => n + 1)} />}</div>}
+        />
       </div>
     </div>
   );

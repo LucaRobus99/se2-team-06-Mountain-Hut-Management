@@ -1,4 +1,4 @@
-import { NotFoundError, UnprocessableEntityError } from '../errors/AppError.js';
+import { ConflictError, NotFoundError, UnprocessableEntityError } from '../errors/AppError.js';
 import { validateMenuInput } from './menuValidation.js';
 import { MEAL_TYPES } from './menuService.js';
 import { isInPast } from '../utils/hutTime.js';
@@ -98,7 +98,7 @@ export function createSlotMenuService({ slotMenuDao, menuService, db, timeZone, 
   /**
    * Marks a copy that differs from the library template it came from
    * (`variant: true`), so staff can tell a customized copy apart. The link is
-   * the template id: names are free text and may repeat.
+   * the template id. Copies in different slots may share the same name.
    */
   async function describeCopies(rows, mealId) {
     if (!rows.length) return [];
@@ -108,6 +108,14 @@ export function createSlotMenuService({ slotMenuDao, menuService, db, timeZone, 
       const variant = Boolean(source && (source.content !== row.content || source.name !== row.name));
       return { ...toPublicMenu(row), ...(variant ? { variant: true } : {}) };
     });
+  }
+
+  async function ensureUniqueSlotName(tx, slotId, name, exceptId) {
+    const key = name.trim().toLowerCase();
+    const menus = await slotMenuDao.listBySlot(tx, slotId);
+    if (menus.some(menu => menu.id !== exceptId && menu.name.trim().toLowerCase() === key)) {
+      throw new ConflictError('A menu with this name is already assigned to this slot.', 'SLOT_MENU_CONFLICT');
+    }
   }
 
   async function findSlotWithMenus(slotIdRaw) {
@@ -199,6 +207,7 @@ export function createSlotMenuService({ slotMenuDao, menuService, db, timeZone, 
         }
 
         const validated = validateMenuInput({ name, content });
+        await ensureUniqueSlotName(tx, slotId, validated.name);
         if (body.saveAsTemplate) {
           const saved = await menuService.saveAsTemplate(tx, { mealId: slot.mealId, ...validated });
           sourceMenuId = saved.id;
@@ -223,11 +232,12 @@ export function createSlotMenuService({ slotMenuDao, menuService, db, timeZone, 
         const name = validated.name ?? current.name;
         const content = validated.content ?? current.content;
 
+        await ensureUniqueSlotName(tx, slotId, name, slotMenuId);
+        // Validate the reusable name before updating the assigned copy.
+        const saved = body.saveAsTemplate
+          ? await menuService.saveAsTemplate(tx, { mealId: slot.mealId, name, content }) : null;
         let updated = await slotMenuDao.update(tx, slotMenuId, { name, content });
-        if (body.saveAsTemplate) {
-          const saved = await menuService.saveAsTemplate(tx, { mealId: slot.mealId, name, content });
-          updated = await slotMenuDao.setSource(tx, slotMenuId, saved.id);
-        }
+        if (saved) updated = await slotMenuDao.setSource(tx, slotMenuId, saved.id);
         return toPublicMenu(updated);
       });
     },

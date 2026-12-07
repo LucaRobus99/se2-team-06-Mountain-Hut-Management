@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Alert, Modal } from 'react-bootstrap';
 import StaffSelect from './StaffSelect.jsx';
 import MenuContent from './MenuContent.jsx';
-import { createMenu, updateMenu } from '../api/menus.js';
+import { createMenu, updateMenu, listMenus } from '../api/menus.js';
 import { mealLabel } from '../api/slots.js';
 import { menuToHtml, htmlToMenuText } from '../utils/menuContent.js';
 import '../styles/staff-menus.css';
@@ -37,7 +37,7 @@ const menuExample = `// Add a course heading, list the dishes and leave a blank 
 - Apple strudel
   - *Served warm with vanilla cream*`;
 
-export function StaffMenuEditor({ initial = null, fixedMeal = null, onSave, onCancel, slotScoped = false, draft = false, drawer = false, validateInput }) {
+export function StaffMenuEditor({ initial = null, fixedMeal = null, onSave, onCancel, slotScoped = false, draft = false, drawer = false, validateInput, onBusyChange }) {
   const [name, setName] = useState(initial?.name || '');
   const [meal, setMeal] = useState(fixedMeal || initial?.meal || '');
   const [text, setText] = useState(initial ? htmlToMenuText(initial.content) : '');
@@ -47,7 +47,7 @@ export function StaffMenuEditor({ initial = null, fixedMeal = null, onSave, onCa
   const [saved, setSaved] = useState('');
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [saveAsTemplate, setSaveAsTemplate] = useState(false);
+  const [saveAsTemplate, setSaveAsTemplate] = useState(Boolean(initial?.saveAsTemplate));
   const lock = useRef(false);
   const editor = useRef(null);
   const html = menuToHtml(text);
@@ -75,13 +75,21 @@ export function StaffMenuEditor({ initial = null, fixedMeal = null, onSave, onCa
     if (!name.trim() || !meal || !text.trim() || !html) { setError('Enter a menu name, select a meal and write the menu content.'); return; }
     try {
       if (slotScoped) validateInput?.({ name:name.trim(), content:html, saveAsTemplate });
+      else {
+        lock.current = true; setBusy(true); onBusyChange?.(true);
+        const existing = await listMenus();
+        if (existing.some(m => m.id !== initial?.id && m.name.trim().toLowerCase() === name.trim().toLowerCase())) {
+          throw new Error('A reusable menu with this name already exists. Choose a different name.');
+        }
+      }
     } catch (err) { setError(err.message); return; }
+    finally { lock.current = false; setBusy(false); onBusyChange?.(false); }
     if (draft) { await save(); return; }
     setConfirm(true);
   }
   async function save() {
     if (lock.current) return;
-    lock.current = true; setBusy(true); setError('');
+    lock.current = true; setBusy(true); onBusyChange?.(true); setError('');
     try {
       const input = { name: name.trim(), content: html };
       const result = onSave ? await onSave({ ...input, ...(slotScoped ? { saveAsTemplate } : { meal }) }) : initial ? await updateMenu(initial.id, input) : await createMenu({ ...input, meal });
@@ -89,7 +97,7 @@ export function StaffMenuEditor({ initial = null, fixedMeal = null, onSave, onCa
       setConfirm(false); if (!initial && !fixedMeal) { setName(''); setMeal(''); setText(''); }
     } catch (err) {
       setError([err.message, ...(err.details || []).map(d => d.message).filter(Boolean)].join(' '));
-    } finally { lock.current = false; setBusy(false); }
+    } finally { lock.current = false; setBusy(false); onBusyChange?.(false); }
   }
   return <div className={`staff-menu-editor-host ${slotScoped ? 'is-slot-editor' : ''} ${drawer ? 'is-drawer-editor' : ''}`}>
     <section className="staff-panel">
@@ -135,7 +143,7 @@ export function StaffMenuEditor({ initial = null, fixedMeal = null, onSave, onCa
     <Modal show={confirm} onHide={() => !busy && setConfirm(false)} centered scrollable backdrop="static" keyboard={!busy} dialogClassName="staff-confirm-modal eh-dialog" backdropClassName="eh-cancel-backdrop" aria-labelledby="menu-confirm-title">
       <Modal.Header closeButton={!busy}><div><p className="eh-dialog-eyebrow">Service planning</p><Modal.Title as="h2" id="menu-confirm-title">{initial ? "Confirm menu changes" : "Confirm new menu"}</Modal.Title></div></Modal.Header>
       <Modal.Body><p className="staff-confirm-intro">{slotScoped ? "Save this independent menu for the selected service." : "Save this menu to the reusable menu library."}</p><dl className="staff-confirm-details"><div><dt>Menu name</dt><dd>{name}</dd></div><div><dt>Meal</dt><dd>{mealLabel(meal)}</dd></div></dl><MenuContent content={html}/>{error && <Alert variant="danger" className="mt-3">{error}</Alert>}</Modal.Body>
-      <Modal.Footer><button type="button" className="staff-outline-button" disabled={busy} onClick={() => setConfirm(false)}>Cancel</button><button type="button" className="staff-primary-button" disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Confirm'}</button></Modal.Footer>
+      <Modal.Footer><button type="button" className="staff-outline-button" disabled={busy} onClick={() => {setConfirm(false);setError('');}}>Cancel</button><button type="button" className="staff-primary-button" disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Confirm'}</button></Modal.Footer>
     </Modal>
   </div>;
 }

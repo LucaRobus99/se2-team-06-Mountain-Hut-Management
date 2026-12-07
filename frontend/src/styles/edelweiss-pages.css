@@ -958,3 +958,13 @@
   .eh-selection-summary { align-items: stretch; }
   .eh-selection-summary .eh-button { width: 100%; justify-content: center; }
 }
+
+/* Desktop Find us: align the complete map with all three information cards.
+   Keep the full illustration visible; never crop its route labels. */
+@media (min-width:921px) {
+  .eh-find-us-page .eh-find-us-layout { align-items:stretch; }
+  .eh-find-us-page .eh-route-visual { align-self:stretch; aspect-ratio:auto; display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr); }
+  .eh-find-us-page .eh-route-visual img { width:100%; height:100%; min-height:0; object-fit:contain; object-position:center; }
+  .eh-find-us-page .eh-find-us-cards { grid-template-rows:auto auto auto; align-content:stretch; }
+  .eh-find-us-page .eh-info-card { display:flex; align-items:center; }
+}

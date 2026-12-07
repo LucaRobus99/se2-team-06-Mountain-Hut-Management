@@ -49,7 +49,7 @@ function fakeStore(now) {
   const slotMenuDao = {
     findActiveSlot: async (...a) => slots.get(typeof a[0] === 'object' ? a[1] : a[0]) ?? null,
     listActiveSlotsByDate: async (date) => [...slots.values()].filter((s) => s.date === date),
-    listBySlot: async (slotId) => [...copies.values()].filter((c) => c.slotId === slotId),
+    listBySlot: async (...args) => [...copies.values()].filter((c) => c.slotId === args.at(-1)),
     listBySlotIds: async (ids) => [...copies.values()].filter((c) => ids.includes(c.slotId)),
     findInSlot: async (_tx, slotId, id) => (copies.get(id)?.slotId === slotId ? copies.get(id) : null),
     findWithMeal: async (_tx, id) => {
@@ -133,9 +133,9 @@ describe('MH-10 menus - Black-Box Unit Tests', () => {
     expect((await menuService.getMenuById(1)).content).toBe('Stew');
   });
 
-  it('rejects a template of another meal and unknown ids, but accepts a repeated name', async () => {
+  it('rejects a template of another meal and unknown ids, and duplicate library names', async () => {
     await expect(slotMenuService.addSlotMenu(13, { sourceMenuId: 1 })).rejects.toMatchObject({ code: 'MEAL_MISMATCH' });
-    await expect(menuService.createMenu({ meal: 'lunch', name: 'Alpine', content: 'x' })).resolves.toMatchObject({ name: 'Alpine' });
+    await expect(menuService.createMenu({ meal: 'lunch', name: 'Alpine', content: 'x' })).rejects.toMatchObject({ code: 'MENU_CONFLICT' });
     await expect(menuService.getMenuById(999)).rejects.toBeInstanceOf(NotFoundError);
     await expect(menuService.getMenuById('0')).rejects.toBeInstanceOf(ValidationError);
     await expect(slotMenuService.listSlotMenus(999)).rejects.toBeInstanceOf(NotFoundError);
@@ -185,7 +185,7 @@ describe('MH-10 menus - Black-Box Unit Tests', () => {
     await expect(menuService.listMenus({ mealId: 999 })).rejects.toBeInstanceOf(NotFoundError);
   });
 
-  it('supports partial updates, allows duplicate names, saves templates, and validates ids on update and delete', async () => {
+  it('supports partial updates, rejects duplicate names, saves templates, and validates ids on update and delete', async () => {
     const created = await menuService.createMenu({
       meal: 'lunch',
       name: 'Trail Snack',
@@ -195,8 +195,9 @@ describe('MH-10 menus - Black-Box Unit Tests', () => {
     const onlyContent = await menuService.updateMenu(created.id, { content: 'Wraps' });
     expect(onlyContent).toMatchObject({ id: created.id, name: 'Trail Snack', content: 'Wraps' });
 
-    const onlyName = await menuService.updateMenu(created.id, { name: 'Alpine' });
-    expect(onlyName).toMatchObject({ id: created.id, name: 'Alpine', content: 'Wraps' });
+    await expect(menuService.updateMenu(created.id, { name: 'Alpine' })).rejects.toMatchObject({ code: 'MENU_CONFLICT' });
+    const onlyName = await menuService.updateMenu(created.id, { name: 'Trail Snack Updated' });
+    expect(onlyName).toMatchObject({ id: created.id, name: 'Trail Snack Updated', content: 'Wraps' });
 
     await db.transaction(async (tx) => {
       const saved = await menuService.saveAsTemplate(tx, {

@@ -68,14 +68,15 @@ describe('SlotManagementPage Component Integration Tests', () => {
     const weekly = screen.getByRole('button', { name: /repeat weekly schedule/i });
     expect(daily).toHaveAttribute('aria-expanded', 'false');
     expect(weekly).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByRole('heading', { name: /daily schedule/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /daily schedule/i })).toBeInTheDocument();
 
     await user.click(weekly);
+    expect(screen.getByRole('heading', { name: /daily schedule/i })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /choose source week/i }));
     await user.click(screen.getByRole('button', { name: 'This week' }));
     expect(screen.getByRole('button', { name: /choose source week: 9 Nov 2026.*15 Nov 2026/i })).toBeInTheDocument();
 
-    await waitFor(() => expect(listStaffSlots).toHaveBeenCalledTimes(7));
+    await waitFor(() => expect(listStaffSlots).toHaveBeenCalledTimes(8));
     expect(listStaffSlots).toHaveBeenCalledWith('2026-11-09');
     expect(listStaffSlots).toHaveBeenCalledWith('2026-11-15');
 
@@ -90,7 +91,7 @@ describe('SlotManagementPage Component Integration Tests', () => {
 
     await user.click(daily);
     expect(daily).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByRole('heading', { name: /daily schedule/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /daily schedule/i })).toBeInTheDocument();
   });
 
   it('shows only the selected weekday and table configuration independent of reservations', async () => {

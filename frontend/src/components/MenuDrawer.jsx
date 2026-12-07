@@ -2,10 +2,10 @@ import { Offcanvas } from 'react-bootstrap';
 import MenuContent from './MenuContent.jsx';
 import { mealLabel } from '../api/slots.js';
 
-export function MenuDrawer({ title, onClose, wide = false, children }) {
-  return <Offcanvas show placement="end" onHide={onClose} backdrop={wide ? 'static' : true}
-    keyboard={!wide} enforceFocus={!wide} className={`staff-menu-drawer ${wide ? 'is-editor' : ''}`}>
-    <Offcanvas.Header closeButton={!wide}>
+export function MenuDrawer({ title, onClose, wide = false, busy = false, children }) {
+  return <Offcanvas show placement="end" onHide={()=>{if(!busy)onClose();}} backdrop={wide ? 'static' : true}
+    keyboard={!wide && !busy} enforceFocus={!wide} className={`staff-menu-drawer ${wide ? 'is-editor' : ''}`}>
+    <Offcanvas.Header closeButton={!busy}>
       <div><p className="staff-drawer-eyebrow">Service planning</p><Offcanvas.Title as="h2">{title}</Offcanvas.Title></div>
     </Offcanvas.Header>
     <Offcanvas.Body><div className="staff-shell staff-drawer-theme">{children}</div></Offcanvas.Body>

@@ -24,7 +24,7 @@ function WeeklySlot({ slot }) {
   </div>;
 }
 
-export default function WeeklySchedulePanel({ active }) {
+export default function WeeklySchedulePanel({ active, onCopied }) {
   const [sourceWeek, setSourceWeek] = useState('');
   const [targetWeek, setTargetWeek] = useState('');
   const [selectedDay, setSelectedDay] = useState(0);
@@ -109,6 +109,7 @@ export default function WeeklySchedulePanel({ active }) {
       setTargetWeek('');
       setSelectedDay(0);
       setReload(n => n + 1);
+      onCopied?.();
       setNotice(`${result.copiedCount} ${result.copiedCount === 1 ? 'slot' : 'slots'} copied successfully to ${weekRange(result.targetWeekStart)}.`);
     } catch (error) {
       setCopyError(error.message || 'Could not copy the weekly schedule. Review the destination again.');

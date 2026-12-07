@@ -259,3 +259,13 @@
     padding:.65rem .45rem;
   }
 }
+
+.eh-hike-hut-address { margin: .2rem 0 0; color: #657269; font: 400 .88rem/1.5 system-ui, sans-serif; overflow-wrap: anywhere; }
+
+/* Keep connectors inside the numbered route, including the fixed hut address. */
+.eh-hike-timeline > .eh-hike-timeline-end { align-items:flex-start; }
+.eh-hike-timeline > .eh-hike-timeline-end:not(:last-child)::before { top:calc(.2rem + var(--route-marker) / 2); }
+.eh-hike-timeline > :not(:last-child)::before { left:calc(var(--route-marker) / 2 - 1px); bottom:calc(-1 * var(--route-gap) - .2rem - var(--route-marker) / 2); }
+.eh-hike-timeline > :has(+ .eh-hike-point)::before { bottom:calc(-1 * var(--route-gap) - .8rem - var(--route-marker) / 2); }
+.eh-hike-hut-address { overflow-wrap:normal; }
+.eh-hike-hut-address a { color:#31553e; font-weight:650; text-decoration:underline; text-underline-offset:3px; }

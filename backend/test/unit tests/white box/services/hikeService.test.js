@@ -61,7 +61,7 @@ describe('hikeService - White-Box Tests', () => {
         id: 55,
         hikerId: 7,
         destination: 'Rifugio Gastaldi',
-        departureLocation: 'Balme',
+        departureLocation: 'Edelweiss Hut',
         routeDescription: 'Sentiero 215',
         passagePoints: ['Colle della Dieta', 'Pian della Mussa'],
         departureAt: '2027-07-10T08:30',
@@ -82,7 +82,7 @@ describe('hikeService - White-Box Tests', () => {
       expect(hikeDao.createHike).toHaveBeenCalledWith(tx, {
         hikerId: 7,
         destination: 'Rifugio Gastaldi',
-        departureLocation: 'Balme',
+        departureLocation: 'Edelweiss Hut',
         route: 'Sentiero 215',
         departureAt: '2027-07-10T08:30',
         expectedReturnAt: '2027-07-10T16:00',
@@ -91,7 +91,7 @@ describe('hikeService - White-Box Tests', () => {
       expect(res).toEqual({
         id: 55,
         destination: 'Rifugio Gastaldi',
-        departureLocation: 'Balme',
+        departureLocation: 'Edelweiss Hut',
         routeDescription: 'Sentiero 215',
         departureDate: '2027-07-10',
         departureTime: '08:30',
@@ -207,7 +207,7 @@ describe('hikeService - White-Box Tests', () => {
         {
           id: 3,
           destination: 'Rifugio Daviso',
-          departureLocation: 'Pian del Colle',
+          departureLocation: 'Edelweiss Hut',
           routeDescription: 'Sentiero 187',
           passages: [{ name: 'Colle del Lys' }],
           estimatedDurationMin: 180,

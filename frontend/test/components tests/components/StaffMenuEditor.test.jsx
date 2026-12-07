@@ -5,6 +5,7 @@ import { StaffMenuEditor } from '../../../src/components/StaffMenuEditor.jsx';
 import * as menusApi from '../../../src/api/menus.js';
 
 vi.mock('../../../src/api/menus.js', () => ({
+  listMenus: vi.fn(),
   createMenu: vi.fn(),
   updateMenu: vi.fn(),
 }));
@@ -41,6 +42,7 @@ vi.mock('../../../src/components/StaffSelect.jsx', () => ({
 describe('StaffMenuEditor - Component Tests', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    menusApi.listMenus.mockResolvedValue([]);
     vi.stubGlobal('requestAnimationFrame', (cb) => {
       cb();
       return 0;
@@ -118,6 +120,33 @@ describe('StaffMenuEditor - Component Tests', () => {
         content: '<ul><li>Goulash</li></ul>',
       });
     });
+  });
+
+  it('rejects a duplicate library name before confirmation', async () => {
+    const user = userEvent.setup();
+    menusApi.listMenus.mockResolvedValue([{ id: 1, name: 'Hut dinner', meal: 'dinner' }]);
+    render(<StaffMenuEditor />);
+    await user.type(screen.getByLabelText('Menu name'), ' HUT DINNER ');
+    await user.selectOptions(screen.getByLabelText('Meal'), 'dinner');
+    await user.type(screen.getByLabelText('Menu content'), 'Soup');
+    await user.click(screen.getByRole('button', { name: /save menu/i }));
+    expect(await screen.findByText(/A reusable menu with this name already exists/)).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(menusApi.createMenu).not.toHaveBeenCalled();
+  });
+
+  it('does not save a slot edit when the confirmation or editor is cancelled', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    const onCancel = vi.fn();
+    render(<StaffMenuEditor initial={{id:1,name:'Hut dinner',meal:'dinner',content:'Soup'}} fixedMeal="dinner" slotScoped onSave={onSave} onCancel={onCancel}/>);
+    await user.click(screen.getByLabelText(/Also save as a reusable menu/i));
+    await user.click(screen.getByRole('button', { name: /save changes/i }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    expect(onSave).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(onSave).not.toHaveBeenCalled();
   });
 
   it('supports formatting toolbar, formatting guide toggle, example insertion, and view tabs', async () => {

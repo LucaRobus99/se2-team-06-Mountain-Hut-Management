@@ -413,11 +413,11 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible { 
 .eh-account-avatar { overflow:hidden; }
 .eh-account-avatar img { width:100%; height:100%; object-fit:cover; border-radius:50%; display:block; }
 
-/* Sprint 3 / H-06: compact desktop density at 100% browser zoom.
-   85% is applied to rem-based typography/spacing only on desktop.
-   No zoom or transform: mobile breakpoints and hit targets are preserved. */
+/* Shared desktop density: retain the H-06 rem scale and reproduce the
+   preferred 90% visual size at the browser's default 100% zoom.
+   Small-screen typography and layout remain unchanged. */
 @media (min-width: 992px) {
-  html { font-size: 85%; }
+  html { font-size: 85%; zoom: .9; }
 
   /* Bring fixed-pixel layout dimensions into line with the compact type. */
   .eh-navbar { min-height: 73px; }
@@ -471,4 +471,12 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible { 
   .eh-navbar--hiker .eh-nav-toggle { margin-left:auto; }
   .eh-navbar--hiker .eh-nav-actions { align-items:stretch; flex-direction:column; }
   .eh-navbar--hiker .eh-account-menu .dropdown-menu { position:static!important; width:100%; }
+}
+
+/* Center the public links in the space between the brand and account actions.
+   The existing hiker-specific layout and mobile collapse remain unchanged. */
+@media (min-width: 992px) {
+  .eh-navbar:not(.eh-navbar--hiker) .eh-nav-collapse { justify-content:space-between; gap:clamp(.5rem,1vw,1.3rem); min-width:0; }
+  .eh-navbar:not(.eh-navbar--hiker) .eh-nav-links { flex:1 1 auto; justify-content:center; }
+  .eh-navbar:not(.eh-navbar--hiker) .eh-nav-actions { flex:0 0 auto; }
 }

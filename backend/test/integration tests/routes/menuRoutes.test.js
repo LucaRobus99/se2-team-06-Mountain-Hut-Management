@@ -90,15 +90,16 @@ describe('MH-10 menu library and slot menus - Integration Tests', () => {
       expect((await staff.delete(`/api/menus/${created.id}`)).status).toBe(404);
     });
 
-    it('allows a repeated name in the same meal: each menu is identified by its id', async () => {
+    it('rejects duplicate library names even across meals, ignoring case and spaces', async () => {
       const first = await createTemplate();
-      const twin = await staff.post('/api/menus').send({ meal: 'lunch', name: 'Alpine lunch', content: 'x' });
-      expect(twin.status).toBe(201);
-      expect(twin.body.id).not.toBe(first.id);
+      const twin = await staff.post('/api/menus').send({ meal: 'dinner', name: ' ALPINE LUNCH ', content: 'x' });
+      expect(twin.status).toBe(409);
+      expect(twin.body.error.code).toBe('MENU_CONFLICT');
 
       const other = await createTemplate({ name: 'Other' });
       const rename = await staff.put(`/api/menus/${other.id}`).send({ name: 'Alpine lunch' });
-      expect(rename.status).toBe(200);
+      expect(rename.status).toBe(409);
+      expect(rename.body.error.code).toBe('MENU_CONFLICT');
       expect((await staff.get(`/api/menus/${first.id}`)).body.content).toBe('<ul><li>Venison stew</li></ul>');
     });
 
@@ -151,6 +152,22 @@ describe('MH-10 menu library and slot menus - Integration Tests', () => {
       const result = await staff.get(`/api/slots/${futureLunchA}/menus`);
       expect(result.body.menus[0]).toMatchObject({ id: copy.body.id, name: 'Alpine lunch', variant: true });
       expect(result.body.menus[0]).not.toHaveProperty('displayName');
+    });
+
+    it('rejects duplicate names in a slot and leaves the copy unchanged after a reusable-name conflict', async () => {
+      const template = await createTemplate();
+      const copy = await staff.post(`/api/slots/${futureLunchA}/menus`).send({ sourceMenuId: template.id });
+      expect(copy.status).toBe(201);
+      const path = `/api/slots/${futureLunchA}/menus`;
+      expect((await staff.post(path).send({ name: ' ALPINE LUNCH ', content: 'Other' })).status).toBe(409);
+      const other = await staff.post(path).send({ name: 'Soup', content: 'Original' });
+      expect((await staff.put(`${path}/${other.body.id}`).send({ name: 'Alpine lunch' })).status).toBe(409);
+      const failedSave = await staff.put(`${path}/${copy.body.id}`).send({ content: 'Changed', saveAsTemplate: true });
+      expect(failedSave.status).toBe(409);
+      expect(failedSave.body.error.code).toBe('MENU_CONFLICT');
+      const menus = (await staff.get(path)).body.menus;
+      expect(menus.find(m => m.id === copy.body.id).content).toBe('<ul><li>Venison stew</li></ul>');
+      expect(menus.find(m => m.id === other.body.id).name).toBe('Soup');
     });
 
     it('reuses and changes a template in one step without touching the template', async () => {
@@ -265,8 +282,10 @@ describe('MH-10 menu library and slot menus - Integration Tests', () => {
       const existing = await createTemplate();
       const sameName = await staff.post(`/api/slots/${futureLunchA}/menus`)
         .send({ name: 'Alpine lunch', content: '<p>Variant</p>', saveAsTemplate: true });
-      expect(sameName.status).toBe(201);
-      expect(sameName.body.sourceMenuId).not.toBe(existing.id);
+      expect(sameName.status).toBe(409);
+      expect(sameName.body.error.code).toBe('MENU_CONFLICT');
+      expect((await staff.get(`/api/slots/${futureLunchA}/menus`)).body.menus).toEqual([]);
+      expect((await staff.get(`/api/menus/${existing.id}`)).body.name).toBe('Alpine lunch');
       const res = await staff.post(`/api/slots/${futureLunchA}/menus`)
         .send({ name: 'Alpine special', content: '<p>Variant</p>', saveAsTemplate: true });
       expect(res.status).toBe(201);

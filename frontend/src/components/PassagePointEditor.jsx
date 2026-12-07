@@ -1,8 +1,10 @@
+import { HUT_NAME, HUT_LOCATION } from '../utils/hikeValidation.js';
 import { useId, useRef } from 'react';
+import { Link } from 'react-router';
 import { HikeIcon, HikeSection } from './HikeUI.jsx';
 
 /** Controlled, ordered list. The local key is for React only, not the API. */
-export default function PassagePointEditor({ points, destination, departureLocation, onChange, errors = {}, disabled = false }) {
+export default function PassagePointEditor({ points, destination, onChange, errors = {}, disabled = false }) {
   const prefix = useId();
   const sequence = useRef(0);
   function update(index, field, value) { onChange(points.map((point, i) => i === index ? { ...point, [field]: value } : point)); }
@@ -15,7 +17,7 @@ export default function PassagePointEditor({ points, destination, departureLocat
   }
   return <HikeSection title="Passage points" subtitle="Optional intermediate stops, in the order you plan to pass them. Add route details in the route description.">
     <div className="eh-hike-timeline">
-      <div className="eh-hike-timeline-end"><span className="eh-hike-end-number">1</span><div className="eh-hike-point-destination"><small>DEPARTURE</small><strong>{departureLocation?.trim() || "Departure location not specified"}</strong></div></div>
+      <div className="eh-hike-timeline-end"><span className="eh-hike-end-number">1</span><div className="eh-hike-point-destination"><small>DEPARTURE</small><strong>{HUT_NAME}</strong><p className="eh-hike-hut-address">{HUT_LOCATION}<br />For directions, visit <Link to="/find-us" target="_blank" rel="noopener noreferrer">Find us</Link>.</p></div></div>
       {points.map((point, index) => {
         const name = `${prefix}-${index}-name`;
         const error = errors[`passages.${index}.name`] || errors[`passages.${index}`];

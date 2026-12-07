@@ -401,3 +401,11 @@
 .staff-account-link { text-decoration:none; border-radius:12px; padding:5px 8px; }
 .staff-account-link:hover,.staff-account-link.active { background:#f0f5ed; color:#304d3c; }
 .staff-account-link:focus-visible { outline:2px solid #78987e; outline-offset:3px; }
+
+/* Keep the staff sidebar viewport-height at the shared desktop CSS zoom. */
+.staff-sidebar { align-self:flex-start; overflow-y:auto; overscroll-behavior:contain; }
+.staff-sidebar > * { flex-shrink:0; }
+@media (min-width:992px) {
+  .staff-sidebar { height:calc(100vh / .9); height:calc(100dvh / .9); }
+  .staff-shell { min-height:calc(100vh / .9); min-height:calc(100dvh / .9); }
+}
