@@ -35,10 +35,12 @@ describe('Mountain Hut - Employee Menu Creation Flow (MH-10)', () => {
     cy.get('.modal-footer > .staff-primary-button', { timeout: 10000 }).should('be.visible').click();
     cy.get('.modal', { timeout: 10000 }).should('not.exist');
 
-    cy.get('.staff-slot-operations > [aria-pressed="false"]', { timeout: 10000 }).click();
-    cy.get('.staff-menu-library-list > :nth-child(12)', { timeout: 10000 })
+    cy.contains('button.staff-operation-card', 'Menu library', { timeout: 10000 }).then($button => {
+      if ($button.attr('aria-expanded') !== 'true') cy.wrap($button).click();
+    });
+    cy.contains('.staff-menu-library-card h3', menuName, { timeout: 10000 })
       .should('be.visible')
-      .and('contain.text', menuName);
+      .and('have.text', menuName);
 
     api('/menus').then(({ body }) => {
       const list = Array.isArray(body) ? body : body.menus ?? [];
