@@ -142,6 +142,21 @@
 .eh-confirmation-reservation,
 .staff-panel { padding: var(--eh-panel-padding); }
 
+/* Shared validation feedback: readable at the established desktop density. */
+:is(.staff-shell, .staff-menu-editor-host, .app-shell, .modal) :is(.staff-field-error, .eh-field-error, .eh-form-error, .eh-party-error, .eh-hike-field-error, .invalid-feedback, .eh-edit-error, .eh-hike-error) {
+  color:#9b3035; font-size:var(--eh-type-control); font-weight:650;
+  line-height:1.5; margin-block:.65rem .45rem; overflow-wrap:anywhere;
+}
+.staff-menu-editor-host .staff-menu-validation { margin:1rem 0 .75rem; }
+.staff-new-table .staff-field-error { margin:.25rem 0 .35rem; }
+.staff-weekly-panel .alert-warning { --bs-alert-color:#765025; --bs-alert-bg:#f5ead9; --bs-alert-border-color:#ddc39e; }
+:is(.app-shell, .staff-shell, .modal) .alert-danger { font-size:var(--eh-type-control); font-weight:600; line-height:1.5; overflow-wrap:anywhere; }
+:is(.app-shell, .staff-shell, .modal) button.eh-button:disabled,
+:is(.app-shell, .staff-shell, .modal) fieldset:disabled button.eh-button { opacity:.5; cursor:not-allowed; box-shadow:none; transform:none; }
+:is(.app-shell, .staff-shell, .modal) button.eh-button--green:disabled:hover { background:var(--eh-forest); }
+.modal .staff-remove-table-intro { font-size:1.05rem; line-height:1.6; margin-bottom:.65rem; }
+.staff-shell .sr-missing-fields { margin:0 0 1rem; }
+.sr-missing-fields p { margin:0 0 .35rem; }
 /* Preserve compact responsive controls and the established navigation sizing. */
 @media (max-width: 640px) {
   :root {
@@ -149,4 +164,11 @@
     --eh-type-section: 1.5rem;
     --eh-type-form-title: 1.8rem;
   }
+}
+
+/* Make disabled primary actions recognisable independently of hover or form layout. */
+:is(.app-shell, .staff-shell, .modal) button.eh-button--green:disabled,
+:is(.app-shell, .staff-shell, .modal) button.eh-button--green:disabled:hover {
+  background:#e2e8e1; color:#53665a; border-color:#c5d0c4;
+  opacity:1; cursor:not-allowed; box-shadow:none; transform:none;
 }

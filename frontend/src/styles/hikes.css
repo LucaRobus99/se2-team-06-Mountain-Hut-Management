@@ -188,7 +188,7 @@
 .eh-hike-form-grid > .eh-hike-summary { grid-area:recap; align-self:start; }
 .eh-hike-form-grid > .eh-hike-actions { grid-area:actions; grid-column:1; position:relative; align-self:start; min-width:0; }
 .eh-hike-confirmation .eh-confirmation-reservation { overflow-wrap:anywhere; }
-.eh-hike-confirmation .eh-hike-confirmation-note { margin:1rem 0 0; }
+.eh-hike-confirmation .eh-hike-confirmation-note { margin:1rem 0 0; padding:.9rem 1.1rem; text-align:center; background:#f5ead9; border:1px solid #ddc39e; border-radius:12px; color:#765025; font-size:var(--eh-type-control, 1rem); }
 @media(max-width:900px) {
   .eh-hike-form-grid { grid-template-areas:'fields' 'recap' 'actions'; grid-template-rows:auto auto auto; }
   .eh-hike-form-grid > .eh-hike-summary { position:static; }
@@ -269,3 +269,9 @@
 .eh-hike-timeline > :has(+ .eh-hike-point)::before { bottom:calc(-1 * var(--route-gap) - .8rem - var(--route-marker) / 2); }
 .eh-hike-hut-address { overflow-wrap:normal; }
 .eh-hike-hut-address a { color:#31553e; font-weight:650; text-decoration:underline; text-underline-offset:3px; }
+
+.eh-hike-confirmation .eh-booking-actions { flex-wrap:wrap; }
+.eh-hike-confirmation .eh-booking-actions .eh-button { min-width:0; white-space:normal; }
+
+.eh-hike-form-grid > .eh-hike-actions { flex-wrap:wrap; }
+.eh-hike-actions > .eh-hike-submit-guidance { flex:0 0 100%; margin:0 0 .25rem; padding:.8rem 1rem; border-radius:.7rem; background:#fff1ed; border:1px solid #e6bcb5; color:#842c32; font-size:var(--eh-type-control,1rem); line-height:1.55; white-space:normal; }

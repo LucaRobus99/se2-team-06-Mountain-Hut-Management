@@ -21,7 +21,7 @@ export default function EditBookingForm({ booking, onCancel, onSaved }) {
   const [date, setDate] = useState(booking.slot.date);
   const [meal, setMeal] = useState(booking.slot.meal);
   const [guests, setGuests] = useState(String(booking.partySize));
-  const [selectedSlotId, setSelectedSlotId] = useState(null);
+  const [selectedSlotId, setSelectedSlotId] = useState(booking.slot.id);
   const [requirements, setRequirements] = useState(() => (booking.requirements || []).map((r, id) => ({ ...r, id: id + 1 })));
   const nextRequirementId = useRef(requirements.length);
   const [available, setAvailable] = useState({ key: '', slots: [], loading: true, error: '' });
@@ -83,12 +83,14 @@ export default function EditBookingForm({ booking, onCancel, onSaved }) {
   }
 
   function addRequirement() {
+    setSaveError('');
     setRequirements(list => [...list, { id: ++nextRequirementId.current, description: '', allergies: false }]);
   }
   function changeRequirement(id, patch) {
+    setSaveError('');
     setRequirements(list => list.map(r => r.id === id ? { ...r, ...patch } : r));
   }
-  function removeRequirement(id) { setRequirements(list => list.filter(r => r.id !== id)); }
+  function removeRequirement(id) { setSaveError(''); setRequirements(list => list.filter(r => r.id !== id)); }
 
   const selectedOption = choices.find(slot => slot.id === selectedSlotId);
   const requirementsError = validatePartyRequirements(requirements);
@@ -211,6 +213,10 @@ export default function EditBookingForm({ booking, onCancel, onSaved }) {
       <p className="eh-edit-policy">Changes close 48 hours before the original or new meal. Your booking stays unchanged until you save.</p>
       {!canEdit && <p role="alert" className="eh-edit-error">This booking can no longer be modified.</p>}
       {saveError && <p role="alert" className="eh-edit-error">{saveError}</p>}
+      {canEdit && !saving && !checking && !available.error && !requirementsError && (
+        !selectedOption && choices.length > 0 ? <p className="eh-edit-error" role="status">Select an available time slot to continue.</p> :
+          selectedOption && !hasChanges ? <p className="eh-edit-policy" role="status">No changes to save yet.</p> : null
+      )}
       <div className="eh-edit-actions">
         <button className="eh-edit-cancel" type="button" onClick={onCancel} disabled={saving}>Discard changes</button>
         <button className="eh-button eh-button--green" type="submit" disabled={!canSave}>{saving ? 'Saving…' : 'Save changes'} <span aria-hidden="true">→</span></button>

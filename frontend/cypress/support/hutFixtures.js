@@ -75,5 +75,10 @@ export function searchAvailability(date, mealLabel, guests) {
   cy.get('#availability-meal').click();
   cy.contains('[role="option"]', mealLabel).click();
   cy.get('#availability-guests').clear().type(String(guests));
-  cy.get('button.eh-availability-submit').click();
+  cy.location('search').should(query => {
+    const params = new URLSearchParams(query);
+    expect(params.get('date')).to.equal(date);
+    expect(params.get('guests')).to.equal(String(guests));
+    expect(params.get('meal')).to.equal(mealLabel === 'Aperitif' ? 'aperitivo' : mealLabel.toLowerCase());
+  });
 }

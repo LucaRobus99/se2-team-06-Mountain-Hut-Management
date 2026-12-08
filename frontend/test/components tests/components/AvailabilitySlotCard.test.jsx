@@ -5,10 +5,10 @@ import AvailabilitySlotCard, { getTableAvailability, photoForSlot } from '../../
 
 describe('AvailabilitySlotCard Component and Utils Tests', () => {
   it.each([
-    ['aperitivo', ['charcuterie_board.jpg', 'aperitivo-01-hugo.webp', 'aperitivo-03-beer.webp']],
-    ['breakfast', ['cake_coffee_terrace.jpg', 'breakfast_alpine_sunrise.jpg', 'breakfast_cappuccino.jpg']],
-    ['lunch', ['lunch-01-polenta.webp', 'lunch-04-salad.webp', 'soup_view.jpg']],
-    ['dinner', ['dinner-01-risotto.webp', 'dinner-03-ravioli.webp', 'dinner-06-salmon.webp']],
+    ['aperitivo', ['charcuterie_board.jpg', 'aperitif_spritz.jpg', 'aperitivo-02-cheese.webp']],
+    ['breakfast', ['cake_coffee_terrace.jpg', 'breakfast_cappuccino.jpg', 'breakfast-01-croissants.webp']],
+    ['lunch', ['lunch-01-polenta.webp', 'lunch-04.jpg', 'soup_view.jpg']],
+    ['dinner', ['dinner-01.jpg', 'dinner-03-ravioli.webp', 'dinner-06-salmon.webp']],
   ])('uses the fixed first three photos for %s in order', (meal, filenames) => {
     const photos = filenames.map((_, index) => photoForSlot({ meal }, index));
     expect(photos.map(photo => photo.split('/').pop())).toEqual(filenames);
@@ -17,14 +17,14 @@ describe('AvailabilitySlotCard Component and Utils Tests', () => {
 
   it('cycles through the original and new meal-specific photos without repeats', () => {
     const allPhotos = [];
-    for (const [meal, count] of Object.entries({ breakfast: 13, lunch: 8, aperitivo: 8, dinner: 8 })) {
+    for (const [meal, count] of Object.entries({ breakfast: 12, lunch: 7, aperitivo: 6, dinner: 8 })) {
       const photos = Array.from({ length: count }, (_, index) => photoForSlot({ meal }, index));
       expect(new Set(photos).size).toBe(count);
       expect(photos.every(photo => !/hero_|fireplace_lounge/.test(photo))).toBe(true);
       expect(photoForSlot({ meal }, count)).toBe(photos[0]);
       allPhotos.push(...photos);
     }
-    expect(new Set(allPhotos).size).toBe(37);
+    expect(new Set(allPhotos).size).toBe(33);
   });
 
   describe('getTableAvailability', () => {

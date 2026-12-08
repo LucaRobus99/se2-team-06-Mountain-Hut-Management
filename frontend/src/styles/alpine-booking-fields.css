@@ -113,3 +113,6 @@
 .ea-meal-option--selected { background: #e5ede5; color: #204530; font-weight: 700; }
 .ea-meal-option svg { width: 17px; height: 17px; flex: 0 0 auto; }
 @media (prefers-reduced-motion: reduce) { .ea-control, .ea-chevron { transition: none; } }
+
+/* The inline-size container is a stacking context; raise only the open field. */
+.ea-field-wrap:has(> .ea-control--open) { z-index: 1100; }

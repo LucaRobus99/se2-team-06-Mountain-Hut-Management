@@ -61,10 +61,12 @@ export async function searchStaffHikers(query) {
   return apiRequest(`/api/staff/hikers?${new URLSearchParams({ query: query.trim() })}`);
 }
 
-export async function getStaffAvailability({ date, meal, partySize }) {
+export async function getStaffAvailability({ date, meal, partySize, hikerId }) {
   const error = validateSearch({ date, meal, partySize });
   if (error) throw new Error(error);
-  return apiRequest(`/api/staff/availability?${new URLSearchParams({ date, meal, partySize: String(partySize) })}`);
+  const params = new URLSearchParams({ date, meal, partySize: String(partySize) });
+  if (hikerId != null) params.set('hikerId', String(hikerId));
+  return apiRequest(`/api/staff/availability?${params}`);
 }
 
 export async function getStaffSeating({ slotId, partySize }) {

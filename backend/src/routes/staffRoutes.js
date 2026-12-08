@@ -27,7 +27,12 @@ export function createStaffRouter({ bookingService, slotService, requireAuth }) 
    */
   router.get('/availability', staffOnly, async (req, res, next) => {
     try {
-      res.json(await slotService.listAvailableSlots(req.query, { staff: true }));
+      const result = await slotService.listAvailableSlots(req.query, { staff: true });
+      if (req.query.hikerId !== undefined) {
+        const booked = await bookingService.getStaffBookedSlotIds(req.user, req.query.hikerId);
+        result.slots = result.slots.map(slot => ({ ...slot, alreadyBooked: booked.has(String(slot.id)) }));
+      }
+      res.set('Cache-Control', 'no-store').json(result);
     } catch (err) {
       next(err);
     }

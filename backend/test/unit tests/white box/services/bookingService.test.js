@@ -719,7 +719,7 @@ describe('bookingService - White-Box Tests', () => {
     });
 
     it('should throw ValidationError in searchHikers if query is too short or too long', async () => {
-      await expect(bookingService.searchHikers(mockStaff, 'a')).rejects.toThrow(ValidationError);
+      await expect(bookingService.searchHikers(mockStaff, ' ')).rejects.toThrow(ValidationError);
 
       await expect(
         bookingService.searchHikers(mockStaff, 'a'.repeat(105))

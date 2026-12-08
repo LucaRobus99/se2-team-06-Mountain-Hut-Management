@@ -1,3 +1,4 @@
+import useViewportPopover from '../utils/useViewportPopover.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import '../styles/time-picker.css';
 
@@ -16,6 +17,8 @@ export default function StaffTimePicker({ id, value, onChange, disabled = false,
   const triggerRef = useRef(null);
   const hourButtonRef = useRef(null);
   const [open, setOpen] = useState(false);
+  const panelRef = useRef(null);
+  useViewportPopover(open, triggerRef, panelRef, 'auto');
   const [placement, setPlacement] = useState('below');
   const { hour, minute } = useMemo(() => parseTime(value), [value]);
 
@@ -39,7 +42,13 @@ export default function StaffTimePicker({ id, value, onChange, disabled = false,
   }, [open]);
 
   useEffect(() => {
-    if (open) hourButtonRef.current?.scrollIntoView?.({ block: 'center' });
+    const button = hourButtonRef.current;
+    const list = button?.closest('.staff-time-list');
+    if (open && list?.offsetHeight) {
+      const scale = list.getBoundingClientRect().height / list.offsetHeight || 1;
+      const offset = (button.getBoundingClientRect().top - list.getBoundingClientRect().top) / scale;
+      list.scrollTop += offset - (list.clientHeight - button.offsetHeight) / 2;
+    }
   }, [open, hour]);
 
   function openPicker() {
@@ -83,7 +92,7 @@ export default function StaffTimePicker({ id, value, onChange, disabled = false,
         </svg>
       </button>
       {open && (
-        <div className={`staff-time-panel ${placement === 'above' ? 'staff-time-panel--above' : ''}`} role="dialog" aria-label={`${label} picker`}>
+        <div ref={panelRef} className={`staff-time-panel ${placement === 'above' ? 'staff-time-panel--above' : ''}`} role="dialog" aria-label={`${label} picker`}>
           <div className="staff-time-columns">
             <div className="staff-time-column">
               <span className="staff-time-column-label">Hour</span>

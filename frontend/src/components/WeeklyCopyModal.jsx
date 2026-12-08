@@ -15,7 +15,7 @@ export default function WeeklyCopyModal({ review, loading, busy, error, onCancel
           <span className="staff-week-direction" aria-hidden="true">→</span>
           <div className="staff-week-field staff-week-target"><span className="staff-week-step">DESTINATION WEEK</span><strong>{weekRange(review.targetWeekStart)}</strong></div>
         </div>}
-        {loading && <p role="status"><Spinner animation="border" size="sm"/> Checking the destination week…</p>}
+        {loading && <p role="status"><Spinner as="span" animation="border" size="sm"/> Checking the destination week…</p>}
         {preview && <>
           <dl className="staff-confirm-details">
             <div><dt>Slots to copy</dt><dd>{preview.sourceCount}</dd></div>

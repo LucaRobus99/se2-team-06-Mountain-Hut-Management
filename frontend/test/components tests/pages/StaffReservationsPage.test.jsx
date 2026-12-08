@@ -58,20 +58,64 @@ beforeEach(() => {
 });
 
 describe('MH-07 staff reservations', { timeout: 20_000 }, () => {
-  it('searches only on first click, then refreshes live with no selected slot; supports canceling split modal', async () => {
+  it('allows a one-letter manual lookup and prevents duplicate reservations for the selected hiker', async () => {
+    const user = userEvent.setup();
+    searchStaffHikers.mockResolvedValue({ hikers: [
+      { id: 7, name: 'Gaia Example', email: 'gaia@example.test' },
+      { id: 8, name: 'Giorgio Example', email: 'giorgio@example.test' },
+    ] });
+    getStaffAvailability.mockImplementation(async ({ hikerId }) => ({ slots: [
+      { ...slot, alreadyBooked: hikerId === 7 },
+      { ...slot, id: 10, startTime: '13:00', endTime: '14:00', alreadyBooked: false },
+    ] }));
+    getStaffSeating.mockResolvedValue({ fit: 'single_table', requiresConfirmation: false });
+    render(<StaffReservationsPage />);
+    await user.type(screen.getByLabelText('Find a hiker'), 'G');
+    await user.click(screen.getByRole('button', { name: 'Search' }));
+    expect(searchStaffHikers).toHaveBeenCalledWith('G');
+    await user.click(await screen.findByRole('button', { name: /Gaia Example/ }));
+    const booked = await screen.findByRole('button', { name: /12:00.*Already booked by this hiker/i });
+    expect(booked).toBeDisabled();
+    await user.click(booked);
+    expect(getStaffSeating).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: /confirm reservation/i })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: /13:00/ }));
+    await waitFor(() => expect(screen.getByRole('button', { name: /confirm reservation/i })).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: /Giorgio Example/ }));
+    expect(screen.getByRole('button', { name: /confirm reservation/i })).toBeDisabled();
+    await waitFor(() => expect(getStaffAvailability).toHaveBeenLastCalledWith(expect.objectContaining({ hikerId: 8 })));
+    expect(await screen.findByRole('button', { name: /12:00/ })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /13:00/ })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('lists required guest details once in the final summary and updates it while typing', async () => {
     const user = userEvent.setup();
     render(<StaffReservationsPage />);
-    expect(getStaffAvailability).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: /new hiker/i }));
+    expect(screen.getByText('Enter the guest’s full name.').closest('#sr-validation')).not.toBeNull();
+    expect(screen.getByText('Enter the guest’s email address.')).toBeInTheDocument();
+    expect(screen.getByText('Enter the guest’s mobile number.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /confirm reservation/i })).toBeDisabled();
+    await user.type(screen.getByLabelText(/full name/i), 'Guest Example');
+    expect(screen.queryByText('Enter the guest’s full name.')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /confirm reservation/i })).toBeDisabled();
+  });
+
+  it('searches automatically from opening, then refreshes live with no selected slot; supports canceling split modal', async () => {
+    const user = userEvent.setup();
+    render(<StaffReservationsPage />);
+    await waitFor(() => expect(getStaffAvailability).toHaveBeenCalled());
 
     await user.click(screen.getByRole('button', { name: /temporary guest/i }));
     await user.type(screen.getByLabelText(/full name/i), 'Guest');
-    await user.click(screen.getByRole('button', { name: /find availability/i }));
+
 
     const card = await screen.findByRole('button', { name: /12:00.*multiple-table/i });
     expect(screen.queryByText('Available times')).not.toBeInTheDocument();
     expect(screen.queryByText(/Choose one of the available slots/i)).not.toBeInTheDocument();
     expect(card).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByRole('button', { name: /confirm reservation/i })).toBeDisabled();
+    expect(screen.getByText('Select an available time slot.')).toBeInTheDocument();
 
     // Cancel split seating modal leaves slot unselected
     await user.click(card);
@@ -106,7 +150,7 @@ describe('MH-07 staff reservations', { timeout: 20_000 }, () => {
     const user = userEvent.setup();
     render(<StaffReservationsPage />);
 
-    await user.click(screen.getByRole('button', { name: /find availability/i }));
+
     expect((await screen.findByText('No tables available for this search.')).parentElement).toHaveClass(
       'eh-empty-results'
     );
@@ -134,10 +178,10 @@ describe('MH-07 staff reservations', { timeout: 20_000 }, () => {
     });
 
     render(<StaffReservationsPage />);
-    await user.type(screen.getByLabelText('Find a hiker'), 'Alex');
-    await user.keyboard('{Enter}');
+    await user.type(screen.getByLabelText('Find a hiker'), '  Alex  Hiker  ');
     await user.click(await screen.findByRole('button', { name: /Alex Hiker/ }));
-    await user.click(screen.getByRole('button', { name: /find availability/i }));
+    expect(searchStaffHikers).toHaveBeenCalledWith('Alex Hiker');
+
     await user.click(await screen.findByRole('button', { name: /12:00/ }));
 
     await user.click(screen.getByRole('button', { name: /add dietary requirement/i }));
@@ -231,7 +275,7 @@ describe('MH-07 staff reservations', { timeout: 20_000 }, () => {
     await user.clear(screen.getByLabelText(/email/i));
     await user.type(screen.getByLabelText(/email/i), 'new@example.test');
 
-    await user.click(screen.getByRole('button', { name: /find availability/i }));
+
     await user.click(await screen.findByRole('button', { name: /12:00/ }));
     await user.click(screen.getByRole('button', { name: /confirm reservation/i }));
 
@@ -271,7 +315,7 @@ describe('MH-07 staff reservations', { timeout: 20_000 }, () => {
     await user.type(screen.getByLabelText(/full name/i), 'Guest');
     await user.type(screen.getByLabelText(/mobile number/i), '+393401112233');
     await user.type(screen.getByLabelText(/email/i), 'guest@example.test');
-    await user.click(screen.getByRole('button', { name: /find availability/i }));
+
     await user.click(await screen.findByRole('button', { name: /12:00/ }));
     await user.click(await screen.findByRole('button', { name: 'Continue with split seating' }));
     await user.click(screen.getByRole('button', { name: /confirm reservation/i }));
@@ -313,7 +357,7 @@ describe('MH-07 staff reservations', { timeout: 20_000 }, () => {
 
     // Seating check failure
     getStaffSeating.mockRejectedValueOnce(new Error('Seating engine error'));
-    await user.click(screen.getByRole('button', { name: /find availability/i }));
+
     await user.click(await screen.findByRole('button', { name: /12:00/ }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Seating engine error');
 
@@ -331,6 +375,7 @@ describe('MH-07 staff reservations', { timeout: 20_000 }, () => {
 
     // Wait for post-conflict refresh to finish, then trigger availability error
     const findBtn = await screen.findByRole('button', { name: /find availability/i });
+    await waitFor(() => expect(findBtn).toBeEnabled());
     getStaffAvailability.mockRejectedValueOnce(new Error('Availability service down'));
     await user.click(findBtn);
     expect(await screen.findByText('Availability service down')).toBeInTheDocument();

@@ -81,10 +81,48 @@ function DailySlotManagement({ operation, dailyOpened, operations, weeklyPanel, 
   const [menuRevision, setMenuRevision] = useState(0);
   const successRef = useRef(null);
   const scheduleRef = useRef(null);
-  const menuPanelRef = useRef(null);
-  useEffect(() => { if (menuTarget) menuPanelRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }); }, [menuTarget]);
   const [formError, setFormError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
+  const [serviceCheck, setServiceCheck] = useState({ key: '', slots: [], error: '' });
+  const [serviceRetry, setServiceRetry] = useState(0);
+  useEffect(() => {
+    const reconnect = () => setServiceRetry(n => n + 1);
+    window.addEventListener('online', reconnect);
+    return () => window.removeEventListener('online', reconnect);
+  }, []);
+  const serviceKey = `${date}|${refresh}|${weeklyRevision}|${serviceRetry}`;
+  const servicePending = serviceCheck.key !== serviceKey;
+  const serviceError = servicePending ? '' : serviceCheck.error;
+  const liveServiceErrors = getServiceErrors();
+  const conflict = !servicePending && !serviceError && !Object.keys(liveServiceErrors).length
+    ? findConflict(serviceCheck.slots) : null;
+  const overlapMessage = conflict ? conflictMessage(conflict) : '';
+  const newTableValid = Boolean(newTableName.trim() && newTableName.trim().length <= 50 && /^\d+$/.test(newTableSeats)
+    && Number.isSafeInteger(Number(newTableSeats)) && Number(newTableSeats) > 0);
+  const newTableDuplicate = catalog.some(t => t.tableIdentifier === newTableName.trim());
+
+  // Read once per date (not once per time change). Old responses cannot
+  // validate a new date. The final submit still checks with the server.
+  useEffect(() => {
+    if (operation !== 'daily' || step !== 1 || !date || date < todayInHut()) return;
+    let active = true;
+    setServiceCheck({ key: '', slots: [], error: '' });
+    listStaffSlots(date).then(data => {
+      if (active) setServiceCheck({ key: serviceKey, slots: data.slots || [], error: '' });
+    }).catch(error => {
+      if (active) setServiceCheck({ key: serviceKey, slots: [], error: error.message || 'Could not verify the service time.' });
+    });
+    return () => { active = false; };
+  }, [operation, step, date, serviceKey]);
+
+  function findConflict(rows) {
+    return rows.find(s => s.startTime.slice(0,5) < endTime && startTime < s.endTime.slice(0,5));
+  }
+  function conflictMessage(item) {
+    return `The slot overlaps another slot (${item.startTime}–${item.endTime}). Choose a different time.`;
+  }
+  function clearServiceErrors() { setFieldErrors({}); setFormError(''); }
+
 
   useEffect(() => {
     if (!dailyOpened) return;
@@ -102,6 +140,7 @@ function DailySlotManagement({ operation, dailyOpened, operations, weeklyPanel, 
     if (!viewDate) { setSlots([]); return; }
     let active = true;
     setLoadingSlots(true);
+    setSlots([]);
     setListError('');
     listStaffSlots(viewDate).then((data) => {
       if (active) setSlots(data.slots || []);
@@ -116,6 +155,7 @@ function DailySlotManagement({ operation, dailyOpened, operations, weeklyPanel, 
     setLoadingSource(true);
     setSourceError('');
     setSourceId('');
+    setSourceSlots([]);
     listStaffSlots(sourceDate).then((data) => {
       if (active) setSourceSlots(data.slots || []);
     }).catch((error) => {
@@ -133,13 +173,14 @@ function DailySlotManagement({ operation, dailyOpened, operations, weeklyPanel, 
       ? previous.filter(t => t.tableId !== table.tableId) : [...previous, table]);
   }
   function choosePattern(value) {
-    setPattern(value);
+    clearServiceErrors(); setPattern(value);
     if (value === '') return;
     const item = timePatterns[Number(value)];
     if (item) { if(item.meal!==meal) setDraftMenus([]); setMeal(item.meal); setStartTime(item.startTime); setEndTime(item.endTime); }
   }
   async function addTable() {
     setNewTableError('');
+    if (newTableDuplicate) { setNewTableError('A table with this identifier already exists. Select it from the catalog.'); return; }
     const name = newTableName.trim();
     const seats = Number(newTableSeats);
     if (!name || name.length > 50 || !/^\d+$/.test(newTableSeats) || !Number.isSafeInteger(seats) || seats < 1) {
@@ -175,7 +216,7 @@ function DailySlotManagement({ operation, dailyOpened, operations, weeklyPanel, 
     }
   }
 
-  function validate(includeTables = true) {
+  function getServiceErrors() {
     const errors = {};
     if (!date) errors.date = 'Choose a date.';
     else if (date < todayInHut()) errors.date = 'Choose today or a future date.';
@@ -186,6 +227,11 @@ function DailySlotManagement({ operation, dailyOpened, operations, weeklyPanel, 
     if (!meal) errors.meal = 'Choose a meal type.';
     if (!isValidTime(startTime)) errors.startTime = 'Enter a valid time (HH:MM).';
     if (!isValidTime(endTime) || (isValidTime(startTime) && endTime <= startTime)) errors.endTime = 'The end must be after the start, on the same day.';
+    return errors;
+  }
+
+  function validate(includeTables = true) {
+    const errors = getServiceErrors();
     if (includeTables && mode === 'copy' && !selectedSource) errors.sourceId = 'Choose the slot whose tables you want to copy.';
     if (includeTables && mode === 'manual' && tables.some(t => !catalog.some(c=>c.tableId===t.tableId && Number(c.seats)===Number(t.seats)))) errors.tables = 'The table catalog changed. Select valid tables again.';
     setFieldErrors(errors);
@@ -197,14 +243,13 @@ function DailySlotManagement({ operation, dailyOpened, operations, weeklyPanel, 
     setFormError('');
     if (saving || removingTable || addingTable || step === 3 || stepLock.current) return;
     if (step === 1) {
-      if (!validate(false)) return;
+      if (!validate(false) || servicePending || serviceError || conflict) return;
       stepLock.current = true; setCheckingStep(true);
       try {
         const data = await listStaffSlots(date);
-        const conflict = (data.slots || []).find(s => s.startTime.slice(0,5) < endTime && startTime < s.endTime.slice(0,5));
-        if (conflict) {
-          setFieldErrors({ startTime: `The slot overlaps another slot (${conflict.startTime}–${conflict.endTime}). Choose a different time.` });
-        } else setStep(2);
+        const rows = data.slots || [];
+        setServiceCheck({ key: serviceKey, slots: rows, error: '' });
+        if (!findConflict(rows)) setStep(2);
       } catch (error) { setFormError(error.message || 'Could not verify the service time. Try again.'); }
       finally { stepLock.current = false; setCheckingStep(false); }
       return;
@@ -215,6 +260,7 @@ function DailySlotManagement({ operation, dailyOpened, operations, weeklyPanel, 
 
   function openFinalReview() {
     if (step !== 3 || saving || draftEditing) return;
+    if (draftMenus.length > 1) { setFormError('Only one menu can be assigned to a slot. Remove the extra selections.'); return; }
     if (!validate()) { setStep(1); return; }
     const payload = { date, startTime, endTime, meal };
     if (mode === 'copy') payload.copyTablesFromSlotId = Number(sourceId);
@@ -236,7 +282,7 @@ function DailySlotManagement({ operation, dailyOpened, operations, weeklyPanel, 
   }
 
   async function handleConfirm() {
-    if (saving) return;
+    if (saving || !pendingSlot || pendingSlot.menus.length > 1) return;
     setCreatedSlot(null);
     setAssignmentWarning('');
     setSaving(true);
@@ -281,11 +327,11 @@ function DailySlotManagement({ operation, dailyOpened, operations, weeklyPanel, 
       {assignmentWarning && <Alert variant="warning" dismissible onClose={()=>setAssignmentWarning('')}>{assignmentWarning}</Alert>}
       <section className="staff-panel" ref={scheduleRef}>
         <div className="staff-panel-heading"><div><h2>Daily schedule</h2><p>View the day’s services and manage their menus. Scroll horizontally to explore all slots.</p></div>
-          <div className="staff-inline-date"><label htmlFor="staff-view-date">Date</label><StaffDatePicker id="staff-view-date" value={viewDate} onChange={setViewDate} disabled={Boolean(menuTarget)} ariaLabel="Choose schedule date" /></div>
+          <div className="staff-inline-date"><label htmlFor="staff-view-date">Date</label><StaffDatePicker id="staff-view-date" value={viewDate} onChange={value => { if (value !== viewDate) { setSlots([]); setLoadingSlots(true); setListError(''); setViewDate(value); } }} disabled={Boolean(menuTarget)} ariaLabel="Choose schedule date" /></div>
         </div>
         {listError && <Alert variant="danger" role="alert">{listError}</Alert>}
         {loadingSlots ? <p className="staff-muted" role="status"><Spinner animation="border" size="sm" as="span" /> Loading schedule…</p>
-          : slots.length ? <div className="staff-slot-grid staff-daily-scroll" tabIndex={0} aria-label="Daily service slots, scroll horizontally">{slots.map((slot) => (
+          : listError ? null : slots.length ? <div className="staff-slot-grid staff-daily-scroll" tabIndex={0} aria-label="Daily service slots, scroll horizontally">{slots.map((slot) => (
             <article className={`staff-slot-card ${createdSlot?.id === slot.id ? 'staff-slot-card--created' : ''}`} key={slot.id}>
               <div className="staff-slot-card-top"><span className="staff-slot-category">{mealLabel(slot.meal)}</span>
                 <span className={`staff-status ${slot.status !== 'available' ? 'staff-status--off' : ''}`}>{slot.status === 'available' ? 'Available' : 'Off'}</span></div>
@@ -299,7 +345,7 @@ function DailySlotManagement({ operation, dailyOpened, operations, weeklyPanel, 
           ))}</div> : <div className="staff-empty"><h3>No slots for this date</h3><p>Create one below to set up a new service.</p></div>}
       </section>
 
-      {menuTarget && <div ref={menuPanelRef} className="staff-menu-target"><SlotMenuAssignments key={menuTarget.slot.id} slot={menuTarget.slot} created={menuTarget.created} initialPending={menuTarget.remaining} initialError={menuTarget.remaining ? assignmentWarning : undefined} onChanged={()=>setMenuRevision(n=>n+1)} onClose={()=>{setMenuTarget(null);setMenuRevision(n=>n+1);scheduleRef.current?.scrollIntoView?.({behavior:"smooth",block:"start"});}}/></div>}
+      {menuTarget && <SlotMenuAssignments managementDrawer key={menuTarget.slot.id} slot={menuTarget.slot} created={menuTarget.created} initialPending={menuTarget.remaining} initialError={menuTarget.remaining ? assignmentWarning : undefined} onChanged={()=>setMenuRevision(n=>n+1)} onClose={()=>setMenuTarget(null)}/>}
       {operations}
       <div className="staff-slot-operation-detail" id="staff-operation-daily" hidden={operation !== 'daily'}>
       {dailyOpened && <div className="staff-menu-daily-wrapper">
@@ -333,20 +379,22 @@ function DailySlotManagement({ operation, dailyOpened, operations, weeklyPanel, 
             </Field>
           </div>
           <div className="staff-form-grid">
-            <Field id="slot-date" label="Service date" error={fieldErrors.date}>
-              <StaffDatePicker id="slot-date" value={date} onChange={setDate} min={todayInHut()} disabled={saving || checkingStep} ariaLabel="Choose service date"/>
+            <Field id="slot-date" label="Service date" error={liveServiceErrors.date || fieldErrors.date}>
+              <StaffDatePicker id="slot-date" value={date} onChange={value => { clearServiceErrors(); setDate(value); }} min={todayInHut()} disabled={saving || checkingStep} ariaLabel="Choose service date"/>
             </Field>
-            <Field id="slot-meal" label="Meal type" error={fieldErrors.meal}>
-              <StaffSelect id="slot-meal" value={meal} onChange={value => { if(value!==meal) setDraftMenus([]); setMeal(value); setPattern(''); }} options={MEALS} disabled={saving || checkingStep} placeholder="Choose meal"/>
+            <Field id="slot-meal" label="Meal type" error={liveServiceErrors.meal || fieldErrors.meal}>
+              <StaffSelect id="slot-meal" value={meal} onChange={value => { clearServiceErrors(); if(value!==meal) setDraftMenus([]); setMeal(value); setPattern(''); }} options={MEALS} disabled={saving || checkingStep} placeholder="Choose meal"/>
             </Field>
-            <Field id="slot-start" label="Start time" error={fieldErrors.startTime}>
-              <StaffTimePicker id="slot-start" label="Start time" value={startTime} onChange={value => { setStartTime(value); setPattern(''); }} disabled={saving || checkingStep}/>
+            <Field id="slot-start" label="Start time" error={liveServiceErrors.startTime || overlapMessage || fieldErrors.startTime}>
+              <StaffTimePicker id="slot-start" label="Start time" value={startTime} onChange={value => { clearServiceErrors(); setStartTime(value); setPattern(''); }} disabled={saving || checkingStep}/>
             </Field>
-            <Field id="slot-end" label="End time" error={fieldErrors.endTime}>
-              <StaffTimePicker id="slot-end" label="End time" value={endTime} onChange={value => { setEndTime(value); setPattern(''); }} disabled={saving || checkingStep}/>
+            <Field id="slot-end" label="End time" error={liveServiceErrors.endTime || fieldErrors.endTime}>
+              <StaffTimePicker id="slot-end" label="End time" value={endTime} onChange={value => { clearServiceErrors(); setEndTime(value); setPattern(''); }} disabled={saving || checkingStep}/>
             </Field>
           </div>
-          <div className="staff-menu-footer staff-wizard-footer"><small>Step 1 of 3</small><button type="submit" className="staff-primary-button" disabled={checkingStep}>{checkingStep ? 'Checking…' : 'Next step'} <span aria-hidden="true">→</span></button></div></>}
+          {servicePending && !Object.keys(liveServiceErrors).length && <p role="status" className="staff-hint">Checking the service schedule…</p>}
+          {serviceError && <p role="alert" className="staff-field-error">{serviceError} Select another date or reload the page to retry.</p>}
+          <div className="staff-menu-footer staff-wizard-footer"><small>Step 1 of 3</small><button type="submit" className="staff-primary-button" disabled={checkingStep || servicePending || Boolean(serviceError || conflict) || Object.keys(liveServiceErrors).length > 0}>{checkingStep ? 'Checking…' : 'Next step'} <span aria-hidden="true">→</span></button></div></>}
           {step===2 && <><div className="staff-panel-heading staff-table-heading"><h3>Table configuration</h3><small className="staff-muted">Step 2 of 3</small></div>
           <fieldset className="staff-mode-picker" disabled={saving || removeMode || removingTable}>
             <legend className="visually-hidden">Choose a table configuration method</legend>
@@ -363,20 +411,20 @@ function DailySlotManagement({ operation, dailyOpened, operations, weeklyPanel, 
                     <input type="checkbox" aria-label={`${table.tableIdentifier} ${table.seats} ${table.seats === 1 ? 'seat' : 'seats'}`} checked={tables.some(t => t.tableId === table.tableId)} onChange={() => toggleTable(table)} disabled={saving || removeMode}/>
                     <span><strong>{table.tableIdentifier}</strong><small>{table.seats} {table.seats === 1 ? 'seat' : 'seats'}</small></span>
                   </label>
-                  {removeMode && (table.removable === false ? <span className="staff-catalog-in-use">Cannot remove · used by existing slots or reservations</span> : <button type="button" className="staff-catalog-remove" aria-label={`Remove ${table.tableIdentifier}`} disabled={removingTable} onClick={() => { setRemoveNotice(''); setRemoveError(''); setTableToRemove(table); }}>Remove</button>)}
+                  {removeMode && (table.removable === false ? <span className="staff-catalog-in-use">Cannot remove · used by an existing slot</span> : <button type="button" className="staff-catalog-remove" aria-label={`Remove ${table.tableIdentifier}`} disabled={removingTable} onClick={() => { setRemoveNotice(''); setRemoveError(''); setTableToRemove(table); }}>Remove</button>)}
                 </div>
               ))}</div>}
               <div className="staff-catalog-actions">
                 <button className="staff-table-action staff-table-action-add" type="button" disabled={saving || addingTable || loadingCatalog || removeMode || Boolean(catalogError)} onClick={() => setNewTableOpen(v => !v)}>{newTableOpen ? 'Close new table form' : '+ Define a new table'}</button>
                 <button className="staff-table-action staff-table-action-remove" type="button" aria-pressed={removeMode} disabled={saving || addingTable || loadingCatalog || newTableOpen || removingTable || Boolean(catalogError)} onClick={() => { setRemoveMode(v => !v); setRemoveNotice(''); }}>{removeMode ? 'Finish removing tables' : '− Remove a table'}</button>
               </div>
-              {removeMode && <p className="staff-hint">Only tables not assigned to any existing slot or reservation can be removed from the catalog.</p>}
+              {removeMode && <p className="staff-hint">Only unused tables can be removed from the catalog.</p>}
               {removeNotice && <Alert variant="success" role="status">{removeNotice}</Alert>}
               {newTableOpen && <div className="staff-new-table">
-                <Field id="new-table-name" label="Table identifier"><input id="new-table-name" value={newTableName} maxLength={50} onChange={e => setNewTableName(e.target.value)} disabled={addingTable} placeholder="e.g. Terrace 1"/></Field>
-                <Field id="new-table-seats" label="Fixed seats"><input id="new-table-seats" type="number" min="1" step="1" value={newTableSeats} onChange={e => setNewTableSeats(e.target.value)} disabled={addingTable}/></Field>
-                <button type="button" className="staff-primary-button" onClick={addTable} disabled={addingTable}>{addingTable ? 'Creating…' : 'Create table'}</button>
-                {newTableError && <p role="alert" className="staff-field-error">{newTableError}</p>}
+                <Field id="new-table-name" label="Table identifier"><input id="new-table-name" value={newTableName} maxLength={50} onChange={e => { setNewTableName(e.target.value); setNewTableError(''); }} disabled={addingTable} placeholder="e.g. Terrace 1"/></Field>
+                <Field id="new-table-seats" label="Fixed seats"><input id="new-table-seats" type="number" min="1" step="1" value={newTableSeats} onChange={e => { setNewTableSeats(e.target.value); setNewTableError(''); }} disabled={addingTable}/></Field>
+                <button type="button" className="staff-primary-button" onClick={addTable} disabled={addingTable || !newTableValid || newTableDuplicate}>{addingTable ? 'Creating…' : 'Create table'}</button>
+                {(newTableError || newTableDuplicate || !newTableValid) && <p role="status" className="staff-field-error">{newTableError || (newTableDuplicate ? 'A table with this identifier already exists. Select it from the catalog.' : 'Enter a table identifier and a positive whole number of seats.')}</p>}
               </div>}
               {tables.length === 0 && <p className="staff-hint">A slot without tables is allowed, but has zero capacity and cannot receive bookings.</p>}
             </div>
@@ -384,7 +432,7 @@ function DailySlotManagement({ operation, dailyOpened, operations, weeklyPanel, 
             <div className="staff-copy-options">
               <div className="staff-copy-grid">
                 <Field id="copy-source-date" label="Date of existing slot">
-                  <StaffDatePicker id="copy-source-date" value={sourceDate} onChange={setSourceDate} disabled={saving} ariaLabel="Choose source slot date" preferredPlacement="above"/>
+                  <StaffDatePicker id="copy-source-date" value={sourceDate} onChange={value => { if (value !== sourceDate) { setSourceId(''); setSourceSlots([]); setLoadingSource(true); setSourceError(''); setSourceDate(value); } }} disabled={saving} ariaLabel="Choose source slot date" preferredPlacement="above"/>
                 </Field>
                 <Field id="copy-source-slot" label="Existing slot" error={fieldErrors.sourceId || fieldErrors.copyTablesFromSlotId}>
                   <StaffSelect id="copy-source-slot" value={sourceId} onChange={setSourceId}
@@ -409,7 +457,7 @@ function DailySlotManagement({ operation, dailyOpened, operations, weeklyPanel, 
                 <span><strong>{tableCount}</strong> {tableCount === 1 ? 'table' : 'tables'}</span>
               </div>
             </div>
-            <button className="staff-primary-button" type="submit" disabled={saving || addingTable || removingTable || (mode === 'copy' && !selectedSource) || (mode === 'manual' && (newTableOpen || removeMode || loadingCatalog || Boolean(catalogError)))}>Next step <span aria-hidden="true">→</span></button>
+            <button className="staff-primary-button" type="submit" disabled={saving || addingTable || removingTable || (mode === 'copy' && (loadingSource || Boolean(sourceError) || !selectedSource)) || (mode === 'manual' && (newTableOpen || removeMode || loadingCatalog || Boolean(catalogError)))}>Next step <span aria-hidden="true">→</span></button>
           </div></>}
         </form>
         {step===3 && <SlotMenuAssignments key={meal} slot={{date,meal,startTime,endTime}} draft pendingDraft={draftMenus} onDraftChange={setDraftMenus} onEditingChange={setDraftEditing} onClose={()=>setStep(2)} onReview={openFinalReview} />}
@@ -421,8 +469,7 @@ function DailySlotManagement({ operation, dailyOpened, operations, weeklyPanel, 
           <div><p className="eh-dialog-eyebrow">Table configuration</p><Modal.Title as="h2" id="remove-table-title">Remove table?</Modal.Title></div>
         </Modal.Header>
         <Modal.Body>
-          <p className="staff-confirm-intro">Remove <strong>{tableToRemove?.tableIdentifier}</strong> from the table catalog? This action cannot be undone.</p>
-          <p className="staff-hint">Tables used by existing slots or reservations cannot be removed.</p>
+          <p className="staff-confirm-intro staff-remove-table-intro">Remove <strong>{tableToRemove?.tableIdentifier}</strong> from the table catalog? This action cannot be undone.</p>
           {removeError && <Alert variant="danger" role="alert">{removeError}</Alert>}
         </Modal.Body>
         <Modal.Footer>

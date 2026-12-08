@@ -272,7 +272,7 @@ describe('BookingPage Component Integration Tests', () => {
       </MemoryRouter>
     );
     await user.click(await screen.findByRole('button', { name: /add dietary requirement/i }));
-    await user.click(screen.getByRole('button', { name: 'Confirm booking' }));
+    expect(screen.getByRole('button', { name: 'Confirm booking' })).toBeDisabled();
     expect(screen.getByText(/Please describe dietary requirement 1/i)).toBeInTheDocument();
     expect(getSlotSeating).not.toHaveBeenCalled();
     expect(createBooking).not.toHaveBeenCalled();

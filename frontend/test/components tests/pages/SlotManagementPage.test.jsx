@@ -176,7 +176,8 @@ describe('SlotManagementPage Component Integration Tests', () => {
     render(<MemoryRouter><SlotManagementPage /></MemoryRouter>);
     await user.click(screen.getByRole('button', { name: /create a new slot/i }));
 
-    await user.click(await screen.findByRole('button', { name: /next step/i }));
+    await waitFor(() => expect(screen.getByRole('button', { name: /next step/i })).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: /next step/i }));
     await user.click(await screen.findByRole('button', { name: /define a new table/i }));
     await user.click(screen.getByRole('button', { name: /^create table$/i }));
     expect(await screen.findByText(/enter a table identifier/i)).toBeInTheDocument();
@@ -207,7 +208,8 @@ describe('SlotManagementPage Component Integration Tests', () => {
     render(<MemoryRouter><SlotManagementPage /></MemoryRouter>);
     await user.click(screen.getByRole('button', { name: /create a new slot/i }));
 
-    await user.click(await screen.findByRole('button', { name: /next step/i }));
+    await waitFor(() => expect(screen.getByRole('button', { name: /next step/i })).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: /next step/i }));
     const checkbox = await screen.findByRole('checkbox', { name: /T1 2 seats/i });
     await user.click(checkbox);
     expect(checkbox).toBeChecked();
@@ -256,7 +258,8 @@ describe('SlotManagementPage Component Integration Tests', () => {
     render(<MemoryRouter><SlotManagementPage /></MemoryRouter>);
     await user.click(screen.getByRole('button', { name: /create a new slot/i }));
 
-    await user.click(await screen.findByRole('button', { name: /next step/i }));
+    await waitFor(() => expect(screen.getByRole('button', { name: /next step/i })).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: /next step/i }));
     await user.click(screen.getByRole('radio', { name: /copy tables from another slot/i }));
 
     const sourceSlotSelect = await screen.findByRole('button', { name: /existing slot/i });
@@ -291,7 +294,8 @@ describe('SlotManagementPage Component Integration Tests', () => {
     await user.click(await screen.findByRole('button', { name: /service time/i }));
     await user.click(screen.getByRole('option', { name: /Dinner · 19:00–21:00/i }));
 
-    await user.click(await screen.findByRole('button', { name: /next step/i }));
+    await waitFor(() => expect(screen.getByRole('button', { name: /next step/i })).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: /next step/i }));
     await user.click(screen.getByRole('button', { name: /define a new table/i }));
     await user.type(screen.getByLabelText('Table identifier'), 'Terrace');
     await user.type(screen.getByLabelText('Fixed seats'), '6');
@@ -319,7 +323,8 @@ describe('SlotManagementPage Component Integration Tests', () => {
     render(<MemoryRouter><SlotManagementPage /></MemoryRouter>);
     await user.click(screen.getByRole('button', { name: /create a new slot/i }));
 
-    await user.click(await screen.findByRole('button', { name: /next step/i }));
+    await waitFor(() => expect(screen.getByRole('button', { name: /next step/i })).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: /next step/i }));
     await user.click(await screen.findByRole('checkbox', { name: /T1 2 seats/i }));
     await user.click(screen.getByRole('button', { name: /next step/i }));
     await user.click(screen.getByRole('button', { name: /review without menus/i }));
@@ -339,7 +344,8 @@ describe('SlotManagementPage Component Integration Tests', () => {
     await user.click(screen.getByRole('button', { name: /create a new slot/i }));
 
     expect(await screen.findByText('Failed to load slots')).toBeInTheDocument();
-    await user.click(await screen.findByRole('button', { name: /next step/i }));
+    await waitFor(() => expect(screen.getByRole('button', { name: /next step/i })).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: /next step/i }));
     expect(await screen.findByText('Catalog unavailable')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /next step/i })).toBeDisabled();
   });
@@ -349,7 +355,8 @@ describe('SlotManagementPage Component Integration Tests', () => {
     render(<MemoryRouter><SlotManagementPage /></MemoryRouter>);
     await user.click(screen.getByRole('button', { name: /create a new slot/i }));
 
-    await user.click(await screen.findByRole('button', { name: /next step/i }));
+    await waitFor(() => expect(screen.getByRole('button', { name: /next step/i })).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: /next step/i }));
     await user.click(await screen.findByRole('checkbox', { name: /T1 2 seats/i }));
     await user.click(screen.getByRole('button', { name: /next step/i }));
     await user.click(screen.getByRole('button', { name: /review without menus/i }));
@@ -368,13 +375,14 @@ describe('SlotManagementPage Component Integration Tests', () => {
     render(<MemoryRouter><SlotManagementPage /></MemoryRouter>);
     await user.click(screen.getByRole('button', { name: /create a new slot/i }));
 
-    await user.click(await screen.findByRole('button', { name: /next step/i }));
+    await waitFor(() => expect(screen.getByRole('button', { name: /next step/i })).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: /next step/i }));
     await user.click(await screen.findByRole('checkbox', { name: /T1 2 seats/i }));
 
     await user.click(screen.getByRole('button', { name: /define a new table/i }));
     await user.type(screen.getByLabelText('Table identifier'), 'Terrace');
     await user.type(screen.getByLabelText('Fixed seats'), '0');
-    await user.click(screen.getByRole('button', { name: /^create table$/i }));
+    expect(screen.getByRole('button', { name: /^create table$/i })).toBeDisabled();
     expect(await screen.findByText(/positive whole number of seats/i)).toBeInTheDocument();
     expect(createCatalogTable).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: /close new table form/i }));
@@ -400,7 +408,8 @@ describe('SlotManagementPage Component Integration Tests', () => {
     render(<MemoryRouter><SlotManagementPage /></MemoryRouter>);
     await user.click(screen.getByRole('button', { name: /create a new slot/i }));
 
-    await user.click(await screen.findByRole('button', { name: /next step/i }));
+    await waitFor(() => expect(screen.getByRole('button', { name: /next step/i })).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: /next step/i }));
     await user.click(await screen.findByRole('checkbox', { name: /T1 2 seats/i }));
     await user.click(screen.getByRole('button', { name: /next step/i }));
     await user.click(screen.getByRole('button', { name: /review without menus/i }));
@@ -429,10 +438,12 @@ describe('SlotManagementPage Component Integration Tests', () => {
     render(<MemoryRouter><SlotManagementPage /></MemoryRouter>);
     await user.click(screen.getByRole('button', { name: /create a new slot/i }));
 
-    await user.click(await screen.findByRole('button', { name: /next step/i }));
     expect(await screen.findByText(/The slot overlaps another slot \(12:30–13:30\)/i)).toBeInTheDocument();
 
-    listStaffSlots.mockResolvedValueOnce({ slots: [] });
+    expect(screen.getByRole('button', { name: /next step/i })).toBeDisabled();
+    listStaffSlots.mockResolvedValue({ slots: [] });
+    await user.click(screen.getByRole('button', { name: /recheck service time/i }));
+    await waitFor(() => expect(screen.getByRole('button', { name: /next step/i })).toBeEnabled());
     await user.click(screen.getByRole('button', { name: /next step/i }));
 
     await user.click(await screen.findByRole('button', { name: /remove a table/i }));
@@ -442,6 +453,6 @@ describe('SlotManagementPage Component Integration Tests', () => {
 
     expect(await screen.findByText('Table in use')).toBeInTheDocument();
     await user.click(within(removeModal).getByRole('button', { name: /cancel/i }));
-    expect(await screen.findByText(/Cannot remove · used by existing slots or reservations/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Cannot remove · used by an existing slot/i)).toBeInTheDocument();
   });
 });

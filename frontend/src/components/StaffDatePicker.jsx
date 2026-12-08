@@ -1,3 +1,4 @@
+import useViewportPopover from '../utils/useViewportPopover.js';
 import { useEffect, useRef, useState } from 'react';
 import { todayInHut } from '../api/slots.js';
 import { mondayOf, weekRange } from '../utils/staffWeek.js';
@@ -18,6 +19,8 @@ export default function StaffDatePicker({ id, value, onChange, min, disabled = f
   const root = useRef(null);
   const trigger = useRef(null);
   const [open, setOpen] = useState(false);
+  const panelRef = useRef(null);
+  useViewportPopover(open, trigger, panelRef, preferredPlacement);
   const [placement, setPlacement] = useState('below');
   const [visibleMonth, setVisibleMonth] = useState(() => {
     const base = utcDate(value || todayInHut());
@@ -71,6 +74,7 @@ export default function StaffDatePicker({ id, value, onChange, min, disabled = f
   const today = todayInHut();
   const isWeek = selectionMode === 'week';
   const title = value ? (isWeek ? weekRange(value) : DISPLAY_FORMAT.format(utcDate(value))) : (isWeek ? 'Choose a week' : 'Choose a date');
+  const weekRows = Array.from({ length: 6 }, (_, index) => calendarDays.slice(index * 7, index * 7 + 7));
   const isSelected = iso => isWeek ? Boolean(value && mondayOf(iso) === value) : iso === value;
   function choose(iso) { onChange(isWeek ? mondayOf(iso) : iso); setOpen(false); if (isWeek) trigger.current?.focus(); }
 
@@ -84,7 +88,7 @@ export default function StaffDatePicker({ id, value, onChange, min, disabled = f
         </svg>
       </button>
       {open && (
-        <div className={`staff-calendar ${placement === 'above' ? 'staff-calendar--above' : ''}`} role="dialog" aria-label={isWeek ? 'Select a week' : 'Select a date'}>
+        <div ref={panelRef} className={`staff-calendar ${placement === 'above' ? 'staff-calendar--above' : ''}`} role="dialog" aria-label={isWeek ? 'Select a week' : 'Select a date'}>
           <div className="staff-calendar-header">
             <strong>{MONTH_FORMAT.format(visibleMonth)}</strong>
             <div className="staff-calendar-arrows">
@@ -92,9 +96,21 @@ export default function StaffDatePicker({ id, value, onChange, min, disabled = f
               <button type="button" aria-label="Next month" onClick={() => moveMonth(1)}>›</button>
             </div>
           </div>
-          <div className="staff-calendar-grid">
+          <div className={`staff-calendar-grid ${isWeek ? 'staff-calendar-grid--week' : ''}`}>
             {WEEKDAYS.map((day, i) => <span className="staff-calendar-weekday" key={i}>{day}</span>)}
-            {calendarDays.map((day) => {
+            {isWeek ? weekRows.map(days => {
+              const monday = isoDate(days[0]);
+              const selected = isSelected(monday);
+              return <button key={monday} type="button"
+                className={`staff-calendar-week-row ${selected ? 'selected' : ''}`}
+                disabled={Boolean(min && monday < min)} aria-pressed={selected}
+                aria-label={weekRange(monday)} onClick={() => choose(monday)}>
+                {days.map(day => {
+                  const iso = isoDate(day);
+                  return <span key={iso} className={`${day.getUTCMonth() !== visibleMonth.getUTCMonth() ? 'outside' : ''}`}>{day.getUTCDate()}</span>;
+                })}
+              </button>;
+            }) : calendarDays.map((day) => {
               const iso = isoDate(day);
               const outside = day.getUTCMonth() !== visibleMonth.getUTCMonth();
               return (
@@ -108,7 +124,7 @@ export default function StaffDatePicker({ id, value, onChange, min, disabled = f
             })}
           </div>
           <div className="staff-calendar-footer">
-            <button type="button" disabled={Boolean(min && today < min)} onClick={() => choose(today)}>{isWeek ? 'This week' : 'Today'}</button>
+            <button type="button" disabled={Boolean(min && (isWeek ? mondayOf(today) : today) < min)} onClick={() => choose(today)}>{isWeek ? 'This week' : 'Today'}</button>
           </div>
         </div>
       )}

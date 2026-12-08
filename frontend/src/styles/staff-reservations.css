@@ -96,3 +96,22 @@
 .sr-page .eh-edit-requirement textarea:focus-visible,.sr-page .eh-edit-allergy input:focus-visible,.sr-page .eh-edit-remove:focus-visible { outline-color:#527b5a; }
 .sr-page .eh-edit-requirement:has(input:checked) textarea:focus-visible,.sr-page .eh-edit-allergy.is-checked input:focus-visible { outline-color:#b4442f; }
 .sr-page .eh-edit-requirements-error { margin:0 0 .85rem; }
+
+/* One actionable summary for the long reservation form. */
+.staff-shell .sr-page .sr-missing-fields {
+  color:#842c32; background:#fff1ed; border:1px solid #e6bcb5;
+  border-radius:12px; padding:1rem 1.15rem; margin:0 0 1.15rem;
+  font-size:var(--eh-type-control, 1rem); line-height:1.55;
+}
+.sr-missing-fields strong { display:block; margin-bottom:.35rem; }
+.sr-missing-fields ul { margin:0; padding-inline-start:1.3rem; }
+.sr-missing-fields li + li { margin-top:.3rem; }
+.staff-shell .sr-page button.eh-button:disabled,
+.staff-shell .sr-page button.eh-button:disabled:hover {
+  opacity:1; background:#e2e8e1; color:#53665a; border-color:#c5d0c4;
+  cursor:not-allowed; box-shadow:none; transform:none;
+}
+.staff-shell .sr-page button.eh-edit-cancel:disabled { opacity:.55; cursor:not-allowed; }
+.sr-submit-row > div { min-width:0; overflow-wrap:anywhere; }
+.sr-section-heading > div { min-width:0; }
+.sr-page .eh-edit-search-fields > * { min-width:0; }

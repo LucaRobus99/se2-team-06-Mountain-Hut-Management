@@ -29,7 +29,8 @@ async function openConfirmation(user) {
   render(<SlotManagementPage />);
   await user.click(screen.getByRole('button', { name: /create a new slot/i }));
   await screen.findByText('No slots for this date');
-  await user.click(await screen.findByRole('button', { name: /next step/i }));
+  await waitFor(() => expect(screen.getByRole('button', { name: /next step/i })).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: /next step/i }));
   for (const checkbox of await screen.findAllByRole('checkbox')) await user.click(checkbox);
   await user.click(screen.getByRole('button', { name: /next step/i }));
   await user.click(screen.getByRole('button', { name: /review without menus/i }));
@@ -52,8 +53,8 @@ describe('SlotManagementPage confirmation popup', () => {
     const user = userEvent.setup();
     render(<SlotManagementPage/>);
     await user.click(screen.getByRole('button',{name:/create a new slot/i}));
-    await user.click(await screen.findByRole('button',{name:/next step/i}));
     expect(await screen.findByText(/overlaps another slot/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /next step/i })).toBeDisabled();
     expect(screen.queryByRole('heading',{name:'Table configuration'})).not.toBeInTheDocument();
     expect(createStaffSlot).not.toHaveBeenCalled();
   });
@@ -63,7 +64,8 @@ describe('SlotManagementPage confirmation popup', () => {
     const user=userEvent.setup();
     render(<SlotManagementPage/>);
     await user.click(screen.getByRole('button',{name:/create a new slot/i}));
-    await user.click(await screen.findByRole('button',{name:/next step/i}));
+    await waitFor(() => expect(screen.getByRole('button', { name: /next step/i })).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: /next step/i }));
     await user.click(await screen.findByRole('button',{name:/remove a table/i}));
     expect(screen.getByText(/cannot remove · used by existing slots/i)).toBeInTheDocument();
     expect(screen.queryByRole('button',{name:'Remove T1'})).not.toBeInTheDocument();
@@ -86,7 +88,8 @@ describe('SlotManagementPage confirmation popup', () => {
     deleteCatalogTable.mockResolvedValueOnce(null);
     render(<SlotManagementPage />);
     await user.click(screen.getByRole('button', { name: /create a new slot/i }));
-    await user.click(await screen.findByRole('button', { name: /next step/i }));
+    await waitFor(() => expect(screen.getByRole('button', { name: /next step/i })).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: /next step/i }));
     const checkbox = await screen.findByRole('checkbox', { name: 'T1 4 seats' });
     await user.click(checkbox);
     await user.click(screen.getByRole('button', { name: /remove a table/i }));
@@ -104,7 +107,8 @@ describe('SlotManagementPage confirmation popup', () => {
     deleteCatalogTable.mockRejectedValueOnce(new Error('This table is used by an existing slot or reservation and cannot be removed.'));
     render(<SlotManagementPage />);
     await user.click(screen.getByRole('button', { name: /create a new slot/i }));
-    await user.click(await screen.findByRole('button', { name: /next step/i }));
+    await waitFor(() => expect(screen.getByRole('button', { name: /next step/i })).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: /next step/i }));
     await screen.findByRole('checkbox', { name: 'T1 4 seats' });
     await user.click(screen.getByRole('button', { name: /remove a table/i }));
     await user.click(screen.getByRole('button', { name: 'Remove T1' }));
@@ -122,7 +126,8 @@ describe('SlotManagementPage confirmation popup', () => {
     await user.click(screen.getByRole('button', { name: /create a new slot/i }));
     await screen.findByText('No slots for this date');
 
-    await user.click(await screen.findByRole('button', { name: /next step/i }));
+    await waitFor(() => expect(screen.getByRole('button', { name: /next step/i })).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: /next step/i }));
     for (const checkbox of await screen.findAllByRole('checkbox')) expect(checkbox).not.toBeChecked();
     await user.click(screen.getByRole('button', { name: /next step/i }));
     await user.click(screen.getByRole('button', { name: /review without menus/i }));
@@ -160,19 +165,22 @@ describe('SlotManagementPage confirmation popup', () => {
   it('keeps menu selections through Back and Cancel and assigns them only after slot confirmation', async () => {
     const user = userEvent.setup();
     const lunch = { id: 20, meal: 'lunch', name: 'Mountain lunch', content: '<p>Polenta</p>' };
-    listMenus.mockResolvedValue([lunch, { id: 21, meal: 'dinner', name: 'Hut dinner', content: '<p>Soup</p>' }]);
+    listMenus.mockResolvedValue([lunch, { id: 21, meal: 'dinner', name: 'Hut dinner', content: '<p>Soup</p>' }, { id: 22, meal: 'lunch', name: 'Trail lunch', content: '<p>Sandwich</p>' }]);
     createStaffSlot.mockResolvedValue({ ...createdSlot, tables: [createdSlot.tables[0]] });
     addSlotMenu.mockResolvedValue({ id: 30, sourceMenuId: 20, name: lunch.name, content: lunch.content });
     render(<SlotManagementPage />);
     await user.click(screen.getByRole('button', { name: /create a new slot/i }));
-    await user.click(await screen.findByRole('button', { name: /next step/i }));
+    await waitFor(() => expect(screen.getByRole('button', { name: /next step/i })).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: /next step/i }));
     await user.click(await screen.findByRole('checkbox', { name: 'T1 4 seats' }));
     await user.click(screen.getByRole('button', { name: /next step/i }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(await screen.findByText('Mountain lunch')).toBeInTheDocument();
     expect(screen.queryByText('Hut dinner')).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /^\+ Add$/i }));
+    await user.click(within(screen.getByText('Mountain lunch').closest('.staff-choice-card')).getByRole('button', { name: /^\+ Add$/i }));
     expect(screen.getByRole('button', { name: /added/i })).toBeDisabled();
+    expect(within(screen.getByText('Trail lunch').closest('.staff-choice-card')).getByRole('button', { name: /^\+ Add$/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '+ Create menu' })).toBeDisabled();
     await user.click(screen.getByRole('button', { name: /back/i }));
     expect(screen.getByRole('checkbox', { name: 'T1 4 seats' })).toBeChecked();
     await user.click(screen.getByRole('button', { name: /next step/i }));

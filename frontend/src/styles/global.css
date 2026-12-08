@@ -1,5 +1,7 @@
 /* Edelweiss Hut: unified navigation, Home and footer styles. */
 :root {
+  --eh-layout-zoom: 1;
+  --eh-viewport-height: calc(100vh / var(--eh-layout-zoom));
   --eh-forest: #344e40;
   --eh-forest-dark: #1f3329;
   --eh-ivory: #f8f5f0;
@@ -21,7 +23,20 @@ body {
   color: var(--eh-ink);
 }
 
-.app-shell { min-height: 100vh; display: flex; flex-direction: column; }
+.app-shell { min-height: var(--eh-viewport-height); display: flex; flex-direction: column; }
+@supports (height: 100dvh) {
+  :root { --eh-viewport-height: calc(100dvh / var(--eh-layout-zoom)); }
+}
+/* Bootstrap uses viewport units for backdrops; html zoom shrinks those units.
+   Fixed insets follow the actual viewport, including nested dialogs. */
+.modal-backdrop, .offcanvas-backdrop { inset: 0; width: auto; height: auto; }
+.app-shell > .eh-footer { flex-shrink: 0; }
+/* A short authentication/receipt page must not leave a blank strip above the footer. */
+.eh-home-main:has(> .eh-login-scene),
+.eh-home-main:has(> .eh-booking-page),
+.eh-home-main > .eh-booking-page { display: flex; flex-direction: column; flex: 1; }
+.eh-home-main > .eh-login-scene,
+.eh-home-main > .eh-booking-page > .eh-login-scene { flex: 1; }
 /* Fluid side spacing: no jump from 112px to 72px to 36px. */
 .eh-wide-wrap {
   width: min(1500px, calc(100% - 2 * clamp(16px, 3.8vw, 56px)));
@@ -84,7 +99,7 @@ body {
 }
 .eh-nav-actions { display: flex; align-items: center; gap: clamp(0.5rem, 1.8vw, 2rem); }
 .eh-navbar .eh-login-link { padding-inline: 0.5rem; }
-.eh-navbar .eh-account-menu .dropdown-toggle { max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
+.eh-navbar .eh-account-menu .dropdown-toggle { max-width: none; overflow: visible; text-overflow: clip; white-space: normal; }
 .eh-navbar .eh-account-menu .dropdown-menu { border-radius: 0.8rem; border-color: var(--eh-stroke); box-shadow: 0 18px 42px #1d30251b; }
 .eh-navbar .eh-account-menu .dropdown-item:active { background: var(--eh-forest); }
 .eh-nav-toggle { border-color: var(--eh-stroke); }
@@ -257,7 +272,7 @@ body {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0;
-  width: min(100%, 1100px);
+  width: 100%;
   margin-inline: auto;
   padding-bottom: clamp(1.2rem, 2vw, 1.65rem);
   align-items: start;
@@ -266,6 +281,8 @@ body {
   min-width: 0;
   padding-inline: clamp(.9rem, 2vw, 2rem);
 }
+.eh-footer-group:first-child { padding-left: 0; }
+.eh-footer-group:last-child { padding-right: 0; }
 .eh-footer-group:not(:last-child) {
   border-right: 1px solid rgba(255,255,255,.17);
 }
@@ -308,6 +325,7 @@ body {
 }
 @media (max-width: 760px) {
   .eh-footer-content { grid-template-columns: 1fr; gap: 1.15rem; }
+  .eh-footer-group { padding-inline: 0; }
   .eh-footer-group:not(:last-child) {
     border-right: 0;
     border-bottom: 1px solid rgba(255,255,255,.13);
@@ -393,8 +411,8 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible { 
 .eh-navbar .eh-account-menu .dropdown-toggle { max-width:none; display:flex; align-items:center; padding:.36rem .5rem; border-radius:2rem; gap:.5rem; }
 .eh-navbar .eh-account-menu .dropdown-toggle::after { margin-left:.4rem; }
 .eh-navbar .eh-account-menu .dropdown-toggle:hover { background:#eaf0e7; }
-.eh-account-trigger { display:flex; align-items:center; gap:9px; max-width:175px; }
-.eh-account-trigger-name { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; max-width:132px; font-size:1rem; }
+.eh-account-trigger { display:flex; align-items:center; gap:9px; min-width:0; max-width:240px; }
+.eh-account-trigger-name { display:block; min-width:0; white-space:normal; overflow-wrap:anywhere; font-size:1rem; line-height:1.25; }
 .eh-account-avatar { display:grid; place-items:center; width:35px; height:35px; flex:0 0 35px; border-radius:50%; background:#dce9dc; color:#33583e; font:700 .74rem system-ui,sans-serif; letter-spacing:.02em; }
 .eh-navbar .eh-account-menu .dropdown-menu { min-width:264px; padding:10px; border:1px solid #dde7da; border-radius:15px; box-shadow:0 18px 45px #193b2130; background:#fffdfa; }
 .eh-navbar .eh-account-menu .dropdown-header { display:grid; gap:4px; padding:13px 13px 10px; }
@@ -417,7 +435,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible { 
    preferred 90% visual size at the browser's default 100% zoom.
    Small-screen typography and layout remain unchanged. */
 @media (min-width: 992px) {
-  html { font-size: 85%; zoom: .9; }
+  :root { --eh-layout-zoom: .9; font-size: 85%; zoom: var(--eh-layout-zoom); }
 
   /* Bring fixed-pixel layout dimensions into line with the compact type. */
   .eh-navbar { min-height: 73px; }
@@ -435,7 +453,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible { 
   .eh-navbar--hiker .eh-nav-links { gap:0; }
   .eh-navbar--hiker .eh-nav-links .nav-link { padding-inline:.55rem; }
   .eh-navbar--hiker .eh-nav-actions { gap:.7rem; }
-  .eh-navbar--hiker .eh-account-trigger-name { max-width:110px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .eh-navbar--hiker .eh-account-trigger-name { max-width:220px; }
 }
 @media (min-width:992px) and (max-width:1199.98px) {
   .eh-navbar--hiker .eh-nav-inner { flex-wrap:wrap; }
@@ -452,7 +470,11 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible { 
 }
 
 @media (min-width:1200px) {
-  .eh-navbar--hiker .eh-nav-links { gap:clamp(.15rem,.65vw,.75rem); }
+  .eh-navbar--hiker .eh-nav-links {
+    gap:.35rem clamp(.8rem,1.2vw,1.3rem);
+    flex-wrap:wrap;
+    min-width:0;
+  }
   .eh-navbar--hiker .eh-nav-links .nav-link { padding-inline:clamp(.35rem,.45vw,.6rem); }
 }
 
@@ -461,11 +483,11 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible { 
   .eh-navbar--hiker .eh-nav-inner { gap:.8rem; }
   .eh-navbar--hiker .eh-brand-title { font-size:1.75rem; }
   .eh-navbar--hiker .eh-brand-mark { width:43px; }
-  .eh-navbar--hiker .eh-nav-links { gap:.15rem; }
+  .eh-navbar--hiker .eh-nav-links { column-gap:.65rem; }
   .eh-navbar--hiker .eh-nav-links .nav-link { font-size:1rem; padding-inline:.4rem; }
   .eh-navbar--hiker .eh-nav-actions { gap:.4rem; }
   .eh-navbar--hiker .eh-header-book { padding-inline:.8rem; font-size:1rem; white-space:nowrap; }
-  .eh-navbar--hiker .eh-account-trigger-name { max-width:90px; }
+  .eh-navbar--hiker .eh-account-trigger-name { max-width:160px; }
 }
 @media (min-width:992px) and (max-width:1199.98px) {
   .eh-navbar--hiker .eh-nav-toggle { margin-left:auto; }
@@ -480,3 +502,11 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible { 
   .eh-navbar:not(.eh-navbar--hiker) .eh-nav-links { flex:1 1 auto; justify-content:center; }
   .eh-navbar:not(.eh-navbar--hiker) .eh-nav-actions { flex:0 0 auto; }
 }
+
+/* Full account name: allow two or more lines instead of an ellipsis. */
+.eh-navbar .eh-account-menu .dropdown-toggle .eh-account-trigger-name {
+  white-space:normal; overflow:visible; text-overflow:clip; overflow-wrap:anywhere;
+  text-align:left; min-width:0;
+}
+.eh-navbar .eh-account-menu .dropdown-toggle::after { flex-shrink:0; }
+.eh-account-dropdown-title { overflow-wrap:anywhere; }

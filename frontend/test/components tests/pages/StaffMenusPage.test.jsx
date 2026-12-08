@@ -274,6 +274,7 @@ describe('StaffMenusPage - Component Tests', () => {
         editable: false,
         menus: [],
       },
+      14: { slotId: 14, startTime: '16:00', endTime: '17:00', editable: true, menus: [{ id: 98, name: 'Other menu', sourceMenuId: 42 }] },
       13: {
         slotId: 13,
         startTime: '15:00',
@@ -291,6 +292,7 @@ describe('StaffMenusPage - Component Tests', () => {
           { id: 11, meal: 'dinner' },
           { id: 12, meal: 'lunch' },
           { id: 13, meal: 'lunch' },
+          { id: 14, meal: 'lunch' },
         ],
       })
       .mockResolvedValueOnce({ slots: [] });
@@ -323,10 +325,12 @@ describe('StaffMenusPage - Component Tests', () => {
     expect(screen.getByText(/read only · service started/i)).toBeInTheDocument();
 
     const checkboxes = screen.getAllByRole('checkbox');
-    expect(checkboxes).toHaveLength(3);
+    expect(screen.getByText(/another menu is assigned/i)).toBeInTheDocument();
+    expect(checkboxes).toHaveLength(4);
     expect(checkboxes[0]).not.toBeDisabled();
     expect(checkboxes[1]).toBeDisabled();
     expect(checkboxes[2]).toBeDisabled();
+    expect(checkboxes[3]).toBeDisabled();
 
     await user.click(checkboxes[0]);
     expect(checkboxes[0]).toBeChecked();
