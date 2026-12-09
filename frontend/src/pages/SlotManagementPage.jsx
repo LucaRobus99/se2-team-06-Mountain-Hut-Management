@@ -331,7 +331,7 @@ function DailySlotManagement({ operation, dailyOpened, operations, weeklyPanel, 
         </div>
         {listError && <Alert variant="danger" role="alert">{listError}</Alert>}
         {loadingSlots ? <p className="staff-muted" role="status"><Spinner animation="border" size="sm" as="span" /> Loading schedule…</p>
-          : listError ? null : slots.length ? <div className="staff-slot-grid staff-daily-scroll" tabIndex={0} aria-label="Daily service slots, scroll horizontally">{slots.map((slot) => (
+          : listError ? null : slots.length ? <div className="staff-slot-grid staff-daily-scroll" role="region" aria-label="Daily service slots, scroll horizontally">{slots.map((slot) => (
             <article className={`staff-slot-card ${createdSlot?.id === slot.id ? 'staff-slot-card--created' : ''}`} key={slot.id}>
               <div className="staff-slot-card-top"><span className="staff-slot-category">{mealLabel(slot.meal)}</span>
                 <span className={`staff-status ${slot.status !== 'available' ? 'staff-status--off' : ''}`}>{slot.status === 'available' ? 'Available' : 'Off'}</span></div>

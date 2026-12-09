@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { createSlotService } from '../../../../src/services/slotService.js';
+import { setupSlotService, mockStaff, mockHiker } from '../../../helpers/slotServiceTestUtils.js';
 import {
   ValidationError,
   NotFoundError,
@@ -9,55 +9,10 @@ import {
 
 describe('slotService - Black-Box Tests', () => {
   let slotDao;
-  let db;
   let slotService;
-  const timeZone = 'Europe/Rome';
-  const fixedNow = new Date('2026-08-14T07:00:00.000Z');
-
-  const mockStaff = {
-    id: 1,
-    displayName: 'Warden Staff',
-    role: 'warden',
-  };
-
-  const mockHiker = {
-    id: 10,
-    displayName: 'Mario Rossi',
-    role: 'hiker',
-  };
 
   beforeEach(() => {
-    slotDao = {
-      listByDate: vi.fn(),
-      listByDateRange: vi.fn(),
-      getTablesWithFreeForSlot: vi.fn(),
-      getTablesWithFreeForSlots: vi.fn(),
-      getTableSetForSlot: vi.fn(),
-      getTableSetForSlots: vi.fn(),
-      findById: vi.fn(),
-      findMealAt: vi.fn(),
-      findMealByType: vi.fn(),
-      createSlot: vi.fn(),
-      clearSlotsByDateRange: vi.fn(),
-      addTableToSlot: vi.fn(),
-      findTableByLabel: vi.fn(),
-      createTable: vi.fn(),
-      deleteTable: vi.fn(),
-      listTables: vi.fn(),
-      listTimePatterns: vi.fn(),
-      hasAnyConfirmedBookingInRange: vi.fn(),
-    };
-
-    db = {
-      transaction: vi.fn(async (fn) => fn(slotDao)),
-    };
-
-    slotService = createSlotService({
-      slotDao,
-      db,
-      timeZone,
-      now: () => fixedNow,
-    });
+    ({ slotDao, slotService } = setupSlotService());
   });
 
   describe('listAvailableSlots', () => {

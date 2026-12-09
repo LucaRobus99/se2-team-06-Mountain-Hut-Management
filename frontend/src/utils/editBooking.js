@@ -6,7 +6,7 @@ const CUTOFF_MS = 48 * 60 * 60 * 1000;
 export function slotInstant(date, time, zone = HUT_ZONE) {
   const [year, month, day] = String(date).split('-').map(Number);
   const [hour, minute] = String(time).slice(0, 5).split(':').map(Number);
-  if (![year, month, day, hour, minute].every(Number.isFinite)) return NaN;
+  if (![year, month, day, hour, minute].every(Number.isFinite)) return Number.NaN;
   const target = Date.UTC(year, month - 1, day, hour, minute);
   let instant = target;
   const formatter = new Intl.DateTimeFormat('en-GB', {

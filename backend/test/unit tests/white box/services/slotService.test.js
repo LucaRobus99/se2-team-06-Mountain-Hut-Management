@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { createSlotService } from '../../../../src/services/slotService.js';
+import { setupSlotService, mockStaff, mockHiker } from '../../../helpers/slotServiceTestUtils.js';
+import { rejectionOf } from '../../../helpers/rejectionOf.js';
 import {
   ValidationError,
   ForbiddenError,
@@ -9,120 +10,59 @@ import {
 
 describe('slotService - White-Box Tests', () => {
   let slotDao;
-  let db;
   let slotService;
-  const timeZone = 'Europe/Rome';
-  const fixedNow = new Date('2026-08-14T07:00:00.000Z'); // 09:00 local time
-
-  const mockStaff = {
-    id: 1,
-    displayName: 'Warden Staff',
-    role: 'warden',
-  };
-
-  const mockHiker = {
-    id: 10,
-    displayName: 'Mario Rossi',
-    role: 'hiker',
-  };
 
   beforeEach(() => {
-    slotDao = {
-      listByDate: vi.fn(),
-      listByDateRange: vi.fn(),
-      getTablesWithFreeForSlot: vi.fn(),
-      getTablesWithFreeForSlots: vi.fn(),
-      findById: vi.fn(),
-      findMealAt: vi.fn(),
-      findMealByType: vi.fn(),
-      createSlot: vi.fn(),
-      clearSlotsByDateRange: vi.fn(),
-      addTableToSlot: vi.fn(),
-      findTableByLabel: vi.fn(),
-      createTable: vi.fn(),
-      deleteTable: vi.fn(),
-      listTables: vi.fn(),
-      listTimePatterns: vi.fn(),
-      hasAnyConfirmedBookingInRange: vi.fn(),
-      getTableSetForSlot: vi.fn(),
-      getTableSetForSlots: vi.fn(),
-    };
-
-    db = {
-      transaction: vi.fn(async (callback) => callback(slotDao)),
-    };
-
-    slotService = createSlotService({
-      slotDao,
-      db,
-      timeZone,
-      now: () => fixedNow,
-    });
+    ({ slotDao, slotService } = setupSlotService());
   });
 
   describe('Internal Query Validation Branches (validateSlotsQuery)', () => {
     it('should report all missing query parameters at once', async () => {
-      try {
-        await slotService.listAvailableSlots({});
-        expect.fail('Should have thrown a ValidationError');
-      } catch (err) {
-        expect(err).toBeInstanceOf(ValidationError);
-        expect(err.details.map((d) => d.field)).toEqual(['date', 'meal', 'partySize']);
-      }
+      const err = await rejectionOf(slotService.listAvailableSlots({}));
+      expect(err).toBeInstanceOf(ValidationError);
+      expect(err.details.map((d) => d.field)).toEqual(['date', 'meal', 'partySize']);
     });
 
     it('should trigger validateDate internal checks and fail for non-existent calendar dates (e.g., February 31st)', async () => {
-      try {
-        await slotService.listAvailableSlots({
-          date: '2026-02-31',
-          meal: 'lunch',
-          partySize: '2',
-        });
-        expect.fail('Should have thrown a ValidationError');
-      } catch (err) {
-        expect(err).toBeInstanceOf(ValidationError);
-        expect(err.details).toEqual(
-          expect.arrayContaining([
-            expect.objectContaining({ field: 'date', rule: 'invalid' }),
-          ])
-        );
-      }
+      const err = await rejectionOf(slotService.listAvailableSlots({
+        date: '2026-02-31',
+        meal: 'lunch',
+        partySize: '2',
+      }));
+      expect(err).toBeInstanceOf(ValidationError);
+      expect(err.details).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ field: 'date', rule: 'invalid' }),
+        ])
+      );
     });
 
     it('should validate partySize robustly handling various formats through validatePartySize branch', async () => {
-      try {
-        await slotService.listAvailableSlots({
-          date: '2026-08-14',
-          meal: 'lunch',
-          partySize: '0',
-        });
-        expect.fail('Should have thrown a ValidationError');
-      } catch (err) {
-        expect(err).toBeInstanceOf(ValidationError);
-        expect(err.details).toEqual(
-          expect.arrayContaining([
-            expect.objectContaining({ field: 'partySize', rule: 'invalid' }),
-          ])
-        );
-      }
+      const err = await rejectionOf(slotService.listAvailableSlots({
+        date: '2026-08-14',
+        meal: 'lunch',
+        partySize: '0',
+      }));
+      expect(err).toBeInstanceOf(ValidationError);
+      expect(err.details).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ field: 'partySize', rule: 'invalid' }),
+        ])
+      );
     });
 
     it('should validate meal format against allowed meals', async () => {
-      try {
-        await slotService.listAvailableSlots({
-          date: '2026-08-14',
-          meal: 'brunch',
-          partySize: '2',
-        });
-        expect.fail('Should have thrown a ValidationError');
-      } catch (err) {
-        expect(err).toBeInstanceOf(ValidationError);
-        expect(err.details).toEqual(
-          expect.arrayContaining([
-            expect.objectContaining({ field: 'meal' }),
-          ])
-        );
-      }
+      const err = await rejectionOf(slotService.listAvailableSlots({
+        date: '2026-08-14',
+        meal: 'brunch',
+        partySize: '2',
+      }));
+      expect(err).toBeInstanceOf(ValidationError);
+      expect(err.details).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ field: 'meal' }),
+        ])
+      );
     });
 
     it('should exclude slots that cannot seat partySize in listAvailableSlots', async () => {
@@ -146,31 +86,23 @@ describe('slotService - White-Box Tests', () => {
     it('should throw ValidationError if partySize is completely missing in seating query', async () => {
       slotDao.findById.mockResolvedValue({ id: 101, status: 'available' });
 
-      try {
-        await slotService.getSeating(101, {});
-        expect.fail('Should have thrown a ValidationError');
-      } catch (err) {
-        expect(err).toBeInstanceOf(ValidationError);
-        expect(err.details).toEqual(
-          expect.arrayContaining([
-            expect.objectContaining({ field: 'partySize', rule: 'required' }),
-          ])
-        );
-      }
+      const err = await rejectionOf(slotService.getSeating(101, {}));
+      expect(err).toBeInstanceOf(ValidationError);
+      expect(err.details).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ field: 'partySize', rule: 'required' }),
+        ])
+      );
     });
 
     it('should throw ValidationError if partySize is non-positive in seating query', async () => {
-      try {
-        await slotService.getSeating(101, { partySize: '-1' });
-        expect.fail('Should have thrown a ValidationError');
-      } catch (err) {
-        expect(err).toBeInstanceOf(ValidationError);
-        expect(err.details).toEqual(
-          expect.arrayContaining([
-            expect.objectContaining({ field: 'partySize', rule: 'invalid' }),
-          ])
-        );
-      }
+      const err = await rejectionOf(slotService.getSeating(101, { partySize: '-1' }));
+      expect(err).toBeInstanceOf(ValidationError);
+      expect(err.details).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ field: 'partySize', rule: 'invalid' }),
+        ])
+      );
     });
   });
 
@@ -202,31 +134,23 @@ describe('slotService - White-Box Tests', () => {
 
   describe('Internal CreateSlot Body Validation Branches (validateCreateSlotBody)', () => {
     it('should validate body structure and reject non-objects', async () => {
-      try {
-        await slotService.createSlot(mockStaff, ['not-an-object']);
-        expect.fail('Should have thrown ValidationError');
-      } catch (err) {
-        expect(err).toBeInstanceOf(ValidationError);
-      }
+      const err = await rejectionOf(slotService.createSlot(mockStaff, ['not-an-object']));
+      expect(err).toBeInstanceOf(ValidationError);
     });
 
     it('should detect invalid end times occurring before start times', async () => {
-      try {
-        await slotService.createSlot(mockStaff, {
-          date: '2026-08-14',
-          startTime: '14:00',
-          endTime: '12:00',
-          tables: [{ tableIdentifier: 'T1', seats: 4 }],
-        });
-        expect.fail('Should have thrown ValidationError');
-      } catch (err) {
-        expect(err).toBeInstanceOf(ValidationError);
-        expect(err.details).toEqual(
-          expect.arrayContaining([
-            expect.objectContaining({ field: 'endTime' }),
-          ])
-        );
-      }
+      const err = await rejectionOf(slotService.createSlot(mockStaff, {
+        date: '2026-08-14',
+        startTime: '14:00',
+        endTime: '12:00',
+        tables: [{ tableIdentifier: 'T1', seats: 4 }],
+      }));
+      expect(err).toBeInstanceOf(ValidationError);
+      expect(err.details).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ field: 'endTime' }),
+        ])
+      );
     });
 
     it('should validate table array items for conflicts, duplicates, length, and seats', async () => {
@@ -273,23 +197,19 @@ describe('slotService - White-Box Tests', () => {
     it('should throw ValidationError if attempting to create a slot in the past', async () => {
       slotDao.findMealByType.mockResolvedValue({ id: 2, meal_type: 'lunch' });
 
-      try {
-        await slotService.createSlot(mockStaff, {
-          date: '2026-08-14',
-          startTime: '05:00',
-          endTime: '06:00',
-          meal: 'lunch',
-          tables: [{ tableIdentifier: 'T1', seats: 4 }],
-        });
-        expect.fail('Should have thrown ValidationError for past slot');
-      } catch (err) {
-        expect(err).toBeInstanceOf(ValidationError);
-        expect(err.details).toEqual(
-          expect.arrayContaining([
-            expect.objectContaining({ rule: 'past' }),
-          ])
-        );
-      }
+      const err = await rejectionOf(slotService.createSlot(mockStaff, {
+        date: '2026-08-14',
+        startTime: '05:00',
+        endTime: '06:00',
+        meal: 'lunch',
+        tables: [{ tableIdentifier: 'T1', seats: 4 }],
+      }));
+      expect(err).toBeInstanceOf(ValidationError);
+      expect(err.details).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ rule: 'past' }),
+        ])
+      );
     });
 
     it('should suggest endTime when starting before an existing slot and startTime when starting inside', async () => {
@@ -364,24 +284,20 @@ describe('slotService - White-Box Tests', () => {
 
   describe('Internal Table Validation Branches (validateCreateSlotBody)', () => {
     it('should reject requests providing both tables and copyTablesFromSlotId (conflict)', async () => {
-      try {
-        await slotService.createSlot(mockStaff, {
-          date: '2026-08-14',
-          startTime: '12:00',
-          endTime: '13:00',
-          meal: 'lunch',
-          tables: [{ tableIdentifier: 'T1', seats: 4 }],
-          copyTablesFromSlotId: 50,
-        });
-        expect.fail('Should have thrown ValidationError');
-      } catch (err) {
-        expect(err).toBeInstanceOf(ValidationError);
-        expect(err.details).toEqual(
-          expect.arrayContaining([
-            expect.objectContaining({ field: 'tables', rule: 'conflict' }),
-          ])
-        );
-      }
+      const err = await rejectionOf(slotService.createSlot(mockStaff, {
+        date: '2026-08-14',
+        startTime: '12:00',
+        endTime: '13:00',
+        meal: 'lunch',
+        tables: [{ tableIdentifier: 'T1', seats: 4 }],
+        copyTablesFromSlotId: 50,
+      }));
+      expect(err).toBeInstanceOf(ValidationError);
+      expect(err.details).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ field: 'tables', rule: 'conflict' }),
+        ])
+      );
     });
 
     it('should reject when existing table capacity differs from catalog', async () => {
