@@ -100,7 +100,7 @@ describe('RegisterHikePage Component Tests', () => {
 
   async function fillValidForm(user, overrides = {}) {
     const data = { ...validDraft, ...overrides };
-    await user.type(screen.getByLabelText(/departure location/i), data.departureLocation);
+    expect(screen.queryByLabelText(/departure location/i)).not.toBeInTheDocument();
     await user.type(screen.getByLabelText(/^destination/i), data.destination);
     await user.type(screen.getByLabelText(/route description/i), data.routeDescription);
     await user.type(screen.getByLabelText(/^departure date$/i), data.departureDate);
@@ -144,7 +144,8 @@ describe('RegisterHikePage Component Tests', () => {
 
     await user.click(screen.getByRole('button', { name: /pick seceda/i }));
 
-    expect(screen.getByLabelText(/departure location/i)).toHaveValue('Ortisei');
+    expect(screen.queryByLabelText(/departure location/i)).not.toBeInTheDocument();
+    expect(screen.getByText('Edelweiss Hut', { exact: true })).toBeInTheDocument();
     expect(screen.getByLabelText(/^destination/i)).toHaveValue('Seceda');
     expect(screen.getByLabelText(/route description/i)).toHaveValue('Sentiero 2');
     expect(screen.getByText(/the estimated duration of your selected itinerary is/i)).toBeInTheDocument();

@@ -270,8 +270,9 @@ describe('StaffDatePicker Component Tests', () => {
     await user.click(trigger);
     expect(screen.getByRole('dialog', { name: /select a week/i })).toBeInTheDocument();
 
-    // Clicking Wednesday 18 Nov 2026 selects Monday 2026-11-16 and focuses trigger
-    await user.click(screen.getByRole('button', { name: /18 Nov 2026/i }));
+    // A whole week is one selectable control; today is not individually outlined.
+    expect(screen.getByRole('dialog').querySelector('.staff-calendar-week-row .today')).toBeNull();
+    await user.click(screen.getByRole('button', { name: /16 Nov 2026.*22 Nov 2026/i }));
     expect(handleChange).toHaveBeenCalledWith('2026-11-16');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
@@ -288,7 +289,7 @@ describe('StaffDatePicker Component Tests', () => {
     );
 
     await user.click(screen.getByRole('button', { name: /target week/i }));
-    expect(screen.getByRole('button', { name: /18 Nov 2026/i })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: /16 Nov 2026.*22 Nov 2026/i })).toHaveAttribute('aria-pressed', 'true');
 
     await user.click(screen.getByRole('button', { name: /this week/i }));
     expect(handleChange).toHaveBeenLastCalledWith('2026-11-16');

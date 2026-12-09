@@ -718,12 +718,24 @@ describe('bookingService - White-Box Tests', () => {
       expect(newHikerRes.initialPassword).toBeTruthy();
     });
 
-    it('should throw ValidationError in searchHikers if query is too short or too long', async () => {
-      await expect(bookingService.searchHikers(mockStaff, 'a')).rejects.toThrow(ValidationError);
+    it('accepts a single-character query and rejects empty or over-long ones', async () => {
+      // Whitespace-only queries are still rejected.
+      await expect(bookingService.searchHikers(mockStaff, ' ')).rejects.toThrow(ValidationError);
 
-      await expect(
-        bookingService.searchHikers(mockStaff, 'a'.repeat(105))
-      ).rejects.toThrow(ValidationError);
+      // A single character is now the minimum allowed.
+      userDao.searchHikers.mockResolvedValueOnce([
+        { id: 9, name: 'Ada', email: 'ada@hut.test', phone: null },
+      ]);
+      const singleChar = await bookingService.searchHikers(mockStaff, 'a');
+      expect(singleChar.hikers).toEqual([
+        { id: 9, name: 'Ada', email: 'ada@hut.test', phone: null },
+      ]);
+      expect(userDao.searchHikers).toHaveBeenCalledWith('a', 20);
+
+      // Over-long queries are rejected.
+      await expect(bookingService.searchHikers(mockStaff, 'a'.repeat(105))).rejects.toThrow(
+        ValidationError
+      );
     });
   });
 });

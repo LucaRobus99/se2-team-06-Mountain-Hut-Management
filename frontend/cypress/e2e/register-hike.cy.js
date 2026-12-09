@@ -83,6 +83,10 @@ describe('Mountain Hut - Hiker Journey Registration Flow', () => {
 
       cy.get(':nth-child(1) > .eh-hike-secondary', { timeout: 10000 }).click();
 
+      cy.get('#hike-departureLocation').should('not.exist');
+      cy.get('.eh-hike-timeline-end').first().should('contain.text', 'Edelweiss Hut');
+      cy.get('.eh-hike-timeline-end').first().should('contain.text', 'Streda Mastlè 64');
+
       pickEaCalendarDate('#hike-departureDate', date);
       setTimeField('#hike-departureTime', '09:00');
       pickEaCalendarDate('#hike-returnDate', date);
@@ -102,10 +106,11 @@ describe('Mountain Hut - Hiker Journey Registration Flow', () => {
 
       api('/hikes').then(({ body }) => {
         const hikes = Array.isArray(body) ? body : body.hikes ?? [];
-        const created = hikes.some(h =>
+        const created = hikes.find(h =>
           String(h.departureDate ?? h.departure_date ?? '').startsWith(date),
         );
-        expect(created, `hike on ${date} should be registered`).to.equal(true);
+        expect(created, `hike on ${date} should be registered`).to.exist;
+        expect(created.departureLocation).to.equal('Edelweiss Hut');
       });
     });
   });

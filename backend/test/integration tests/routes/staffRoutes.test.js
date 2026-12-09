@@ -97,7 +97,11 @@ describe('StaffRoutes - Integration Tests', () => {
       expect(resByQ.status).toBe(200);
       expect(Array.isArray(resByQ.body.hikers)).toBe(true);
 
-      const invalidRes = await agent.get('/api/staff/hikers').query({ query: 'a' });
+      const oneCharacter = await agent.get('/api/staff/hikers').query({ query: 'H' });
+      expect(oneCharacter.status).toBe(200);
+      expect(oneCharacter.body.hikers.some(hiker => /hanna/i.test(hiker.name))).toBe(true);
+
+      const invalidRes = await agent.get('/api/staff/hikers').query({ query: ' ' });
       expect([400, 422]).toContain(invalidRes.status);
       expect(invalidRes.body).toHaveProperty('error');
     });
@@ -169,6 +173,28 @@ describe('StaffRoutes - Integration Tests', () => {
       expect(response.header.location).toMatch(/^\/api\/bookings\/\d+$/);
       expect(response.headers['cache-control']).not.toBe('no-store');
       expect(response.body).toHaveProperty('id');
+    });
+
+    it('marks confirmed slots for the requested hiker only and stops marking them after cancellation', async () => {
+      const created = await agent.post('/api/staff/bookings').send({
+        mode: 'existingHiker', slotId: 3, partySize: 2, hikerId: 3,
+      });
+      expect(created.status).toBe(201);
+      const query = { date: '2026-11-15', meal: 'lunch', partySize: 1 };
+      const response = await agent.get('/api/staff/availability').query({ ...query, hikerId: 3 });
+      expect(response.status).toBe(200);
+      expect(response.headers['cache-control']).toBe('no-store');
+      expect(response.body.slots.find(slot => slot.id === 3)?.alreadyBooked).toBe(true);
+      expect(response.body.slots.find(slot => slot.id === 4)?.alreadyBooked).toBe(false);
+      const generic = await agent.get('/api/staff/availability').query(query);
+      expect(generic.body.slots.find(slot => slot.id === 3)).not.toHaveProperty('alreadyBooked');
+      const invalid = await agent.get('/api/staff/availability').query({ ...query, hikerId: 'x' });
+      expect(invalid.status).toBe(400);
+      const staffId = await agent.get('/api/staff/availability').query({ ...query, hikerId: 1 });
+      expect(staffId.status).toBe(404);
+      await db.query("UPDATE bookings SET status = 'cancelled' WHERE id = $1", [created.body.id]);
+      const afterCancellation = await agent.get('/api/staff/availability').query({ ...query, hikerId: 3 });
+      expect(afterCancellation.body.slots.find(slot => slot.id === 3)?.alreadyBooked).toBe(false);
     });
 
     it('should set Cache-Control: no-store when creating a newHiker booking with initialPassword', async () => {

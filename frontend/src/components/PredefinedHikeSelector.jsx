@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Offcanvas } from 'react-bootstrap';
 import { listHikeCatalogue } from '../api/hikes.js';
 import { HikeIcon, HikeError } from './HikeUI.jsx';
-import { formatDuration } from '../utils/hikeValidation.js';
+import { HUT_NAME, formatDuration } from '../utils/hikeValidation.js';
 
 export default function PredefinedHikeSelector({ selected, onSelect, disabled }) {
   const [expanded, setExpanded] = useState(false);
@@ -22,9 +22,9 @@ export default function PredefinedHikeSelector({ selected, onSelect, disabled })
     });
     return () => controller.abort();
   }, [expanded, reload]);
-  const filtered = catalogue.filter(item => [item.destination, item.departureLocation, item.routeDescription, ...item.passages.map(p => p.name)].join(' ').toLowerCase().includes(query.trim().toLowerCase()));
+  const filtered = catalogue.filter(item => [item.destination, item.routeDescription, ...item.passages.map(p => p.name)].join(' ').toLowerCase().includes(query.trim().toLowerCase()));
   function choose(item) {
-    onSelect(item);
+    onSelect(item ? { ...item, departureLocation: HUT_NAME } : null);
     setExpanded(false);
   }
   return <>
@@ -38,7 +38,7 @@ export default function PredefinedHikeSelector({ selected, onSelect, disabled })
       </div>
     </div>
     <Offcanvas show={expanded} placement="end" onHide={() => setExpanded(false)} className="eh-hike-drawer" aria-labelledby="hike-catalogue-title">
-      <Offcanvas.Header closeButton><div><p className="eh-hike-drawer-eyebrow">YOUR ALPINE JOURNEY</p><Offcanvas.Title as="h2" id="hike-catalogue-title">Suggested hikes</Offcanvas.Title><p>Find an itinerary to use as your starting point.</p></div></Offcanvas.Header>
+      <Offcanvas.Header closeButton><div><p className="eh-hike-drawer-eyebrow">YOUR ALPINE JOURNEY</p><Offcanvas.Title as="h2" id="hike-catalogue-title">Suggested hikes</Offcanvas.Title><p>All suggested hikes start and end at Edelweiss Hut.</p></div></Offcanvas.Header>
       <Offcanvas.Body>
         <label className="eh-hike-search-label" htmlFor="hike-catalogue-search">Search itineraries</label>
         <input id="hike-catalogue-search" className="eh-hike-search" type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search by destination or route…" />
@@ -47,7 +47,6 @@ export default function PredefinedHikeSelector({ selected, onSelect, disabled })
             <div>
               <div className="eh-hike-catalogue-heading"><h4>{item.destination}</h4></div>
               <dl className="eh-hike-catalogue-details">
-                <div><dt>Departure</dt><dd>{item.departureLocation || 'To be specified'}</dd></div>
                 <div><dt>Route description</dt><dd>{item.routeDescription}</dd></div>
                 <div><dt>Passage points</dt><dd>{item.passages.length ? item.passages.map(point => point.name).join(' → ') : 'None'}</dd></div>
                 <div><dt>Estimated round-trip duration</dt><dd className="eh-hike-catalogue-duration">{formatDuration(item.estimatedDurationMin) ? <>Approx. {formatDuration(item.estimatedDurationMin)}</> : 'Not available'}</dd></div>
@@ -56,7 +55,7 @@ export default function PredefinedHikeSelector({ selected, onSelect, disabled })
             <button type="button" className="eh-hike-secondary" disabled={disabled} onClick={() => choose(item)}>{selected?.id === item.id ? 'Selected' : 'Use itinerary'}</button>
           </article>)}
         </div>
-        <p className="eh-hike-drawer-note">You can customize the suggested route before registering. Your changes are kept when switching itineraries. Routes and durations are illustrative demo data.</p>
+        <p className="eh-hike-drawer-note">You can customize the destination, route description and passage points before registering. Your changes are kept when switching itineraries.</p>
       </Offcanvas.Body>
     </Offcanvas>
   </>;

@@ -184,7 +184,7 @@ describe('MyHikesPage Component Tests', () => {
     );
 
     expect(await screen.findByText('Your hike has been registered.')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: /no upcoming hikes/i })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /no upcoming hikes/i })).toBeInTheDocument();
     expect(screen.getByText('Your planned itineraries will appear here.')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /past/i }));

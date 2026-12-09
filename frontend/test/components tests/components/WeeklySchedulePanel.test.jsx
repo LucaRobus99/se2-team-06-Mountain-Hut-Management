@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import WeeklySchedulePanel from '../../../src/components/WeeklySchedulePanel.jsx';
 import { listStaffSlots, listSlotCatalog, previewWeeklyCopy, copyWeeklySchedule } from '../../../src/api/slots.js';
 
 vi.mock('../../../src/api/slots.js', async importOriginal => ({
   ...(await importOriginal()),
+  todayInHut: () => '2026-11-10',
   listStaffSlots: vi.fn(),
   listSlotCatalog: vi.fn(),
   previewWeeklyCopy: vi.fn(),
@@ -110,17 +111,44 @@ describe('Weekly schedule confirmation', () => {
     expect(copyWeeklySchedule).not.toHaveBeenCalled();
   });
 
-  it('disables confirmation when destination reservations prevent copying', async () => {
-    const user = userEvent.setup();
+  it('warns before review and blocks copying when destination reservations exist', async () => {
     render(<WeeklySchedulePanel active />);
     previewWeeklyCopy.mockRejectedValue(
       new Error('The destination week contains reservations and cannot be overwritten.')
     );
 
-    const dialog = await selectWeeks(user);
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/contains reservations/i);
-    expect(within(dialog).getByRole('button', { name: 'Copy weekly schedule' })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Choose source week'), { target: { value: source } });
+    fireEvent.change(screen.getByLabelText('Choose destination week'), { target: { value: target } });
+    expect(await screen.findByRole('alert')).toHaveTextContent(/contains reservations/i);
+    expect(screen.getByRole('button', { name: /review weekly copy/i })).toBeDisabled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(copyWeeklySchedule).not.toHaveBeenCalled();
+  });
+
+  it('blocks a destination that has already started without calling preview', async () => {
+    render(<WeeklySchedulePanel active />);
+    fireEvent.change(screen.getByLabelText('Choose source week'), { target: { value: '2026-11-02' } });
+    fireEvent.change(screen.getByLabelText('Choose destination week'), { target: { value: '2026-11-09' } });
+    expect(await screen.findByRole('alert')).toHaveTextContent(/must not have started/i);
+    expect(screen.getByRole('button', { name: /review weekly copy/i })).toBeDisabled();
+    expect(previewWeeklyCopy).not.toHaveBeenCalled();
+  });
+
+  it('ignores a late conflict for a previously selected destination week', async () => {
+    let rejectOld;
+    previewWeeklyCopy.mockImplementation(input => input.targetWeekStart === target
+      ? new Promise((resolve, reject) => { rejectOld = reject; })
+      : Promise.resolve(preview));
+    render(<WeeklySchedulePanel active />);
+    fireEvent.change(screen.getByLabelText('Choose source week'), { target: { value: source } });
+    fireEvent.change(screen.getByLabelText('Choose destination week'), { target: { value: target } });
+    await waitFor(() => expect(rejectOld).toBeTypeOf('function'));
+    expect(screen.getByRole('button', { name: /review weekly copy/i })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Choose destination week'), { target: { value: '2026-11-30' } });
+    await waitFor(() => expect(screen.getByRole('button', { name: /review weekly copy/i })).toBeEnabled());
+    await act(async () => rejectOld(new Error('Old destination contains reservations')));
+    expect(screen.queryByText('Old destination contains reservations')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /review weekly copy/i })).toBeEnabled();
   });
 
   it('shows errors when destination week equals or precedes source week', async () => {
@@ -179,6 +207,7 @@ describe('Weekly schedule confirmation', () => {
     await user.click(screen.getByRole('button', { name: /try again/i }));
 
     await waitFor(() => expect(screen.getByText('No slots to copy')).toBeInTheDocument());
+    expect(screen.getByText(/source week has no slots to copy/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /review weekly copy/i })).toBeDisabled();
   });
 

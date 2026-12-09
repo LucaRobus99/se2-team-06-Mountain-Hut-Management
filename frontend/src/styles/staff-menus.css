@@ -244,7 +244,7 @@
 .staff-assignment-panel .staff-assignment-selected { background:#edf2e9; }
 .staff-assignment-panel .staff-assignment-selected .staff-menu-list-item { background:#fff; }
 .staff-assignment-panel .staff-wizard-footer > .staff-primary-button { margin-left:auto; }
-.staff-assignment-panel .staff-menu-step-intro { margin-bottom:22px; }
+.staff-assignment-panel .staff-menu-step-intro { margin:0 0 16px; }
 .staff-assignment-panel .is-slot-editor > .staff-panel { background:#f7f9f5; border-color:#d4dfd0; }
 .is-slot-editor .staff-menu-fields { padding:16px; border-radius:12px; background:#fff; border:1px solid #dce5d8; }
 .staff-slot-editor-footer { margin-top:22px; padding-top:18px; border-top:1px solid #d6e0d3; display:grid; gap:16px; }
@@ -308,23 +308,23 @@
 
 /* Final staff polish: quiet sage surfaces, clear actions and warm optional settings. */
 .staff-shell .staff-assignment-panel .staff-assignment-service-label {
-  color:#54735e; font-size:.88rem; font-weight:700; letter-spacing:.045em;
+  color:#54735e; font:700 .88rem/1.55 system-ui,sans-serif; letter-spacing:.12em; text-transform:uppercase;
   margin-top:8px; line-height:1.55;
 }
 .staff-shell .staff-assignment-panel .staff-assignment-grid {
   grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);
 }
 .staff-shell .staff-assignment-panel .staff-choice-card {
-  background:#f3f7f0; border-color:#d1dfcd;
+  background:#fffdfa; border-color:#e4ddd2;
 }
 .staff-shell .staff-assignment-panel .staff-assignment-selected {
-  background:#f8faf6; border-color:#d5dfd1;
+  background:#f6f8f3; border-color:#d5dfd1;
 }
 .staff-shell .staff-assignment-panel .staff-menu-stacked {
   display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
   gap:10px; background:#edf3e9; border:1px solid #d0decb; border-left:3px solid #8da78f;
 }
-.staff-assignment-panel .staff-menu-stacked > strong { flex:1 1 100px; min-width:0; }
+.staff-assignment-panel .staff-menu-name { flex:1 1 100px; min-width:0; display:grid; gap:4px; overflow-wrap:anywhere; }
 .staff-shell .staff-assignment-panel .staff-menu-stacked .staff-menu-actions {
   display:flex; flex:0 1 auto; gap:6px; justify-content:flex-end; margin-left:auto;
 }
@@ -333,8 +333,8 @@
 }
 .staff-shell .staff-assignment-panel .staff-menu-stacked .staff-menu-preview-button svg { width:13px; height:13px; }
 .staff-shell .staff-menu-library-card { background:#f8faf6; border-color:#d4dfd0; }
-.staff-drawer-theme .staff-save-template-option { background:#faf7f0; border-color:#e2d8c6; transition:background .15s,border-color .15s; }
-.staff-drawer-theme .staff-save-template-option.is-selected { background:#eee2cd; border-color:#b99a70; box-shadow:inset 3px 0 #a58153; color:#684b2d; }
+.staff-drawer-theme .staff-save-template-option { background:#f2f5ef; border-color:#d6e0d3; transition:background .15s,border-color .15s; }
+.staff-drawer-theme .staff-save-template-option.is-selected { background:#e5eee2; border-color:#a9bea7; box-shadow:inset 3px 0 #78977d; color:#304d3c; }
 .staff-menu-assign-dialog .staff-menu-pick.is-unavailable { background:#eef0ef; border-color:#d3d9d5; }
 .staff-menu-assign-dialog .staff-menu-pick.is-unavailable .staff-assign-service strong { color:#59635e; }
 .staff-menu-assign-dialog .staff-menu-pick.is-unavailable .staff-assign-service small { color:#626c66; }
@@ -351,4 +351,53 @@
   .staff-daily-scroll > .staff-slot-card { display:grid; grid-row:1 / span 5; grid-template-rows:subgrid; row-gap:0; align-content:start; }
 }
 .staff-catalog-in-use { font-size:.78rem; color:#657269; padding:7px 4px; display:block; }
-.staff-menu-variant { display:inline-block; font-size:.72rem; color:#775334; background:#f3eadc; border-radius:5px; padding:3px 6px; margin-left:6px; }
+.staff-menu-name .staff-menu-variant { display:block; font-size:.85rem; font-weight:500; color:#59665d; margin:0; line-height:1.35; }
+
+/* Available menus are neutral; assigned copies retain the sage background. */
+.staff-shell .staff-assignment-panel .staff-choice-heading .staff-menu-add {
+  background:#fffdfa; color:#304d3c; border:1px solid #b9c9b8;
+}
+.staff-shell .staff-assignment-panel .staff-choice-heading .staff-menu-add:hover:not(:disabled) {
+  background:#edf3e9; border-color:#76917c;
+}
+.staff-shell .staff-assignment-panel .staff-choice-heading .is-added {
+  background:#dce9d9; color:#365a40; border-color:#adc4aa; opacity:1;
+}
+.staff-menu-target { min-width:0; scroll-margin-top:20px; }
+.staff-slot-operation-detail[hidden] { display:none !important; }
+
+/* Stack menu names without changing the horizontal table-capacity chips. */
+.staff-daily-scroll .staff-slot-menu-summary { display:flex; flex-direction:column; align-items:stretch; gap:0; }
+.staff-daily-scroll .staff-slot-menu-summary > .staff-slot-tables { flex-direction:column; align-items:flex-start; gap:6px; margin:4px 0 12px; }
+.staff-daily-scroll .staff-slot-menu-summary > .staff-slot-tables > span { max-width:100%; overflow-wrap:anywhere; }
+.staff-daily-scroll .staff-slot-menu-summary > p { margin:4px 0 12px; }
+.staff-shell .staff-daily-scroll .staff-slot-menu-summary > .staff-slot-menu-action { margin-top:auto; flex-shrink:0; min-height:40px; }
+.staff-daily-scroll .staff-slot-menu-summary > .staff-menu-kicker { display:block; }
+
+.staff-shell .staff-assignment-panel .staff-choice-card.is-selected { background:#e9f1e5; border-color:#a9bea7; }
+.staff-assignment-panel { container-type:inline-size; min-width:0; }
+@container (max-width: 860px) {
+  .staff-shell .staff-assignment-panel .staff-assignment-grid { grid-template-columns:minmax(0,1fr); }
+}
+.staff-assignment-grid > * { min-width:0; }
+.staff-shell .staff-assignment-panel .staff-panel-heading { margin-bottom:12px; }
+.staff-assignment-panel .staff-menu-actions { flex-wrap:wrap; }
+.staff-menu-editor-host .staff-menu-validation { margin:1rem 0 .75rem; }
+/* The editor may be much narrower than the viewport (drawer or staff sidebar). */
+.staff-menu-editor-host { container-type:inline-size; min-width:0; }
+@container (max-width: 720px) {
+  .staff-menu-workspace.is-split { grid-template-columns:minmax(0,1fr); }
+  .staff-menu-editor, .staff-menu-preview { min-width:0; }
+}
+.staff-menu-preview, .staff-menu-paper, .staff-menu-name { overflow-wrap:anywhere; }
+
+/* Slot management stays in a single drawer; the wizard keeps its inline layout. */
+.staff-menu-drawer.is-management:not(.is-editor) { --bs-offcanvas-width:min(100%,640px); }
+.staff-drawer-theme .staff-assignment-panel { padding:0; border:0; box-shadow:none; background:transparent; }
+.staff-drawer-theme .staff-assignment-panel .staff-panel-heading { margin-bottom:16px; }
+.staff-shell.staff-drawer-theme .staff-assignment-panel .staff-assignment-grid { grid-template-columns:minmax(0,1fr); gap:16px; }
+.staff-drawer-theme .staff-assignment-browse { justify-self:start; }
+.staff-drawer-theme .staff-assignment-panel .staff-menu-stacked { flex-wrap:wrap; }
+.staff-drawer-theme .staff-assignment-panel .staff-menu-actions { flex-wrap:wrap; }
+.staff-drawer-theme .staff-assignment-panel .staff-choice-heading strong { min-width:0; overflow-wrap:anywhere; }
+.staff-drawer-theme .staff-assignment-return { margin-bottom:16px; }

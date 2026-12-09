@@ -3,7 +3,7 @@ import { Alert } from 'react-bootstrap';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { savePendingBooking, clearPendingBooking } from '../utils/pendingBooking.js';
-import { getAvailableSlots, getSlotSeating, checkSlotBooking } from '../api/booking.js';
+import { getAvailableSlots, getSlotSeating, checkSlotBooking, getMyBookings } from '../api/booking.js';
 import { AlpineDatePicker, AlpineMealSelect, MEAL_OPTIONS } from '../components/AlpineBookingFields.jsx';
 import AvailabilitySlotCard from '../components/AvailabilitySlotCard.jsx';
 import SlotAvailabilityState from '../components/SlotAvailabilityState.jsx';
@@ -16,6 +16,10 @@ function todayInHut() {
     timeZone: 'Europe/Rome', year: 'numeric', month: '2-digit', day: '2-digit'
   }).formatToParts(date).map(part => [part.type, part.value]));
   return `${parts.year}-${parts.month}-${parts.day}`;
+}
+function validSearch({ date, meal, partySize }) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(date || '') && MEAL_OPTIONS.some(item => item.value === meal)
+    && /^\d+$/.test(String(partySize)) && Number.isSafeInteger(Number(partySize)) && Number(partySize) > 0;
 }
 function formatDate(iso) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(iso || '')) return iso || '';
@@ -31,6 +35,7 @@ export default function AvailabilityPage() {
   const [meal, setMeal] = useState(searchParams.get('meal') || 'lunch');
   const [partySize, setPartySize] = useState(searchParams.get('guests') || '2');
   const [result, setResult] = useState(null);
+  const [bookedCheck, setBookedCheck] = useState(null);
   const [selectedSlotId, setSelectedSlotId] = useState(null);
   const [seating, setSeating] = useState(null);
   const [pendingSplit, setPendingSplit] = useState(null);
@@ -42,11 +47,30 @@ export default function AvailabilityPage() {
   const [checkingSeating, setCheckingSeating] = useState(false);
   const searchRequest = useRef(0);
   const selectionRequest = useRef(0);
-  const searched = useRef(false);
   const liveTimer = useRef(null);
   const resultsRef = useRef(null);
   const [reservedHeight, setReservedHeight] = useState(0);
-  const searchReady = useMemo(() => Boolean(date && meal && /^\d+$/.test(partySize) && Number(partySize) > 0), [date, meal, partySize]);
+  const searchReady = useMemo(() => validSearch({ date, meal, partySize }), [date, meal, partySize]);
+
+  // Check known duplicate reservations in one owner-only read, before a
+  // slot is clicked. The per-slot check remains the authoritative preflight.
+  const currentBookedCheck = bookedCheck?.result === result && bookedCheck?.userId === user?.id ? bookedCheck : null;
+  const checkingBookings = Boolean(result?.slots?.length && user?.role === 'hiker' && (!currentBookedCheck || currentBookedCheck.loading));
+  const bookedIds = user?.role === 'hiker' ? currentBookedCheck?.ids : null;
+  useEffect(() => {
+    if (!result?.slots?.length || user?.role !== 'hiker') return;
+    let active = true;
+    const userId = user.id;
+    setBookedCheck({ result, userId, loading: true, ids: new Set(), error: '' });
+    getMyBookings().then(bookings => {
+      if (!active) return;
+      const ids = new Set(bookings.filter(b => b.status === 'confirmed' && b.slot?.id != null).map(b => String(b.slot.id)));
+      setBookedCheck({ result, userId, loading: false, ids, error: '' });
+    }).catch(() => {
+      if (active) setBookedCheck({ result, userId, loading: false, ids: new Set(), error: 'Could not pre-check your existing bookings. We will check the selected time before booking.' });
+    });
+    return () => { active = false; };
+  }, [result, user?.id, user?.role]);
 
   function resetSelection() { selectionRequest.current += 1; setSelectedSlotId(null); setSeating(null); setPendingSplit(null); setCheckingSeating(false); }
   function preserveResultsSpace() {
@@ -58,6 +82,7 @@ export default function AvailabilityPage() {
     resetSelection();
     searchRequest.current += 1; // Ignore responses for an earlier form selection.
     setLoading(false);
+    setBookedCheck(null);
     setResult(null); // Never show stale availability for a new party/date/meal.
     setError('');
     setBookingNotice('');
@@ -65,20 +90,21 @@ export default function AvailabilityPage() {
     clearTimeout(liveTimer.current);
     const next = { date: setter === setDate ? value : date, meal: setter === setMeal ? value : meal,
       partySize: setter === setPartySize ? value : partySize };
-    if (searched.current && next.date && next.meal && /^\d+$/.test(next.partySize) && Number(next.partySize) > 0) {
+    if (validSearch(next)) {
       liveTimer.current = setTimeout(() => {
         const params = new URLSearchParams({ date: next.date, meal: next.meal, guests: next.partySize });
         if (params.toString() === searchParams.toString()) void performSearch(next);
         else setSearchParams(params, { replace: true });
       }, 220);
-    }
+    } else { setReservedHeight(0); }
   }
 
   async function performSearch(values) {
     preserveResultsSpace();
-    searched.current = true;
+    if (!validSearch(values)) return;
     const request = ++searchRequest.current;
     setLoading(true);
+    setBookedCheck(null);
     setResult(null);
     setError('');
     setSlotNotice('');
@@ -111,23 +137,19 @@ export default function AvailabilityPage() {
     setMeal(next.meal);
     setPartySize(next.partySize);
     resetSelection();
-    if (params.has('date')) {
-      // This runs on initial load AND internal navigation/back/forward when
-      // search parameters change, not just once when the component mounts.
-      void performSearch(next);
-    } else {
-      searched.current = false;
-      setResult(null);
-      setReservedHeight(0);
-      searchRequest.current += 1;
-      setLoading(false);
-      setError('');
+    // Default searches also run automatically. Debounce only the initial
+    // default search so edits or a manual search can cancel it.
+    searchRequest.current += 1;
+    setBookedCheck(null); setResult(null); setReservedHeight(0); setLoading(false); setError('');
+    if (validSearch(next)) {
+      if (params.has('date')) void performSearch(next);
+      else liveTimer.current = setTimeout(() => { void performSearch(next); }, 220);
     }
     // Route query changes are the source of truth for prefilled searches.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.search]);
 
-  useEffect(() => () => clearTimeout(liveTimer.current), []);
+  useEffect(() => () => { clearTimeout(liveTimer.current); searchRequest.current += 1; selectionRequest.current += 1; }, []);
 
   useEffect(() => {
     setBookingNotice(location.state?.bookingNotice || '');
@@ -149,7 +171,7 @@ export default function AvailabilityPage() {
   }
 
   async function handleSelectSlot(slot) {
-    if (checkingSeating || loading) return;
+    if (checkingSeating || loading || checkingBookings || bookedIds?.has(String(slot.id))) return;
     if (selectedSlotId === slot.id && seating) return;
     setError('');
     setBookingNotice('');
@@ -163,6 +185,7 @@ export default function AvailabilityPage() {
         const alreadyBooked = await checkSlotBooking(slot.id);
         if (request !== selectionRequest.current) return;
         if (alreadyBooked) {
+          setBookedCheck(current => current?.result === result ? { ...current, ids: new Set([...current.ids, String(slot.id)]) } : current);
           setSlotNotice('You already have a confirmed reservation for this time slot. Please choose a different time.');
           return;
         }
@@ -229,6 +252,7 @@ export default function AvailabilityPage() {
           </button>
         </form>
 
+        {!searchReady && <p className="eh-search-message" role="status">Choose a date, a meal and a positive whole number of guests.</p>}
         {bookingNotice && <Alert variant={bookingNoticeType} role={bookingNoticeType === 'danger' ? 'alert' : 'status'}
           className={`eh-availability-error${bookingNoticeType === 'danger' ? ' eh-slot-duplicate-notice' : ''}`}>{bookingNotice}</Alert>}
         {error && <Alert variant="danger" role="alert" className="eh-availability-error">{error}</Alert>}
@@ -247,10 +271,14 @@ export default function AvailabilityPage() {
               <div className="eh-slot-cards">
                 {result.slots.map((slot, index) => (
                   <AvailabilitySlotCard key={slot.id} slot={slot} index={index} partySize={result.partySize}
-                    selected={selectedSlotId === slot.id} disabled={checkingSeating} onClick={() => handleSelectSlot(slot)} />
+                    selected={selectedSlotId === slot.id} disabled={checkingSeating || checkingBookings}
+                    unavailableReason={bookedIds?.has(String(slot.id)) ? 'Already booked by you' : ''}
+                    onClick={() => handleSelectSlot(slot)} />
                 ))}
               </div>
             )}
+            {checkingBookings && <p className="eh-search-message" role="status">Checking your existing bookings…</p>}
+            {user?.role === 'hiker' && currentBookedCheck?.error && <p className="eh-search-message" role="status">{currentBookedCheck.error}</p>}
             {checkingSeating && <p className="eh-search-message" role="status">Checking your reservation and seating...</p>}
             {slotNotice && <Alert variant="danger" role="alert" className="eh-slot-duplicate-notice">{slotNotice}</Alert>}
             {selectedSlot && seating && (
@@ -272,7 +300,7 @@ export default function AvailabilityPage() {
             )}
           </section>
         ) : !loading && !error ? (
-          <div className="eh-availability-prompt"><h2>Your table is one search away.</h2><p>Choose a date, a meal and your group size to see available times.</p></div>
+          <div className="eh-availability-prompt"><h2>{searchReady ? "Updating availability…" : "Choose your visit details"}</h2><p>Available times update automatically as you change your selection.</p></div>
         ) : null}
         </div>
       </div>

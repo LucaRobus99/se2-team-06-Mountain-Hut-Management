@@ -306,8 +306,8 @@ export function createBookingService({
 
       const query = typeof rawQuery === 'string' ? rawQuery.trim() : '';
 
-      if (query.length < 2) {
-        throw invalidFields([invalid('query', 'at least 2 characters')]);
+      if (!query) {
+        throw invalidFields([required('query')]);
       }
 
       if (query.length > 100) {
@@ -333,6 +333,21 @@ export function createBookingService({
           phone: row.phone ?? null,
         })),
       };
+    },
+
+    /** Staff-only lookup for availability cards; expose slot IDs, not booking details. */
+    async getStaffBookedSlotIds(user, rawHikerId) {
+      assertStaffUser(user);
+      const hikerId = parsePositiveInt(rawHikerId);
+      if (!Number.isSafeInteger(hikerId) || hikerId <= 0) {
+        throw invalidFields([invalid('hikerId', EXPECTED.positiveInt)]);
+      }
+      const hiker = await userDao.findById(hikerId);
+      if (!hiker || hiker.role !== 'hiker') {
+        throw new NotFoundError('Hiker not found.', 'HIKER_NOT_FOUND');
+      }
+      const rows = await bookingDao.listByHiker(hikerId);
+      return new Set(rows.filter(row => row.status === 'confirmed').map(row => String(row.slot_id)));
     },
 
     /**

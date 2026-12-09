@@ -1,4 +1,7 @@
-export const emptyHike = () => ({ destination: '', departureLocation: '', routeDescription: '', departureDate: '', departureTime: '', returnDate: '', returnTime: '', passages: [] });
+export const HUT_NAME = 'Edelweiss Hut';
+export const HUT_LOCATION = 'Streda Mastlè 64 · Santa Cristina Val Gardena (BZ)';
+
+export const emptyHike = () => ({ destination: '', departureLocation: HUT_NAME, routeDescription: '', departureDate: '', departureTime: '', returnDate: '', returnTime: '', passages: [] });
 export function hutDateTime(now = new Date()) {
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Europe/Rome', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
@@ -13,9 +16,8 @@ export function validDate(value) {
 const validTime = value => /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
 export function validateHike(draft, now = new Date()) {
   const errors = {};
-  for (const field of ['departureLocation', 'destination', 'routeDescription']) if (!draft[field].trim()) errors[field] = 'This field is required.';
+  for (const field of ['destination', 'routeDescription']) if (!draft[field].trim()) errors[field] = 'This field is required.';
   if (draft.destination.trim().length > 100) errors.destination = 'Use at most 100 characters.';
-  if (draft.departureLocation.trim().length > 100) errors.departureLocation = 'Use at most 100 characters.';
   for (const field of ['departureDate', 'returnDate']) if (!validDate(draft[field])) errors[field] = 'Choose a valid date.';
   for (const field of ['departureTime', 'returnTime']) if (!validTime(draft[field])) errors[field] = 'Choose a valid time.';
   if (validDate(draft.departureDate) && draft.departureDate < hutDateTime(now).slice(0, 10)) errors.departureDate = 'The planned departure date cannot be in the past.';
@@ -28,10 +30,10 @@ export function validateHike(draft, now = new Date()) {
   return errors;
 }
 export function hikePayload(draft) {
-  const { destination, departureLocation, routeDescription, departureDate, departureTime, returnDate, returnTime, passages } = draft;
+  const { destination, routeDescription, departureDate, departureTime, returnDate, returnTime, passages } = draft;
   return {
     destination: destination.trim(),
-    departureLocation: departureLocation.trim(),
+    departureLocation: HUT_NAME,
     routeDescription: routeDescription.trim(),
     departureAt: `${departureDate}T${departureTime}`,
     expectedReturnAt: `${returnDate}T${returnTime}`,

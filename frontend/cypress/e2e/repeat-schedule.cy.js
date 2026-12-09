@@ -1,6 +1,6 @@
 import { api, assertIsolatedServer } from '../support/hutFixtures.js';
 
-// Staff date picker buttons are labelled like "1 Mar 2027".
+// Weekly picker buttons are labelled with the full Monday–Sunday range.
 const dayLabel = date => new Intl.DateTimeFormat('en-GB', {
   day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
 }).format(new Date(`${date}T00:00:00Z`));
@@ -42,7 +42,7 @@ function pickStaffDate(trigger, date) {
   cy.get(trigger).click();
   function pick(monthsLeft = 8) {
     cy.get('.staff-calendar').then(calendar => {
-      const day = calendar.find(`button[aria-label="${dayLabel(date)}"]`);
+      const day = calendar.find(`button[aria-label="${dayLabel(date)} – ${dayLabel(addDaysUtc(date, 6))}"]`);
       if (day.length) {
         cy.wrap(day).click();
       } else {
@@ -106,7 +106,7 @@ describe('Mountain Hut - Repeat Weekly Schedule (MH-09)', () => {
       pickStaffDate('#staff-source-week', sourceMonday);
       pickStaffDate('#staff-target-week', targetMonday);
 
-      cy.get('.staff-primary-button', { timeout: 10000 }).click();
+      cy.contains('button', 'Review weekly copy', { timeout: 10000 }).should('be.enabled').click();
       cy.get('.modal-footer > .staff-primary-button', { timeout: 10000 }).should('be.visible').click();
       cy.get('.modal', { timeout: 10000 }).should('not.exist');
 

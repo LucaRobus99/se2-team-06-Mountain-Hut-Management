@@ -35,6 +35,7 @@ describe('Edit booking — photographic availability slots', () => {
     expect(await screen.findByRole('button', { name: /13:00.*3 tables available/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /13:00.*3 tables available/i }).querySelector('.eh-status-dot--green')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /12:00.*1 table available/i }).querySelector('.eh-status-dot--yellow')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /12:00/i })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.queryByText('Current time')).not.toBeInTheDocument();
     expect(screen.queryByText('Available times')).not.toBeInTheDocument();
     expect(screen.queryByText(/Choose one of the available slots/i)).not.toBeInTheDocument();
@@ -102,7 +103,7 @@ describe('Edit booking — photographic availability slots', () => {
     await user.click(screen.getByRole('button', { name: 'Choose another time' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(updateBooking).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: /12:00/i })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: /12:00/i })).toHaveAttribute('aria-pressed', 'true');
     await user.click(split);
     await user.click(await screen.findByRole('button', { name: 'Continue with split seating' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -144,7 +145,7 @@ describe('Edit booking — photographic availability slots', () => {
   it('removes the original time if the increased group does not fit', async () => {
     render(<EditBookingForm booking={booking} onCancel={vi.fn()} onSaved={vi.fn()} />);
     const current = await screen.findByRole('button', { name: /12:00/i });
-    expect(current).toHaveAttribute('aria-pressed', 'false');
+    expect(current).toHaveAttribute('aria-pressed', 'true');
     fireEvent.change(screen.getByLabelText('Guests'), { target: { value: '3' } });
     expect(await screen.findByText(/your original time is unavailable/i)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /12:00/i })).not.toBeInTheDocument();
@@ -168,7 +169,7 @@ describe('Edit booking — photographic availability slots', () => {
     expect(screen.getByRole('button', { name: /save changes/i })).toBeDisabled();
     expect(screen.queryByRole('button', { name: /12:00/i })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /try again/i }));
-    expect(await screen.findByRole('button', { name: /12:00/i })).toHaveAttribute('aria-pressed', 'false');
+    expect(await screen.findByRole('button', { name: /12:00/i })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('refreshes availability after a conflicting save while preserving the draft', async () => {

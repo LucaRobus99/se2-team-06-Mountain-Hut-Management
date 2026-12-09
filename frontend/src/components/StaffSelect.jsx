@@ -1,3 +1,4 @@
+import useViewportPopover from '../utils/useViewportPopover.js';
 import { useEffect, useRef, useState } from 'react';
 
 /** Compact, keyboard-accessible staff select; no external dependency. */
@@ -5,6 +6,8 @@ export default function StaffSelect({ id, value, onChange, options, placeholder 
   const rootRef = useRef(null);
   const buttonRef = useRef(null);
   const [open, setOpen] = useState(false);
+  const panelRef = useRef(null);
+  useViewportPopover(open, buttonRef, panelRef, preferredPlacement);
   const [activeIndex, setActiveIndex] = useState(0);
   const [placement, setPlacement] = useState('below');
   const [listMaxHeight, setListMaxHeight] = useState(232);
@@ -67,7 +70,7 @@ export default function StaffSelect({ id, value, onChange, options, placeholder 
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
       </button>
       {open && options.length > 0 && (
-        <div id={`${id}-options`} className={`staff-select-options ${placement === 'above' ? 'staff-select-options--above' : ''}`}
+        <div ref={panelRef} id={`${id}-options`} className={`staff-select-options ${placement === 'above' ? 'staff-select-options--above' : ''}`}
           style={{ maxHeight: `${listMaxHeight}px` }} role="listbox" aria-label={placeholder}>
           {options.map((option, index) => (
             <button type="button" role="option" aria-selected={index === selectedIndex} tabIndex={-1}

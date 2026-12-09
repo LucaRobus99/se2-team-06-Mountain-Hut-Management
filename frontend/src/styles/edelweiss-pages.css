@@ -111,6 +111,8 @@
 .eh-slot-tile:only-child { width: 100%; max-width: 560px; }
 .eh-slot-tile:hover:not(:disabled) { transform: translateY(-3px); border-color: #749178; box-shadow: 0 16px 34px rgba(46,48,37,.16); }
 .eh-slot-tile:disabled { opacity: .6; cursor: wait; }
+.eh-slot-tile--unavailable:disabled { opacity: .75; cursor: not-allowed; }
+.eh-slot-tile--unavailable .eh-slot-availability { color: #79513d; }
 .eh-slot-tile--selected, .eh-slot-tile--selected:hover:not(:disabled) { border-color: #2e5940; box-shadow: 0 0 0 2px rgba(46,89,64,.24); transform:none; }
 .eh-slot-tile img { display: block; width: 100%; height: clamp(124px, 12vw, 165px); object-fit: cover; object-position: center 50%; flex:none; }
 .eh-slot-tile-body { width:100%; flex:1; padding: 1rem 1.15rem 1.15rem; min-height: 126px; display: flex; justify-content: space-between; align-items: center; gap: .8rem; }
@@ -957,4 +959,14 @@
   .eh-booking-actions .eh-button { flex-basis: auto; width: 100%; }
   .eh-selection-summary { align-items: stretch; }
   .eh-selection-summary .eh-button { width: 100%; justify-content: center; }
+}
+
+/* Desktop Find us: align the complete map with all three information cards.
+   Keep the full illustration visible; never crop its route labels. */
+@media (min-width:921px) {
+  .eh-find-us-page .eh-find-us-layout { align-items:stretch; }
+  .eh-find-us-page .eh-route-visual { align-self:stretch; aspect-ratio:auto; display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr); }
+  .eh-find-us-page .eh-route-visual img { width:100%; height:100%; min-height:0; object-fit:contain; object-position:center; }
+  .eh-find-us-page .eh-find-us-cards { grid-template-rows:auto auto auto; align-content:stretch; }
+  .eh-find-us-page .eh-info-card { display:flex; align-items:center; }
 }

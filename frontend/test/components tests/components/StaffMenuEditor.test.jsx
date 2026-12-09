@@ -5,6 +5,7 @@ import { StaffMenuEditor } from '../../../src/components/StaffMenuEditor.jsx';
 import * as menusApi from '../../../src/api/menus.js';
 
 vi.mock('../../../src/api/menus.js', () => ({
+  listMenus: vi.fn(),
   createMenu: vi.fn(),
   updateMenu: vi.fn(),
 }));
@@ -41,19 +42,20 @@ vi.mock('../../../src/components/StaffSelect.jsx', () => ({
 describe('StaffMenuEditor - Component Tests', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    menusApi.listMenus.mockResolvedValue([]);
     vi.stubGlobal('requestAnimationFrame', (cb) => {
       cb();
       return 0;
     });
   });
 
-  it('validates empty fields on submit and creates a new menu via confirm modal', async () => {
+  it('validates empty fields before submit and creates a new menu via confirm modal', async () => {
     const user = userEvent.setup();
     menusApi.createMenu.mockResolvedValueOnce({ id: 1, name: 'Mountain Lunch' });
 
     render(<StaffMenuEditor />);
 
-    await user.click(screen.getByRole('button', { name: /save menu/i }));
+    expect(screen.getByRole('button', { name: /save menu/i })).toBeDisabled();
     expect(
       screen.getByText('Enter a menu name, select a meal and write the menu content.')
     ).toBeInTheDocument();
@@ -120,6 +122,34 @@ describe('StaffMenuEditor - Component Tests', () => {
     });
   });
 
+  it('rejects a duplicate library name before confirmation', async () => {
+    const user = userEvent.setup();
+    menusApi.listMenus.mockResolvedValue([{ id: 1, name: 'Hut dinner', meal: 'dinner' }]);
+    render(<StaffMenuEditor />);
+    await user.type(screen.getByLabelText('Menu name'), ' HUT DINNER ');
+    await user.selectOptions(screen.getByLabelText('Meal'), 'dinner');
+    await user.type(screen.getByLabelText('Menu content'), 'Soup');
+    expect(screen.getByRole('button', { name: /save menu/i })).toBeDisabled();
+    expect(await screen.findByText(/A reusable menu with this name already exists/)).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(menusApi.createMenu).not.toHaveBeenCalled();
+  });
+
+  it('does not save a slot edit when the confirmation or editor is cancelled', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    const onCancel = vi.fn();
+    render(<StaffMenuEditor initial={{id:1,name:'Hut dinner',meal:'dinner',content:'Soup'}} fixedMeal="dinner" slotScoped onSave={onSave} onCancel={onCancel}/>);
+    await user.click(screen.getByLabelText(/Also save as a reusable menu/i));
+    await user.click(screen.getByRole('button', { name: /save changes/i }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    expect(onSave).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
   it('supports formatting toolbar, formatting guide toggle, example insertion, and view tabs', async () => {
     const user = userEvent.setup();
 
@@ -142,6 +172,7 @@ describe('StaffMenuEditor - Component Tests', () => {
 
     await user.click(screen.getByRole('button', { name: '+ Insert example' }));
     expect(textarea.value).toContain('**STARTERS**');
+    expect(textarea.value).toContain('Apple strudel — €6.00');
 
     const previewTab = screen.getByRole('button', { name: 'Preview' });
     await user.click(previewTab);
@@ -180,7 +211,7 @@ describe('StaffMenuEditor - Component Tests', () => {
     await user.type(screen.getByLabelText('Menu name'), 'Slot Special');
     await user.type(screen.getByLabelText('Menu content'), '- Tartiflette');
 
-    await user.click(screen.getByRole('button', { name: /use this menu/i }));
+    expect(screen.getByRole('button', { name: /use this menu/i })).toBeDisabled();
     expect(screen.getByText('Custom validation failed')).toBeInTheDocument();
     expect(onSave).not.toHaveBeenCalled();
 

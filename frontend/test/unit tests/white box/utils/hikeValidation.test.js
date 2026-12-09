@@ -33,7 +33,7 @@ describe('hikeValidation - White-Box Tests', () => {
   it('creates an empty draft and formats hutDateTime in Europe/Rome', () => {
     expect(emptyHike()).toEqual({
       destination: '',
-      departureLocation: '',
+      departureLocation: 'Edelweiss Hut',
       routeDescription: '',
       departureDate: '',
       departureTime: '',
@@ -61,7 +61,6 @@ describe('hikeValidation - White-Box Tests', () => {
     // Missing and invalid fields
     const emptyErrors = validateHike(emptyHike(), fixedNow);
     expect(emptyErrors).toEqual({
-      departureLocation: 'This field is required.',
       destination: 'This field is required.',
       routeDescription: 'This field is required.',
       departureDate: 'Choose a valid date.',
@@ -78,7 +77,7 @@ describe('hikeValidation - White-Box Tests', () => {
     });
     const longErrors = validateHike(longDraft, fixedNow);
     expect(longErrors.destination).toBe('Use at most 100 characters.');
-    expect(longErrors.departureLocation).toBe('Use at most 100 characters.');
+    expect(longErrors.departureLocation).toBeUndefined();
     expect(longErrors['passages.0.name']).toBe('Enter a name for this passage point.');
     expect(longErrors['passages.1.name']).toBeUndefined();
 
@@ -112,7 +111,7 @@ describe('hikeValidation - White-Box Tests', () => {
     const payload = hikePayload(
       makeDraft({
         destination: '  Viso Mozzo  ',
-        departureLocation: '  Edelweiss Hut  ',
+        departureLocation: 'Other hut',
         routeDescription: '  Trail 1  ',
         departureDate: '2026-12-10',
         departureTime: '08:00',
@@ -199,7 +198,7 @@ describe('hikeValidation - White-Box Tests', () => {
     expect(liveUnattempted.departureLocation).toBeUndefined();
 
     const liveTouched = liveHikeErrors(partial, { departureLocation: true }, false, fixedNow);
-    expect(liveTouched.departureLocation).toBe('This field is required.');
+    expect(liveTouched.departureLocation).toBeUndefined();
 
     const liveAttempted = liveHikeErrors(partial, {}, true, fixedNow);
     expect(liveAttempted.departureDate).toBe('Choose a valid date.');

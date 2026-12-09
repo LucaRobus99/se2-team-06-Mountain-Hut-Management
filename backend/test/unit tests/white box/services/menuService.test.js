@@ -20,7 +20,7 @@ describe('menuService (library) - White-Box Unit Tests', () => {
       findById: vi.fn(),
       updateMenu: vi.fn(async (_tx, id, input) => ({ id, ...input })),
       listByMeal: vi.fn().mockResolvedValue(['lunch menus']),
-      listAll: vi.fn().mockResolvedValue(['all menus']),
+      listAll: vi.fn().mockImplementation(async (...args) => args.length ? [] : ['all menus']),
       deleteMenu: vi.fn().mockResolvedValue(true),
     };
     mealDao = {
@@ -62,11 +62,10 @@ describe('menuService (library) - White-Box Unit Tests', () => {
       expect(menuDao.createMenu).toHaveBeenLastCalledWith(tx, { mealId: 2, name: 'B', content: 'x' });
     });
 
-    it('does not check names (they may repeat) and passes database errors through', async () => {
-      await expect(service.createMenu({ meal: 'lunch', name: 'Alpine', content: 'x' })).resolves.toMatchObject({
-        id: 10,
-        name: 'Alpine',
-      });
+    it('rejects repeated names and passes other database errors through', async () => {
+      menuDao.listAll.mockResolvedValueOnce([TEMPLATE]);
+      await expect(service.createMenu({ meal: 'lunch', name: ' ALPINE ', content: 'x' })).rejects.toMatchObject({ code: 'MENU_CONFLICT' });
+      expect(menuDao.createMenu).not.toHaveBeenCalled();
 
       const other = new Error('boom');
       menuDao.createMenu.mockRejectedValueOnce(other);
@@ -99,9 +98,11 @@ describe('menuService (library) - White-Box Unit Tests', () => {
       expect(menuDao.updateMenu).toHaveBeenLastCalledWith(tx, 7, { name: 'Alpine', content: '<p>Stew</p>' });
     });
 
-    it('renames to a name another menu already uses: the id identifies the menu', async () => {
+    it('rejects a name already used by another menu', async () => {
       menuDao.findById.mockResolvedValue(TEMPLATE);
-      await expect(service.updateMenu(7, { name: 'Taken' })).resolves.toMatchObject({ id: 7, name: 'Taken' });
+      menuDao.listAll.mockResolvedValueOnce([{...TEMPLATE, id: 8, name: 'Taken'}]);
+      await expect(service.updateMenu(7, { name: 'Taken' })).rejects.toMatchObject({ code: 'MENU_CONFLICT' });
+      expect(menuDao.updateMenu).not.toHaveBeenCalled();
     });
 
     it('validates the id and reports a missing menu', async () => {
@@ -167,12 +168,10 @@ describe('menuService (library) - White-Box Unit Tests', () => {
   });
 
   describe('saveAsTemplate', () => {
-    it('creates a new template even when the name already exists, without suffixing it', async () => {
-      await expect(service.saveAsTemplate(tx, { mealId: 2, name: 'Alpine', content: 'x' })).resolves.toMatchObject({
-        id: 10,
-        name: 'Alpine',
-      });
-      expect(menuDao.createMenu).toHaveBeenCalledWith(tx, { mealId: 2, name: 'Alpine', content: 'x' });
+    it('rejects saving a customized template under an existing name', async () => {
+      menuDao.listAll.mockResolvedValueOnce([TEMPLATE]);
+      await expect(service.saveAsTemplate(tx, { mealId: 2, name: 'Alpine', content: 'x' })).rejects.toMatchObject({ code: 'MENU_CONFLICT' });
+      expect(menuDao.createMenu).not.toHaveBeenCalled();
     });
 
     it('preserves the chosen name', async () => {

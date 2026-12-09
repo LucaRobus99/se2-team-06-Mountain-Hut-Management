@@ -96,7 +96,7 @@ describe('MenuDrawer & MenuPreviewDrawer - Component Tests', () => {
       expect(onClose).toHaveBeenCalledTimes(2);
     });
 
-    it('applies wide editor mode props and hides header closeButton when wide is true', () => {
+    it('applies wide editor mode props and allows closing without saving', async () => {
       const onClose = vi.fn();
 
       render(
@@ -115,9 +115,10 @@ describe('MenuDrawer & MenuPreviewDrawer - Component Tests', () => {
         })
       );
       expect(headerPropsSpy).toHaveBeenCalledWith(
-        expect.objectContaining({ closeButton: false })
+        expect.objectContaining({ closeButton: true })
       );
-      expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Close' }));
+      expect(onClose).toHaveBeenCalledTimes(1);
       expect(screen.getByText('Editor Form')).toBeInTheDocument();
     });
   });

@@ -37,7 +37,7 @@ export default function StaffLayout() {
       setLoggingOut(false);
     }
   }
-  const firstName = user?.displayName?.split(' ')[0] || 'Team member';
+  const fullName = user?.displayName || 'Team member';
   const initials = user?.displayName?.split(/\s+/).slice(0, 2).map((word) => word[0]).join('').toUpperCase() || 'ST';
 
   return (
@@ -69,7 +69,7 @@ export default function StaffLayout() {
       <div className="staff-main-column">
         <header className="staff-topbar">
           <button className="staff-mobile-toggle" type="button" onClick={() => setMenuOpen((value) => !value)} aria-label="Toggle staff navigation" aria-expanded={menuOpen}><StaffIcon name="menu" /></button>
-          <NavLink to="/staff/account" className="staff-topbar-greeting staff-account-link" aria-label="My account">Welcome, <strong>{firstName}</strong><span className="staff-topbar-avatar">{initials}</span></NavLink>
+          <NavLink to="/staff/account" className="staff-topbar-greeting staff-account-link" aria-label="My account">Welcome, <strong>{fullName}</strong><span className="staff-topbar-avatar">{initials}</span></NavLink>
         </header>
         {error && <Alert variant="danger" role="alert" className="m-3">{error}</Alert>}
         <main className="staff-content"><Outlet /></main>

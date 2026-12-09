@@ -37,12 +37,10 @@ describe('MH-07 — staff-assisted reservations', () => {
         }
         pick();
       });
-      cy.contains('button', 'Find availability').click();
       cy.contains('button.eh-slot-tile', '12:00').should('have.attr', 'aria-pressed', 'false').click();
       cy.contains('button', 'Confirm reservation').should('be.enabled').click();
     }
     cy.get('#sr-hiker-search').type(existingEmail);
-    cy.contains('button', /^Search$/).click();
     cy.contains('button.sr-hiker', existingEmail).click();
     chooseSlot();
     cy.contains('Reservation created successfully.').should('be.visible');

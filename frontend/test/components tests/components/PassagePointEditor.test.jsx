@@ -1,10 +1,13 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render as renderWithTestingLibrary, screen, fireEvent } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import userEvent from '@testing-library/user-event';
 import PassagePointEditor from '../../../src/components/PassagePointEditor.jsx';
 
+const render = (ui) => renderWithTestingLibrary(ui, { wrapper: MemoryRouter });
+
 describe('PassagePointEditor Component Tests', () => {
-  it('renders fallback departure/destination labels and singular intermediate point count when empty', () => {
+  it('renders fixed hut departure, address and fallback destination when empty', () => {
     const onChange = vi.fn();
     render(
       <PassagePointEditor
@@ -15,8 +18,11 @@ describe('PassagePointEditor Component Tests', () => {
       />
     );
 
-    expect(screen.getByText('Departure location not specified')).toBeInTheDocument();
+    expect(screen.getByText('Edelweiss Hut')).toBeInTheDocument();
     expect(screen.getByText('Your destination')).toBeInTheDocument();
+    expect(screen.getByText(/Streda Mastlè 64/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Find us' })).toHaveAttribute('href', '/find-us');
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     expect(
       screen.getByText(/0 intermediate points · You can leave this section empty/i)
     ).toBeInTheDocument();
@@ -35,7 +41,7 @@ describe('PassagePointEditor Component Tests', () => {
       />
     );
 
-    expect(screen.getByText('Refuge Alpha')).toBeInTheDocument();
+    expect(screen.getByText('Edelweiss Hut')).toBeInTheDocument();
     expect(screen.getByText('Summit Peak')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /add passage point/i }));

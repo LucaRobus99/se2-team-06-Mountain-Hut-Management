@@ -39,7 +39,6 @@ export default function BookingPage() {
   // Allergy information remains in React memory until submitted; do not store it
   // in pendingBooking/sessionStorage, which is reserved for non-sensitive choices.
   const [partyRequirements, setPartyRequirements] = useState([]);
-  const [showRequirementErrors, setShowRequirementErrors] = useState(false);
   const [splitAcknowledged, setSplitAcknowledged] = useState(Boolean(draft?.seating?.requiresConfirmation));
   const [pendingSplit, setPendingSplit] = useState(null);
   const [duplicateBooking, setDuplicateBooking] = useState(false);
@@ -55,6 +54,7 @@ export default function BookingPage() {
   const [bookingLoading, setBookingLoading] = useState(false);
   const submitting = useRef(false);
   const busy = checkingSeating || bookingLoading;
+  const requirementsError = validatePartyRequirements(partyRequirements);
   const backToAvailability = availabilityUrl(draft);
   const selectedSlot = draft?.result?.slots?.find(slot => slot.id === draft.selectedSlotId);
   const shownDate = booking?.slot.date || draft?.date;
@@ -188,8 +188,6 @@ export default function BookingPage() {
   async function confirmBooking() {
     if (!draft || !seating || !selectedSlot || busy || booking || staleSelection || loadingAuth) return;
     if (!user) { goToLogin(); return; }
-    setShowRequirementErrors(true);
-    const requirementsError = validatePartyRequirements(partyRequirements);
     if (requirementsError) { setError(requirementsError); return; }
     if (user.role !== 'hiker') { setError('Only Hiker accounts can book online.'); return; }
     setCheckingSeating(true);
@@ -370,7 +368,7 @@ export default function BookingPage() {
                 <PartyRequirementsFields
                   requirements={partyRequirements}
                   onChange={(next) => { setPartyRequirements(next); setError(''); }}
-                  showErrors={showRequirementErrors}
+                  showErrors={true}
                   disabled={busy}
                 />
               ) : (
@@ -379,6 +377,7 @@ export default function BookingPage() {
             </div>
           </div>
 
+          {requirementsError && <p className="eh-edit-error" role="status">{requirementsError}</p>}
           {error && <Alert variant="danger" role="alert" className="eh-booking-error">{error}</Alert>}
 
           <div className="eh-booking-actions">
@@ -387,7 +386,7 @@ export default function BookingPage() {
             </Link>
             {!staleSelection && (
               <button type="button" className="eh-button eh-button--green"
-                onClick={confirmBooking} disabled={busy || loadingAuth}>
+                onClick={confirmBooking} disabled={busy || loadingAuth || Boolean(requirementsError)}>
                 {busy ? 'Confirming...' : 'Confirm booking'}
               </button>
             )}

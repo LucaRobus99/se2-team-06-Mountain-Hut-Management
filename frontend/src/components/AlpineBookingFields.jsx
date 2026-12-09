@@ -1,3 +1,4 @@
+import useViewportPopover from '../utils/useViewportPopover.js';
 import { useEffect, useId, useRef, useState } from 'react';
 import '../styles/alpine-booking-fields.css';
 
@@ -85,13 +86,15 @@ export function AlpineDatePicker({ id, value, onChange, minDate, disabled = fals
   const triggerRef = useRef(null);
   const activeDayRef = useRef(null);
   const [open, setOpen] = useState(false);
+  const panelRef = useRef(null);
+  useViewportPopover(open, triggerRef, panelRef);
   const initial = parseISO(value) || parseISO(minDate) || new Date();
   const [visibleMonth, setVisibleMonth] = useState([initial.getUTCFullYear(), initial.getUTCMonth()]);
   useDismiss(open, setOpen, rootRef, triggerRef);
 
   useEffect(() => { if (disabled) setOpen(false); }, [disabled]);
   useEffect(() => {
-    if (open) activeDayRef.current?.focus();
+    if (open) activeDayRef.current?.focus({ preventScroll: true });
   }, [open, visibleMonth]);
 
   function toggle() {
@@ -135,7 +138,7 @@ export function AlpineDatePicker({ id, value, onChange, minDate, disabled = fals
         <span className={`ea-chevron ${open ? 'ea-chevron--up' : ''}`}><Icon name="chevron" /></span>
       </button>
       {open && (
-        <div id={popupId} className="ea-popover ea-calendar-popover" role="dialog" aria-label="Choose a date">
+        <div ref={panelRef} id={popupId} className="ea-popover ea-calendar-popover" role="dialog" aria-label="Choose a date">
           <div className="ea-calendar-top">
             <button type="button" className="ea-month-arrow" aria-label="Previous month" disabled={!canGoBack} onClick={() => changeMonth(-1)}><Icon name="left" /></button>
             <strong className="ea-calendar-month">{monthTitle(year, month)}</strong>
@@ -170,6 +173,8 @@ export function AlpineMealSelect({ id, value, onChange, disabled = false, requir
   const triggerRef = useRef(null);
   const optionsRef = useRef([]);
   const [open, setOpen] = useState(false);
+  const panelRef = useRef(null);
+  useViewportPopover(open, triggerRef, panelRef);
   useDismiss(open, setOpen, rootRef, triggerRef);
   useEffect(() => { if (disabled) setOpen(false); }, [disabled]);
   const selected = MEAL_OPTIONS.find(option => option.value === value);
@@ -209,7 +214,7 @@ export function AlpineMealSelect({ id, value, onChange, disabled = false, requir
         <span className={`ea-chevron ${open ? 'ea-chevron--up' : ''}`}><Icon name="chevron" /></span>
       </button>
       {open && (
-        <div className="ea-popover ea-meal-popover" id={listId} role="listbox" aria-label="Meal">
+        <div ref={panelRef} className="ea-popover ea-meal-popover" id={listId} role="listbox" aria-label="Meal">
           {MEAL_OPTIONS.map((option, index) => (
             <button
               key={option.value} type="button" role="option" aria-selected={value === option.value}

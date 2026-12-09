@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Spinner } from 'react-bootstrap';
-import { listStaffSlots, mealLabel, previewWeeklyCopy, copyWeeklySchedule } from '../api/slots.js';
+import { listStaffSlots, mealLabel, todayInHut, previewWeeklyCopy, copyWeeklySchedule } from '../api/slots.js';
 import WeeklyCopyModal from './WeeklyCopyModal.jsx';
 import StaffDatePicker from './StaffDatePicker.jsx';
 import { addDays, mondayOf, weekRange } from '../utils/staffWeek.js';
@@ -24,7 +24,7 @@ function WeeklySlot({ slot }) {
   </div>;
 }
 
-export default function WeeklySchedulePanel({ active }) {
+export default function WeeklySchedulePanel({ active, onCopied }) {
   const [sourceWeek, setSourceWeek] = useState('');
   const [targetWeek, setTargetWeek] = useState('');
   const [selectedDay, setSelectedDay] = useState(0);
@@ -35,10 +35,20 @@ export default function WeeklySchedulePanel({ active }) {
   const [copying, setCopying] = useState(false);
   const [copyError, setCopyError] = useState('');
   const [notice, setNotice] = useState('');
+  const [destinationCheck, setDestinationCheck] = useState(null);
+  const [checkRevision, setCheckRevision] = useState(0);
+  useEffect(() => {
+    const reconnect = () => setCheckRevision(n => n + 1);
+    if (!active) return;
+    window.addEventListener('online', reconnect);
+    window.addEventListener('focus', reconnect);
+    return () => { window.removeEventListener('online', reconnect); window.removeEventListener('focus', reconnect); };
+  }, [active]);
   const requestId = useRef(0);
   const copyLock = useRef(false);
   const sameWeek = Boolean(sourceWeek && sourceWeek === targetWeek);
 
+  const startedWeek = Boolean(targetWeek && targetWeek <= todayInHut());
   const earlierWeek = Boolean(sourceWeek && targetWeek && targetWeek < sourceWeek);
 
   useEffect(() => {
@@ -65,7 +75,18 @@ export default function WeeklySchedulePanel({ active }) {
     setSelectedDay(0);
   };
   const selectTarget = value => { setNotice(''); setTargetWeek(mondayOf(value)); };
-  const canReview = ready && count > 0 && sourceWeek && targetWeek && !sameWeek && !earlierWeek && !review;
+  const checkKey = active && ready && count > 0 && sourceWeek && targetWeek && !sameWeek && !earlierWeek && !startedWeek ? `${sourceWeek}:${targetWeek}:${checkRevision}` : '';
+  useEffect(() => {
+    if (!checkKey) return;
+    let current = true;
+    setDestinationCheck({ key: checkKey, loading: true });
+    previewWeeklyCopy({ sourceWeekStart: sourceWeek, targetWeekStart: targetWeek })
+      .then(preview => { if (current) setDestinationCheck({ key: checkKey, preview }); })
+      .catch(error => { if (current) setDestinationCheck({ key: checkKey, error: error.message || 'Could not check the destination week.' }); });
+    return () => { current = false; };
+  }, [checkKey, sourceWeek, targetWeek]);
+  const checkedDestination = destinationCheck?.key === checkKey ? destinationCheck : null;
+  const canReview = Boolean(checkKey && checkedDestination?.preview && !review);
 
   function closeReview() {
     if (copyLock.current) return;
@@ -73,6 +94,7 @@ export default function WeeklySchedulePanel({ active }) {
     setReview(null);
     setPreviewLoading(false);
     setCopyError('');
+    setCheckRevision(n => n + 1);
   }
 
   async function openReview() {
@@ -109,6 +131,7 @@ export default function WeeklySchedulePanel({ active }) {
       setTargetWeek('');
       setSelectedDay(0);
       setReload(n => n + 1);
+      onCopied?.();
       setNotice(`${result.copiedCount} ${result.copiedCount === 1 ? 'slot' : 'slots'} copied successfully to ${weekRange(result.targetWeekStart)}.`);
     } catch (error) {
       setCopyError(error.message || 'Could not copy the weekly schedule. Review the destination again.');
@@ -126,7 +149,7 @@ export default function WeeklySchedulePanel({ active }) {
           <span className="staff-week-step">01 · SOURCE</span>
           <label htmlFor="staff-source-week">Source week</label>
           <StaffDatePicker id="staff-source-week" value={sourceWeek} onChange={selectSource} ariaLabel="Choose source week" selectionMode="week" disabled={Boolean(review)} />
-          <small>Select any day of the week to copy.</small>
+          <small>Select the whole week to copy.</small>
         </div>
         <span className="staff-week-direction" aria-hidden="true">→</span>
         <div className="staff-week-field staff-week-target">
@@ -139,6 +162,11 @@ export default function WeeklySchedulePanel({ active }) {
       {notice && <Alert variant="success" role="status">{notice}</Alert>}
       {earlierWeek && <Alert variant="danger" role="alert">Choose a destination week after the source week.</Alert>}
       {sameWeek && <Alert variant="danger" role="alert">Choose a different destination week. A week cannot be copied onto itself.</Alert>}
+      {startedWeek && !sameWeek && !earlierWeek && <Alert variant="danger" role="alert">The destination week must not have started yet. Choose a future week.</Alert>}
+      {ready && count === 0 && <Alert variant="warning" role="status">The source week has no slots to copy. Choose another source week.</Alert>}
+      {checkKey && (!checkedDestination || checkedDestination.loading) && <p role="status" className="staff-muted"><Spinner as="span" animation="border" size="sm"/> Checking destination week…</p>}
+      {checkedDestination?.error && <Alert variant="danger" role="alert">{checkedDestination.error}</Alert>}
+      {checkedDestination?.preview && !review && <Alert variant={checkedDestination.preview.targetCount > 0 ? 'warning' : 'success'} role="status">{checkedDestination.preview.targetCount > 0 ? `Destination has ${checkedDestination.preview.targetCount} existing slots. They will be replaced if you confirm the copy.` : 'Destination week is empty and ready for review.'}</Alert>}
       <div className="staff-week-overview-heading">
         <div><h3>Weekly schedule</h3><p>{sourceWeek ? weekRange(sourceWeek) : 'Select a source week to view its slots.'}</p></div>
         {ready && <span className="staff-week-count">{count} {count === 1 ? 'slot' : 'slots'}</span>}
@@ -163,7 +191,7 @@ export default function WeeklySchedulePanel({ active }) {
         </div>
       </div>}
       <div className="staff-week-footer">
-        <div><strong>{ready && count === 0 ? 'No slots to copy' : sourceWeek && targetWeek && !sameWeek && !earlierWeek && ready ? 'Weeks selected' : 'Select two different weeks'}</strong><p>Reservations and menus are not copied. Destination checks and confirmation are required before copying.</p></div>
+        <div><strong>{ready && count === 0 ? 'No slots to copy' : sourceWeek && targetWeek && !sameWeek && !earlierWeek && !startedWeek && ready ? 'Weeks selected' : 'Select two different weeks'}</strong><p>Reservations and menus are not copied. The destination is checked as soon as both weeks are selected. Confirmation is required before copying.</p></div>
         <button type="button" className="staff-primary-button" disabled={!canReview} onClick={openReview}>Review weekly copy <span aria-hidden="true">→</span></button>
       </div>
       <WeeklyCopyModal review={review} loading={previewLoading} busy={copying} error={copyError} onCancel={closeReview} onConfirm={confirmCopy} />

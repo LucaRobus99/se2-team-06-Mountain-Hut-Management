@@ -59,6 +59,7 @@ vi.mock('../../../src/components/MenuDrawer.jsx', () => ({
       {children}
     </div>
   ),
+  MenuPreviewContent: ({ menu }) => <span>Preview:{menu.name}</span>,
   MenuPreviewDrawer: ({ menu, onClose }) => (
     <div data-testid="menu-preview-drawer">
       <span>Preview:{menu.name}</span>
@@ -102,6 +103,53 @@ describe('SlotMenuAssignments & SlotMenuSummary - Component Tests', () => {
   });
 
   describe('SlotMenuAssignments', () => {
+    it('opens a management drawer, returns from preview and edit, and closes without changing the slot', async () => {
+      const user = userEvent.setup();
+      const onClose = vi.fn();
+      menusApi.listMenus.mockResolvedValue(sampleLibrary);
+      menusApi.listSlotMenus.mockResolvedValue({ meal: 'lunch', editable: true, menus: [
+        { id: 55, sourceMenuId: 1, name: 'Alpine Stew', content: '<p>Stew</p>' },
+      ] });
+      render(<SlotMenuAssignments slot={sampleSlot} managementDrawer onClose={onClose} />);
+      expect(await screen.findByText('Alpine Stew')).toBeInTheDocument();
+      expect(screen.getByRole('dialog', { name: 'Manage slot menu' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: '← Back to schedule' })).not.toBeInTheDocument();
+      expect(screen.queryByLabelText('Search compatible menus')).not.toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'View menu' }));
+      expect(screen.getByRole('dialog', { name: 'Menu preview' })).toBeInTheDocument();
+      expect(screen.getByText('Preview:Alpine Stew')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: '← Back to slot menu' }));
+      await user.click(screen.getByRole('button', { name: 'Edit' }));
+      expect(screen.getByRole('dialog', { name: 'Customize menu' })).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Close Drawer' }));
+      expect(onClose).not.toHaveBeenCalled();
+      expect(screen.getByRole('dialog', { name: 'Manage slot menu' })).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Browse available menus' }));
+      expect(screen.getByLabelText('Search compatible menus')).toBeInTheDocument();
+      expect(screen.getAllByRole('button', { name: '+ Add' }).every(button => button.disabled)).toBe(true);
+      await user.click(screen.getByRole('button', { name: 'Close Drawer' }));
+      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(menusApi.updateSlotMenu).not.toHaveBeenCalled();
+      expect(menusApi.deleteSlotMenu).not.toHaveBeenCalled();
+    });
+
+    it('confirms discarding an unassigned selection when closing the management drawer', async () => {
+      const user = userEvent.setup();
+      const onClose = vi.fn();
+      menusApi.listMenus.mockResolvedValue(sampleLibrary);
+      menusApi.listSlotMenus.mockResolvedValue({ meal: 'lunch', editable: true, menus: [] });
+      render(<SlotMenuAssignments slot={sampleSlot} managementDrawer onClose={onClose} />);
+      const card = (await screen.findByText('Alpine Stew')).closest('.staff-choice-card');
+      await user.click(within(card).getByRole('button', { name: '+ Add' }));
+      expect(screen.getByText('Selected menu')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Close Drawer' }));
+      expect(screen.getByText('Discard unsaved menus?')).toBeInTheDocument();
+      expect(onClose).not.toHaveBeenCalled();
+      await user.click(screen.getByRole('button', { name: 'Confirm' }));
+      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(menusApi.addSlotMenu).not.toHaveBeenCalled();
+    });
+
     it('loads slot menus and filters library by slot meal, supporting search, pick, and savePending', async () => {
       const user = userEvent.setup();
       const onChanged = vi.fn();
@@ -113,10 +161,11 @@ describe('SlotMenuAssignments & SlotMenuSummary - Component Tests', () => {
           editable: true,
           menus: [],
         })
+        .mockResolvedValueOnce({ meal: 'lunch', editable: true, menus: [] })
         .mockResolvedValueOnce({
           meal: 'lunch',
           editable: true,
-          menus: [{ id: 101, sourceMenuId: 1, name: 'Alpine Stew', content: '<p>**Same text**</p>', variant: false }],
+          menus: [{ id: 101, sourceMenuId: 2, name: 'Cheese Fondue', content: '<p>Fondue</p>', variant: false }],
         });
       menusApi.addSlotMenu.mockResolvedValueOnce({ id: 101 });
 
@@ -146,37 +195,55 @@ describe('SlotMenuAssignments & SlotMenuSummary - Component Tests', () => {
         expect(menusApi.addSlotMenu).toHaveBeenCalledWith(42, { sourceMenuId: 2 });
         expect(onChanged).toHaveBeenCalled();
       });
-      expect(await screen.findByText('1 menu assigned successfully.')).toBeInTheDocument();
+      expect(fondueCard).toHaveClass('is-selected');
+      expect(screen.queryByRole('button', { name: 'Assign 1 menu' })).not.toBeInTheDocument();
+      expect(screen.queryByText('1 menu assigned successfully.')).not.toBeInTheDocument();
     });
 
-    it('keeps remaining pending selections and reports partial save count on error', async () => {
+    it('allows only one pending menu and retains the selection if saving fails', async () => {
       const user = userEvent.setup();
-
       menusApi.listMenus.mockResolvedValue(sampleLibrary);
-      menusApi.listSlotMenus.mockResolvedValue({
-        meal: 'lunch',
-        editable: true,
-        menus: [],
-      });
-      menusApi.addSlotMenu
-        .mockResolvedValueOnce({ id: 101 })
-        .mockRejectedValueOnce(new Error('Server boom'));
-
+      menusApi.listSlotMenus.mockResolvedValue({ meal: 'lunch', editable: true, menus: [] });
+      menusApi.addSlotMenu.mockRejectedValueOnce(new Error('Server boom'));
       render(<SlotMenuAssignments slot={sampleSlot} />);
-
       await screen.findByText('Alpine Stew');
-      await user.click(
-        within(screen.getByText('Alpine Stew').closest('.staff-choice-card')).getByRole('button', { name: '+ Add' })
-      );
-      await user.click(
-        within(screen.getByText('Cheese Fondue').closest('.staff-choice-card')).getByRole('button', { name: '+ Add' })
-      );
+      await user.click(within(screen.getByText('Alpine Stew').closest('.staff-choice-card')).getByRole('button', { name: '+ Add' }));
+      expect(within(screen.getByText('Cheese Fondue').closest('.staff-choice-card')).getByRole('button', { name: '+ Add' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: '+ Create menu' })).toBeDisabled();
+      await user.click(screen.getByRole('button', { name: 'Assign 1 menu' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('Server boom');
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Assign 1 menu' })).toBeEnabled());
+      expect(menusApi.addSlotMenu).toHaveBeenCalledTimes(1);
+    });
 
-      await user.click(screen.getByRole('button', { name: 'Assign 2 menus' }));
+    it('rechecks the slot before adding and refuses a newly occupied service', async () => {
+      const user = userEvent.setup();
+      menusApi.listMenus.mockResolvedValue(sampleLibrary);
+      const occupied = { meal: 'lunch', editable: true, menus: [{ id: 99, name: 'Existing menu', content: '<p>Soup</p>' }] };
+      menusApi.listSlotMenus.mockResolvedValueOnce({ meal: 'lunch', editable: true, menus: [] }).mockResolvedValue(occupied);
+      render(<SlotMenuAssignments slot={sampleSlot} />);
+      await screen.findByText('Alpine Stew');
+      await user.click(within(screen.getByText('Alpine Stew').closest('.staff-choice-card')).getByRole('button', { name: '+ Add' }));
+      await user.click(screen.getByRole('button', { name: 'Assign 1 menu' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent(/no longer available/i);
+      expect(menusApi.addSlotMenu).not.toHaveBeenCalled();
+      expect(await screen.findByText('Existing menu')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: '+ Create menu' })).toBeDisabled();
+    });
 
-      expect(await screen.findByRole('alert')).toHaveTextContent(
-        /1 saved\. Server boom Remaining selections were kept\./
-      );
+    it('keeps legacy multi-menu services visible and blocks additional assignments', async () => {
+      menusApi.listMenus.mockResolvedValue(sampleLibrary);
+      menusApi.listSlotMenus.mockResolvedValue({ meal: 'lunch', editable: true, menus: [
+        { id: 51, name: 'Legacy one', content: '<p>Soup</p>' },
+        { id: 52, name: 'Legacy two', content: '<p>Stew</p>' },
+      ] });
+      render(<SlotMenuAssignments slot={sampleSlot} />);
+      expect(await screen.findByText('Legacy one')).toBeInTheDocument();
+      expect(screen.getByText('Legacy two')).toBeInTheDocument();
+      expect(screen.getByRole('alert')).toHaveTextContent(/multiple previously assigned menus/i);
+      expect(screen.getAllByRole('button', { name: '+ Add' }).every(button => button.disabled)).toBe(true);
+      expect(screen.getAllByRole('button', { name: 'Remove' })).toHaveLength(2);
+      expect(menusApi.deleteSlotMenu).not.toHaveBeenCalled();
     });
 
     it('opens editor for existing slot menu, preserves canonical equivalent content, saves update, and supports deleting', async () => {
@@ -212,7 +279,7 @@ describe('SlotMenuAssignments & SlotMenuSummary - Component Tests', () => {
         />
       );
 
-      expect(await screen.findByText('Modified version')).toBeInTheDocument();
+      expect(await screen.findByText('Customized for this slot')).toBeInTheDocument();
 
       await user.click(screen.getByRole('button', { name: 'Edit' }));
       expect(screen.getByText('Editing:Alpine Stew')).toBeInTheDocument();
@@ -226,16 +293,21 @@ describe('SlotMenuAssignments & SlotMenuSummary - Component Tests', () => {
           content: '<p>**Same text**</p>',
         });
       });
-      expect(await screen.findByText('Menu saved for this service.')).toBeInTheDocument();
+      expect(await screen.findByRole('button', { name: 'Edit' })).toBeInTheDocument();
+      expect(screen.queryByText('Menu saved for this service.')).not.toBeInTheDocument();
 
       await user.click(screen.getByRole('button', { name: 'Remove' }));
       expect(screen.getByText('Remove menu?')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(menusApi.deleteSlotMenu).not.toHaveBeenCalled();
+      await user.click(screen.getByRole('button', { name: 'Remove' }));
       await user.click(screen.getByRole('button', { name: 'Confirm' }));
 
       await waitFor(() => {
         expect(menusApi.deleteSlotMenu).toHaveBeenCalledWith(42, 55);
       });
-      expect(await screen.findByText('Menu removed.')).toBeInTheDocument();
+      expect(await screen.findByText(/No menus yet/)).toBeInTheDocument();
+      expect(screen.queryByText('Menu removed.')).not.toBeInTheDocument();
     });
 
     it('supports creating, previewing, customizing, and removing pending menus, plus leaving directly when clean', async () => {
@@ -267,18 +339,19 @@ describe('SlotMenuAssignments & SlotMenuSummary - Component Tests', () => {
       await user.click(within(stewCard).getByRole('button', { name: '+ Add' }));
       await user.click(screen.getByRole('button', { name: 'Customize' }));
       await user.click(screen.getByRole('button', { name: 'Save Editor' }));
-      expect(screen.getByText('Customized')).toBeInTheDocument();
+      expect(screen.getByText('Customized for this slot')).toBeInTheDocument();
 
-      // Create a brand new custom menu via editor
+      // A second menu is blocked; remove the pending one before creating another.
+      expect(screen.getByRole('button', { name: '+ Create menu' })).toBeDisabled();
+      await user.click(screen.getByRole('button', { name: 'Remove' }));
       await user.click(screen.getByRole('button', { name: '+ Create menu' }));
       expect(screen.getByText('Creating:new')).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: 'Save Editor' }));
       expect(screen.getByText('Custom Hut Menu')).toBeInTheDocument();
 
-      // Remove one pending menu
-      const removeButtons = screen.getAllByRole('button', { name: 'Remove' });
-      await user.click(removeButtons[0]);
-      expect(screen.getByText('Assign 1 menu')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Assign 1 menu' })).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Remove' }));
+      expect(screen.queryByRole('button', { name: 'Assign 1 menu' })).not.toBeInTheDocument();
     });
 
     it('handles initial load error and retries loading cleanly', async () => {
@@ -363,7 +436,7 @@ describe('SlotMenuAssignments & SlotMenuSummary - Component Tests', () => {
       );
 
       expect(menusApi.listSlotMenus).not.toHaveBeenCalled();
-      expect(await screen.findByText('Slot created and saved. You can add menus now or later.')).toBeInTheDocument();
+      expect(await screen.findByText('Slot created and saved. You can add one menu now or later.')).toBeInTheDocument();
 
       await user.click(screen.getByRole('button', { name: 'Review without menus →' }));
       expect(onReview).toHaveBeenCalledTimes(1);
@@ -390,13 +463,15 @@ describe('SlotMenuAssignments & SlotMenuSummary - Component Tests', () => {
 
       expect(await screen.findByText('MENUS · 2')).toBeInTheDocument();
       expect(screen.getByText(/Polenta/)).toBeInTheDocument();
-      expect(screen.getByText(/· Modified/)).toBeInTheDocument();
+      expect(screen.getByText(/· Customized/)).toBeInTheDocument();
       expect(screen.getByText('Salad')).toBeInTheDocument();
 
-      const actionBtn = screen.getByRole('button', { name: 'Edit menus →' });
+      const actionBtn = screen.getByRole('button', { name: 'Manage menus →' });
       expect(actionBtn).toBeEnabled();
       await user.click(actionBtn);
       expect(onOpen).toHaveBeenCalledWith(sampleSlot);
+      expect(screen.queryByRole('button', { name: /Edit Polenta|Remove Salad/ })).not.toBeInTheDocument();
+      expect(onOpen).toHaveBeenCalledTimes(1);
     });
 
     it('renders read-only label when editable is false and shows error message on failure', async () => {

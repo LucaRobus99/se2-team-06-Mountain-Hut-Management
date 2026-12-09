@@ -41,11 +41,11 @@ describe('StaffLayout Component Integration Tests', () => {
     expect(within(sidebarNav).getByRole('link', { name: /manage menus/i })).toBeInTheDocument();
     expect(within(sidebarNav).getByRole('link', { name: /my account/i })).toBeInTheDocument();
 
-    expect(screen.getByText('Mario Rossi')).toBeInTheDocument();
+    expect(screen.getByText('Mario Rossi', { selector: '.staff-user strong' })).toBeInTheDocument();
     expect(screen.getByText('Warden')).toBeInTheDocument();
     expect(screen.getByText('MR', { selector: '.staff-avatar' })).toBeInTheDocument();
 
-    expect(screen.getByText(/welcome,/i)).toHaveTextContent('Mario');
+    expect(screen.getByText(/welcome,/i)).toHaveTextContent('Mario Rossi');
     expect(screen.getByTestId('staff-outlet')).toBeInTheDocument();
   });
 

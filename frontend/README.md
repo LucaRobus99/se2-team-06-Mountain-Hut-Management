@@ -96,7 +96,7 @@ End-to-end tests: run `npm run e2e` (see [End-to-end tests](#end-to-end-tests-cy
 
 ## Known scope limits
 
-Staff Reservations uses an explicit first availability search, live updates after changes, and explicit slot selection. Split seating is confirmed once per selection. The confirmation page shows an initial password only for a new hiker, never persisted in browser storage. Mailgun keys must remain in the backend `.env` and must never be included in frontend code.
+Public Availability and Staff Reservations load available times automatically (including the initial defaults), debounce field changes, and retain a manual refresh button. Slot selection and booking confirmation remain explicit. For signed-in hikers, existing confirmed bookings are checked before selecting a public slot; the server rechecks the chosen slot before booking. Split seating is confirmed once per selection. The confirmation page shows an initial password only for a new hiker, never persisted in browser storage. Mailgun keys must remain in the backend `.env` and must never be included in frontend code.
 
 ### End-to-end tests (Cypress)
 

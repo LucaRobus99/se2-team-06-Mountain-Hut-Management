@@ -904,7 +904,7 @@ describe('bookingService - Black-Box Tests', () => {
       const userDao = { searchHikers: vi.fn() };
       const serviceWithDao = createBookingService({ db, bookingDao, slotDao, userDao, timeZone });
 
-      await expect(serviceWithDao.searchHikers(mockStaff, 'a')).rejects.toThrow(ValidationError);
+      await expect(serviceWithDao.searchHikers(mockStaff, ' ')).rejects.toThrow(ValidationError);
       await expect(serviceWithDao.searchHikers(mockStaff, 'x'.repeat(101))).rejects.toThrow(
         ValidationError
       );
