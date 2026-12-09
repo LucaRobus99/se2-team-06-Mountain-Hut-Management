@@ -91,11 +91,12 @@ describe('MH-10 menus - Black-Box Unit Tests', () => {
     expect((await slotMenuService.listSlotMenus(10)).menus[0]).toMatchObject({ id: a.id, variant: true, name: 'Alpine' });
   });
 
-  it('a slot starts with no menu and can serve several', async () => {
+  it('a slot starts empty, serves a single menu, and refuses a second one', async () => {
     expect((await slotMenuService.listSlotMenus(10)).menus).toEqual([]);
     await slotMenuService.addSlotMenu(10, { sourceMenuId: 1 });
-    await slotMenuService.addSlotMenu(10, { name: 'Veggie', content: 'Soup' });
-    expect((await slotMenuService.listSlotMenus(10)).menus).toHaveLength(2);
+    await expect(slotMenuService.addSlotMenu(10, { name: 'Veggie', content: 'Soup' })).rejects
+      .toMatchObject({ code: 'SLOT_MENU_LIMIT' });
+    expect((await slotMenuService.listSlotMenus(10)).menus).toHaveLength(1);
   });
 
   it('modifying a menu shared by two slots changes only the edited slot', async () => {

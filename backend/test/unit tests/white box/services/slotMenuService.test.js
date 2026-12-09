@@ -212,6 +212,17 @@ describe('slotMenuService - White-Box Tests', () => {
         UnprocessableEntityError
       );
     });
+
+    it('refuses a second menu when the slot already serves one', async () => {
+      slotMenuDao.findActiveSlot.mockResolvedValueOnce(futureLunchSlot);
+      slotMenuDao.listBySlot.mockResolvedValueOnce([
+        { id: 40, slotId: 10, sourceMenuId: 1, name: 'Alpine', content: '<p>Base</p>', position: 0 },
+      ]);
+
+      await expect(service.addSlotMenu(10, { name: 'Other', content: '<p>Y</p>' })).rejects
+        .toMatchObject({ code: 'SLOT_MENU_LIMIT' });
+      expect(slotMenuDao.create).not.toHaveBeenCalled();
+    });
   });
 
   describe('updateSlotMenu & removeSlotMenu', () => {

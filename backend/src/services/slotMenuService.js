@@ -45,11 +45,11 @@ function toStaffSlotView(slot, menus, { timeZone, now }) {
 const isServed = (slot) => slot.status === 'available';
 
 /**
- * MH-10: the menus served in a slot (0..N). Each one is the slot's own copy:
+ * MH-10: a slot serves at most one menu (0..1). It is the slot's own copy:
  * - editing it changes only this slot, never other slots or the template;
  * - add / edit / remove is refused once the slot has started, so past slots
  *   keep the menus they served;
- * - a slot may be left with no menu.
+ * - a slot may be left with no menu; adding a second one is refused.
  */
 export function createSlotMenuService({ slotMenuDao, menuService, db, timeZone, now = () => new Date() }) {
   function parseIds(slotIdRaw, slotMenuIdRaw) {
@@ -110,11 +110,20 @@ export function createSlotMenuService({ slotMenuDao, menuService, db, timeZone, 
     });
   }
 
-  async function ensureUniqueSlotName(tx, slotId, name, exceptId) {
-    const key = name.trim().toLowerCase();
-    const menus = await slotMenuDao.listBySlot(tx, slotId);
-    if (menus.some(menu => menu.id !== exceptId && menu.name.trim().toLowerCase() === key)) {
-      throw new ConflictError('A menu with this name is already assigned to this slot.', 'SLOT_MENU_CONFLICT');
+  /**
+   * A slot serves at most one menu. On add, the slot must be empty; on update,
+   * the menu being edited is passed as `exceptId` and excluded (there is no
+   * other menu in the slot, so this only ever fires on a stray second copy).
+   */
+  async function ensureSingleSlotMenu(tx, slotId, exceptId) {
+    // Read via the slot row lock already held by lockEditableSlot; matches the
+    // service's other listBySlot reads (no transaction argument).
+    const menus = await slotMenuDao.listBySlot(slotId);
+    if (menus.some(menu => menu.id !== exceptId)) {
+      throw new ConflictError(
+        'This slot already has a menu. Remove it before assigning a new one.',
+        'SLOT_MENU_LIMIT'
+      );
     }
   }
 
@@ -207,7 +216,7 @@ export function createSlotMenuService({ slotMenuDao, menuService, db, timeZone, 
         }
 
         const validated = validateMenuInput({ name, content });
-        await ensureUniqueSlotName(tx, slotId, validated.name);
+        await ensureSingleSlotMenu(tx, slotId);
         if (body.saveAsTemplate) {
           const saved = await menuService.saveAsTemplate(tx, { mealId: slot.mealId, ...validated });
           sourceMenuId = saved.id;
@@ -232,7 +241,7 @@ export function createSlotMenuService({ slotMenuDao, menuService, db, timeZone, 
         const name = validated.name ?? current.name;
         const content = validated.content ?? current.content;
 
-        await ensureUniqueSlotName(tx, slotId, name, slotMenuId);
+        await ensureSingleSlotMenu(tx, slotId, slotMenuId);
         // Validate the reusable name before updating the assigned copy.
         const saved = body.saveAsTemplate
           ? await menuService.saveAsTemplate(tx, { mealId: slot.mealId, name, content }) : null;

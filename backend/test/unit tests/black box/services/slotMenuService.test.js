@@ -121,18 +121,18 @@ describe('slotMenuService - Black-Box Tests', () => {
     ({ service, menuService, copies } = createFakeEnvironment());
   });
 
-  it('starts empty, adds multiple menus to a slot, and can leave the slot empty again', async () => {
+  it('serves at most one menu per slot and can leave the slot empty again', async () => {
     const initial = await service.listSlotMenus(10);
     expect(initial).toMatchObject({ slotId: 10, meal: 'lunch', editable: true, menus: [] });
 
     const fromTemplate = await service.addSlotMenu(10, { sourceMenuId: 1 });
-    const oneOff = await service.addSlotMenu(10, { name: 'Pasta', content: '<p>Gnocchi</p>' });
-
     expect(fromTemplate).toMatchObject({ sourceMenuId: 1, name: 'Alpine', position: 0 });
-    expect(oneOff).toMatchObject({ sourceMenuId: null, name: 'Pasta', position: 1 });
+
+    // A second menu is refused while one is already served.
+    await expect(service.addSlotMenu(10, { name: 'Pasta', content: '<p>Gnocchi</p>' })).rejects
+      .toMatchObject({ code: 'SLOT_MENU_LIMIT' });
 
     await service.removeSlotMenu(10, fromTemplate.id);
-    await service.removeSlotMenu(10, oneOff.id);
     expect((await service.listSlotMenus(10)).menus).toEqual([]);
   });
 
@@ -213,7 +213,7 @@ describe('slotMenuService - Black-Box Tests', () => {
     await expect(service.publicSlotMenus(13)).rejects.toBeInstanceOf(NotFoundError);
   });
 
-  it('supports saveAsTemplate on create and update, allows repeated names, and rejects invalid inputs', async () => {
+  it('supports saveAsTemplate on create and update, refuses a second menu, and rejects invalid inputs', async () => {
     const saved = await service.addSlotMenu(10, {
       name: 'Hut Special',
       content: '<p>Polenta</p>',
@@ -222,15 +222,14 @@ describe('slotMenuService - Black-Box Tests', () => {
     expect(saved.sourceMenuId).toBeDefined();
     expect((await menuService.getMenuById(saved.sourceMenuId)).name).toBe('Hut Special');
 
-    // Repeated names are allowed
-    const repeated = await service.addSlotMenu(10, {
+    // A second menu into the same slot is refused (one menu per slot)
+    await expect(service.addSlotMenu(10, {
       name: 'Hut Special',
       content: '<p>Different Polenta</p>',
-    });
-    expect(repeated.name).toBe('Hut Special');
+    })).rejects.toMatchObject({ code: 'SLOT_MENU_LIMIT' });
 
-    // Updating a slot menu with saveAsTemplate links to a newly created template
-    const promoted = await service.updateSlotMenu(10, repeated.id, {
+    // Updating the slot menu with saveAsTemplate links to a newly created template
+    const promoted = await service.updateSlotMenu(10, saved.id, {
       name: 'Promoted Polenta',
       saveAsTemplate: true,
     });

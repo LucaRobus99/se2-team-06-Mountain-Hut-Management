@@ -120,7 +120,7 @@ describe('MH-10 menu library and slot menus - Integration Tests', () => {
   });
 
   describe('slot menus /api/slots/:slotId/menus', () => {
-    it('starts empty, then copies a template, adds a one-off menu and lists both in order', async () => {
+    it('copies a template to a slot, refuses a second menu, and lists the single menu', async () => {
       const empty = await staff.get(`/api/slots/${futureLunchA}/menus`);
       expect(empty.status).toBe(200);
       expect(empty.body).toMatchObject({ slotId: futureLunchA, meal: 'lunch', status: 'available', menus: [], editable: true });
@@ -131,12 +131,13 @@ describe('MH-10 menu library and slot menus - Integration Tests', () => {
       expect(copy.headers.location).toBe(`/api/slots/${futureLunchA}/menus/${copy.body.id}`);
       expect(copy.body).toMatchObject({ sourceMenuId: template.id, name: 'Alpine lunch', position: 0 });
 
-      const oneOff = await staff.post(`/api/slots/${futureLunchA}/menus`).send({ name: 'Veggie', content: 'Soup' });
-      expect(oneOff.status).toBe(201);
-      expect(oneOff.body).toMatchObject({ sourceMenuId: null, position: 1 });
+      // A slot serves at most one menu, so a second assignment is refused.
+      const second = await staff.post(`/api/slots/${futureLunchA}/menus`).send({ name: 'Veggie', content: 'Soup' });
+      expect(second.status).toBe(409);
+      expect(second.body.error.code).toBe('SLOT_MENU_LIMIT');
 
       const list = await staff.get(`/api/slots/${futureLunchA}/menus`);
-      expect(list.body.menus.map((m) => m.name)).toEqual(['Alpine lunch', 'Veggie']);
+      expect(list.body.menus.map((m) => m.name)).toEqual(['Alpine lunch']);
     });
 
     it('lets the content change under the same name and marks the copy as modified', async () => {
@@ -154,20 +155,22 @@ describe('MH-10 menu library and slot menus - Integration Tests', () => {
       expect(result.body.menus[0]).not.toHaveProperty('displayName');
     });
 
-    it('rejects duplicate names in a slot and leaves the copy unchanged after a reusable-name conflict', async () => {
+    it('refuses a second menu in a slot and leaves the copy unchanged after a reusable-name conflict', async () => {
       const template = await createTemplate();
       const copy = await staff.post(`/api/slots/${futureLunchA}/menus`).send({ sourceMenuId: template.id });
       expect(copy.status).toBe(201);
       const path = `/api/slots/${futureLunchA}/menus`;
-      expect((await staff.post(path).send({ name: ' ALPINE LUNCH ', content: 'Other' })).status).toBe(409);
-      const other = await staff.post(path).send({ name: 'Soup', content: 'Original' });
-      expect((await staff.put(`${path}/${other.body.id}`).send({ name: 'Alpine lunch' })).status).toBe(409);
+      // A slot serves at most one menu: any second assignment is refused.
+      const second = await staff.post(path).send({ name: 'Soup', content: 'Original' });
+      expect(second.status).toBe(409);
+      expect(second.body.error.code).toBe('SLOT_MENU_LIMIT');
+      // Re-saving the single copy as a template still trips the reusable-name rule.
       const failedSave = await staff.put(`${path}/${copy.body.id}`).send({ content: 'Changed', saveAsTemplate: true });
       expect(failedSave.status).toBe(409);
       expect(failedSave.body.error.code).toBe('MENU_CONFLICT');
       const menus = (await staff.get(path)).body.menus;
+      expect(menus).toHaveLength(1);
       expect(menus.find(m => m.id === copy.body.id).content).toBe('<ul><li>Venison stew</li></ul>');
-      expect(menus.find(m => m.id === other.body.id).name).toBe('Soup');
     });
 
     it('reuses and changes a template in one step without touching the template', async () => {
