@@ -28,14 +28,14 @@ export function fitViewportPopover(anchor, panel, preferred = 'auto') {
   const placeAbove = preferred === 'above' ? above >= desired || above >= below : below < desired && above > below;
   const room = placeAbove ? above : below;
   // Respect the original component's own max-height (e.g. the staff select).
-  const originalMaxHeight = parseFloat(getComputedStyle(panel).maxHeight);
+  const originalMaxHeight = Number.parseFloat(getComputedStyle(panel).maxHeight);
   const maxHeight = Math.max(0, Math.min(Number.isFinite(originalMaxHeight) ? originalMaxHeight : Infinity, room / scale));
   const maxWidth = Math.max(0, (bounds.right - bounds.left) / scale);
   panel.style.maxWidth = `${maxWidth}px`;
   // A staff select normally stretches between left/right insets. Keep its width
   // when those insets are replaced by the measured horizontal position.
   panel.style.width = `${Math.min(originalRect.width / scale, maxWidth)}px`;
-  if (parseFloat(getComputedStyle(panel).minWidth) > maxWidth || panel.getBoundingClientRect().width > bounds.right - bounds.left) panel.style.minWidth = '0';
+  if (Number.parseFloat(getComputedStyle(panel).minWidth) > maxWidth || panel.getBoundingClientRect().width > bounds.right - bounds.left) panel.style.minWidth = '0';
   panel.style.maxHeight = `${maxHeight}px`;
   panel.style.overflowY = 'auto';
   panel.style.overscrollBehavior = 'contain';

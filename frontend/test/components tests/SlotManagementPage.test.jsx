@@ -67,7 +67,7 @@ describe('SlotManagementPage confirmation popup', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: /next step/i })).toBeEnabled());
     await user.click(screen.getByRole('button', { name: /next step/i }));
     await user.click(await screen.findByRole('button',{name:/remove a table/i}));
-    expect(screen.getByText(/cannot remove · used by existing slots/i)).toBeInTheDocument();
+    expect(screen.getByText(/cannot remove · used by an existing slot/i)).toBeInTheDocument();
     expect(screen.queryByRole('button',{name:'Remove T1'})).not.toBeInTheDocument();
     expect(screen.getByRole('button',{name:'Remove T2'})).toBeEnabled();
   });

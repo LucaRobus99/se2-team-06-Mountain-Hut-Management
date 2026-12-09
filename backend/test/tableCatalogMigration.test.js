@@ -6,8 +6,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 // Each test opens an on-disk PGlite three times (~15 s alone); leave headroom
-// for the full suite, where many test files start PGlite in parallel.
-const MIGRATION_TIMEOUT_MS = 60_000;
+// for the full suite (slower still with coverage), where many test files
+// start PGlite in parallel.
+const MIGRATION_TIMEOUT_MS = 180_000;
 
 async function legacyDatabase(inconsistent, verify) {
   const directory = await mkdtemp(path.join(tmpdir(), 'hut-table-catalog-'));

@@ -43,6 +43,7 @@ export default function MyBookingsPage() {
   const [cancelBusy, setCancelBusy] = useState(false);
   const [cancelError, setCancelError] = useState('');
   const cancellingRef = useRef(false);
+  const keepBookingRef = useRef(null);
   const [reload, setReload] = useState(0);
   const gridRef = useRef(null);
   const editRequestRef = useRef(0);
@@ -297,7 +298,7 @@ export default function MyBookingsPage() {
             </div>}
           </div>}
       </section>
-      {selected && <Modal show={confirmCancel} onHide={closeCancellation} centered scrollable
+      {selected && <Modal show={confirmCancel} onHide={closeCancellation} onShow={() => keepBookingRef.current?.focus()} centered scrollable
         animation={false} backdrop="static" keyboard={!cancelBusy}
         dialogClassName="eh-cancel-modal eh-dialog" backdropClassName="eh-cancel-backdrop"
         aria-labelledby="eh-cancel-title" aria-describedby="eh-cancel-description">
@@ -326,7 +327,7 @@ export default function MyBookingsPage() {
           </p>
           {cancelError && <p className="eh-cancel-error" role="alert">{cancelError}</p>}
           <div className="eh-cancel-confirm-actions">
-            <button type="button" className="eh-cancel-keep" autoFocus disabled={cancelBusy} onClick={closeCancellation}>Keep booking</button>
+            <button type="button" ref={keepBookingRef} className="eh-cancel-keep" disabled={cancelBusy} onClick={closeCancellation}>Keep booking</button>
             <button type="button" className="eh-cancel-confirm" disabled={cancelBusy} onClick={confirmCancellation}>
               {cancelBusy ? 'Cancelling…' : 'Confirm cancellation'}
             </button>

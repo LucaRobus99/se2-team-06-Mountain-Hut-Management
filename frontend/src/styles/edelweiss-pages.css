@@ -695,10 +695,10 @@
 .eh-party-textarea.is-invalid { border-color: #b34c3d; }
 .eh-party-field-hint { display: block; margin-top: .35rem; font: 400 .77rem/1.4 Georgia, serif; color: #69796b; }
 .eh-party-error { display: block; margin-top: .35rem; font: 700 .81rem/1.4 Georgia, serif; color: #a02e27; }
-.eh-party-allergy { display:flex; align-items:flex-start; gap:.55rem; margin-top:.9rem; padding:.45rem .55rem; border:1px solid transparent; border-radius:.4rem; cursor:pointer; }
+.eh-party-allergy { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:start; column-gap:.55rem; row-gap:.2rem; margin-top:.9rem; padding:.45rem .55rem; border:1px solid transparent; border-radius:.4rem; cursor:pointer; }
 .eh-party-allergy:has(input:checked) { background:#f9ede7; border-color:#ebc6b2; }
-.eh-party-allergy input { width: 18px; height: 18px; accent-color: #b5592f; flex: 0 0 auto; margin-top: .1rem; }
-.eh-party-allergy span { display: grid; gap: .2rem; }
+.eh-party-allergy input { width: 18px; height: 18px; accent-color: #b5592f; grid-row: span 2; margin-top: .1rem; }
+.eh-party-allergy strong, .eh-party-allergy small { grid-column: 2; }
 .eh-party-allergy strong { font:600 .85rem/1.4 system-ui,sans-serif; color:#765034; }
 .eh-party-allergy small { font: 400 .81rem/1.4 Georgia, serif; color: #6c786d; }
 .eh-party-add { display: inline-flex; align-items: center; gap: .5rem; background: #6b4935; color: #fffefa; border: 1px solid #6b4935; border-radius: .55rem; padding: .65rem .9rem; margin-top: .95rem; font: 700 .9rem/1.4 Georgia, serif; }

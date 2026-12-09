@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 vi.mock('../../../src/api/slots.js', () => ({
@@ -289,7 +289,8 @@ describe('StaffDatePicker Component Tests', () => {
     );
 
     await user.click(screen.getByRole('button', { name: /target week/i }));
-    expect(screen.getByRole('button', { name: /16 Nov 2026.*22 Nov 2026/i })).toHaveAttribute('aria-pressed', 'true');
+    // The trigger now shows the same range, so look inside the calendar.
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: /16 Nov 2026.*22 Nov 2026/i })).toHaveAttribute('aria-pressed', 'true');
 
     await user.click(screen.getByRole('button', { name: /this week/i }));
     expect(handleChange).toHaveBeenLastCalledWith('2026-11-16');

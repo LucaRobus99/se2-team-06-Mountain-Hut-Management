@@ -336,22 +336,27 @@ describe('MH-07 staff reservations', { timeout: 20_000 }, () => {
 
   it('handles hiker lookup errors/empty results, seating/availability errors, and booking conflict errors', async () => {
     const user = userEvent.setup();
-    searchStaffHikers.mockResolvedValueOnce({ hikers: [] });
+    // Typing also starts a debounced lookup, so answer by query rather than by
+    // call order: a slow run may search before the button is clicked.
+    searchStaffHikers.mockImplementation(async (query) => {
+      if (query === 'Error') throw new Error('Directory offline');
+      if (query === 'Mario') return { hikers: [{ id: 1, name: 'Mario Rossi', email: 'mario@example.test' }] };
+      return { hikers: [] };
+    });
     render(<StaffReservationsPage />);
+    const lookupField = screen.getByLabelText('Find a hiker');
 
-    await user.type(screen.getByLabelText('Find a hiker'), 'Nobody');
+    await user.type(lookupField, 'Nobody');
     await user.click(screen.getByRole('button', { name: 'Search' }));
     expect(await screen.findByText(/No matching hikers/i)).toBeInTheDocument();
 
-    searchStaffHikers.mockRejectedValueOnce(new Error('Directory offline'));
-    await user.type(screen.getByLabelText('Find a hiker'), 'Error');
+    await user.clear(lookupField);
+    await user.type(lookupField, 'Error');
     await user.click(screen.getByRole('button', { name: 'Search' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Directory offline');
 
-    searchStaffHikers.mockResolvedValueOnce({
-      hikers: [{ id: 1, name: 'Mario Rossi', email: 'mario@example.test' }],
-    });
-    await user.type(screen.getByLabelText('Find a hiker'), 'Mario');
+    await user.clear(lookupField);
+    await user.type(lookupField, 'Mario');
     await user.click(screen.getByRole('button', { name: 'Search' }));
     await user.click(await screen.findByRole('button', { name: /Mario Rossi/ }));
 

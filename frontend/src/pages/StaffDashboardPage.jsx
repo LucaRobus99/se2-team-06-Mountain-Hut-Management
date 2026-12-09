@@ -41,7 +41,7 @@ export default function StaffDashboardPage() {
       <section className="staff-panel">
         <div className="staff-panel-heading"><h2>Daily schedule</h2></div>
         {loading ? <p className="staff-muted"><Spinner animation="border" size="sm" as="span" /> Loading slots…</p> : slots.length ? (
-          <div className="staff-slot-grid staff-daily-scroll" tabIndex={0} aria-label="Daily service slots, scroll horizontally">{slots.map(slot => (
+          <div className="staff-slot-grid staff-daily-scroll" role="region" aria-label="Daily service slots, scroll horizontally">{slots.map(slot => (
             <article className="staff-slot-card" key={slot.id}>
               <div className="staff-slot-card-top"><span className="staff-slot-category">{mealLabel(slot.meal)}</span><span className={`staff-status ${slot.status !== 'available' ? 'staff-status--off' : ''}`}>{slot.status === 'available' ? 'Available' : 'Off'}</span></div>
               <h3>{slot.startTime} <span>–</span> {slot.endTime}</h3>
