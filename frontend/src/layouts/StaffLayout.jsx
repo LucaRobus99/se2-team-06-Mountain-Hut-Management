@@ -10,7 +10,8 @@ const icons = {
   calendar: <><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/></>,
   reservations: <><path d="M8 4h9a2 2 0 0 1 2 2v15H5V6a2 2 0 0 1 2-2h1"/><path d="M9 3h6v4H9zM9 12h6M9 16h6"/></>,
   book: <><path d="M12 5v16M3 4c4-1 7 0 9 2 2-2 5-3 9-2v15c-4-1-7 0-9 2-2-2-5-3-9-2Z"/></>,
-  account: <><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></>,
+  hikes: <path d="M2 20 9 5l5 8 3-5 5 12H2Z M6 12l3 2 3-2"/>,
+  arrow: <path d="m9 6 6 6-6 6"/>,
   exit: <><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/></>,
   menu: <path d="M4 7h16M4 12h16M4 17h16"/>,
 };
@@ -52,16 +53,20 @@ export default function StaffLayout() {
           <NavLink to="/staff/slots" onClick={() => setMenuOpen(false)} className={({ isActive }) => `staff-navigation-link ${isActive ? 'active' : ''}`}>
             <StaffIcon name="calendar" /> Manage slots
           </NavLink>
-          <NavLink to="/staff/reservations" onClick={() => setMenuOpen(false)} className={({ isActive }) => `staff-navigation-link ${isActive ? 'active' : ''}`}>
-            <StaffIcon name="reservations" /> Reservations
-          </NavLink>
           <NavLink to="/staff/menus" onClick={() => setMenuOpen(false)} className={({ isActive }) => `staff-navigation-link ${isActive ? 'active' : ''}`}>
             <StaffIcon name="book" /> Manage menus
           </NavLink>
-          <NavLink to="/staff/account" onClick={() => setMenuOpen(false)} className={({ isActive }) => `staff-navigation-link ${isActive ? 'active' : ''}`}><StaffIcon name="account" /> My account</NavLink>
+          <NavLink to="/staff/reservations" onClick={() => setMenuOpen(false)} className={({ isActive }) => `staff-navigation-link ${isActive ? 'active' : ''}`}>
+            <StaffIcon name="reservations" /> Manage reservations
+          </NavLink>
+          <NavLink to="/staff/hikes" onClick={() => setMenuOpen(false)} className={({ isActive }) => `staff-navigation-link ${isActive ? 'active' : ''}`}>
+            <StaffIcon name="hikes" /> Manage hikes
+          </NavLink>
         </nav>
         <div className="staff-sidebar-bottom">
-          <div className="staff-user"><span className="staff-avatar">{initials}</span><span><strong>{user?.displayName || 'Staff'}</strong><small>{user?.role === 'warden' ? 'Warden' : 'Employee'}</small></span></div>
+          <NavLink to="/staff/account" aria-label={`My account: ${fullName}`} onClick={() => setMenuOpen(false)} className={({ isActive }) => `staff-user staff-user-account${isActive ? ' active' : ''}`}>
+            <span className="staff-avatar">{initials}</span><span className="staff-user-copy"><strong>{user?.displayName || 'Staff'}</strong><small>{user?.role === 'warden' ? 'Warden' : 'Employee'}</small></span><StaffIcon name="arrow" />
+          </NavLink>
           <button type="button" className="staff-logout" onClick={logout} disabled={loggingOut}><StaffIcon name="exit" />{loggingOut ? 'Signing out…' : 'Sign out'}</button>
         </div>
       </aside>

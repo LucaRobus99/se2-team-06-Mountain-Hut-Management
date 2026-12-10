@@ -1,10 +1,11 @@
 import { readableHikeDate } from '../utils/hikeValidation.js';
 
-export function SavedHikeSummary({ hike }) {
+export function SavedHikeSummary({ hike, includeReturn = false }) {
   const stops = [
     { label: 'Departure location', name: hike.departureLocation || 'Not specified' },
     ...(hike.passages || []).map((p, i) => ({ label: `Passage point ${i + 1}`, name: p.name })),
     { label: 'Destination', name: hike.destination },
+    ...(includeReturn ? [{ label: 'Return location', name: hike.departureLocation || 'Edelweiss Hut' }] : []),
   ];
   return <>
     <div className="eh-hike-summary-dates">

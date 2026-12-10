@@ -419,3 +419,10 @@
 .staff-calendar-week-row:focus-visible { outline:2px solid #3b754b; outline-offset:2px; }
 .staff-calendar-week-row:disabled { opacity:.5; cursor:not-allowed; }
 @media (max-width:540px) { .staff-week-selection { grid-template-columns:minmax(0,1fr); } .staff-week-footer > button { width:100%; } }
+
+/* Account navigation is part of the existing identity block. */
+.staff-user-account { padding:11px 9px; margin-bottom:10px; border:1px solid transparent; border-radius:11px; color:#fff; text-decoration:none; }
+.staff-user-account .staff-user-copy { flex:1; min-width:0; }
+.staff-user-account > svg { width:16px; height:16px; flex:none; color:#b7cbbb; }
+.staff-user-account:hover,.staff-user-account.active { color:#fff; background:#355443; border-color:#54705e; }
+.staff-user-account:focus-visible { outline:2px solid #d5e6d9; outline-offset:2px; }
