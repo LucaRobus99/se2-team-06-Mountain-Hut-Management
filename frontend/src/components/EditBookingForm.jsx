@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlpineDatePicker, AlpineMealSelect } from './AlpineBookingFields.jsx';
 import AvailabilitySlotCard from './AvailabilitySlotCard.jsx';
+import SlotMenuButton from './SlotMenuButton.jsx';
 import SlotAvailabilityState from './SlotAvailabilityState.jsx';
 import SplitSeatingModal from './SplitSeatingModal.jsx';
 import ConfirmBookingChangesModal from './ConfirmBookingChangesModal.jsx';
@@ -94,6 +95,7 @@ export default function EditBookingForm({ booking, onCancel, onSaved }) {
 
   const selectedOption = choices.find(slot => slot.id === selectedSlotId);
   const requirementsError = validatePartyRequirements(requirements);
+  const invalidRequirementIndex = requirements.findIndex(entry => Boolean(validatePartyRequirements([entry])));
   const changes = selectedOption && validGuests && !requirementsError
     ? buildBookingChanges(booking, { slotId: selectedOption.id, partySize: numberGuests, requirements }) : {};
   const hasChanges = Object.keys(changes).length > 0;
@@ -157,7 +159,7 @@ export default function EditBookingForm({ booking, onCancel, onSaved }) {
   }
 
   return (
-    <form className="eh-edit-panel" onSubmit={save} aria-label="Change booking">
+    <form className="eh-edit-panel eh-edit-booking-form" onSubmit={save} aria-label="Change booking">
       <p className="eh-edit-eyebrow">BOOKING #{booking.id}</p>
       <div className="eh-edit-title-row"><h3>Change booking</h3><span className="eh-edit-status">Confirmed</span></div>
       <p className="eh-edit-subtitle">Choose a new date, meal or guest count. Available times appear below.</p>
@@ -184,9 +186,12 @@ export default function EditBookingForm({ booking, onCancel, onSaved }) {
         {!checking && choices.length > 0 &&
           <div className="eh-slot-cards eh-edit-slot-cards">
             {choices.map((slot, index) => (
-              <AvailabilitySlotCard key={slot.id} slot={slot} index={index} partySize={numberGuests}
-                selected={slot.id === selectedSlotId} disabled={saving}
-                onClick={() => selectSlot(slot)} />
+              <div className="eh-meal-slot-card" key={slot.id}>
+                <AvailabilitySlotCard slot={slot} index={index} partySize={numberGuests}
+                  selected={slot.id === selectedSlotId} disabled={saving}
+                  onClick={() => selectSlot(slot)} />
+                <div className="eh-meal-slot-footer"><SlotMenuButton slotId={slot.id} contextLabel={slot.startTime} disabled={saving || confirming || Boolean(pendingSplit)} /></div>
+              </div>
             ))}
           </div>}
         {!checking && !available.error && choices.length > 0 && currentUnavailable &&
@@ -194,7 +199,7 @@ export default function EditBookingForm({ booking, onCancel, onSaved }) {
       </section>
 
       <div className="eh-edit-requirements-title"><h4>Dietary requirements</h4><span>Optional</span></div>
-      {requirements.length === 0 && <p className="eh-edit-no-requirements">No dietary requirements saved.</p>}
+      {requirements.length === 0 && <p className="eh-edit-no-requirements">Let us know about any allergies or dietary needs.</p>}
       {requirements.map((requirement, index) => (
         <div className="eh-edit-requirement" key={requirement.id}>
           <div className="eh-edit-requirement-head">
@@ -203,21 +208,24 @@ export default function EditBookingForm({ booking, onCancel, onSaved }) {
           </div>
           <textarea id={`edit-requirement-${requirement.id}`} value={requirement.description} maxLength={500}
             rows={2} placeholder="e.g. 2 vegetarian guests" disabled={saving}
+            aria-invalid={invalidRequirementIndex === index || undefined}
+            aria-describedby={invalidRequirementIndex === index ? `edit-requirement-${requirement.id}-error` : undefined}
             onChange={event => changeRequirement(requirement.id, { description: event.target.value })} />
+          {invalidRequirementIndex === index && <p id={`edit-requirement-${requirement.id}-error`} className="eh-edit-inline-error" role="alert">{requirementsError}</p>}
           <label className={`eh-edit-allergy${requirement.allergies ? ' is-checked' : ''}`}><input type="checkbox" checked={Boolean(requirement.allergies)} disabled={saving}
             onChange={event => changeRequirement(requirement.id, { allergies: event.target.checked })} /> <span>Contains an allergy</span></label>
         </div>
       ))}
       <button type="button" className="eh-edit-add" disabled={saving} onClick={addRequirement}>+ Add dietary requirement</button>
-      {requirementsError && <p className="eh-edit-error eh-edit-requirements-error" role="alert">{requirementsError}</p>}
-      <p className="eh-edit-policy">Changes close 48 hours before the original or new meal. Your booking stays unchanged until you save.</p>
+      {requirementsError && invalidRequirementIndex < 0 && <p className="eh-edit-error" role="alert">{requirementsError}</p>}
+      <p className="eh-edit-policy eh-edit-cutoff-note">Changes are allowed up to 48 hours before both the original and new meal.</p>
       {!canEdit && <p role="alert" className="eh-edit-error">This booking can no longer be modified.</p>}
       {saveError && <p role="alert" className="eh-edit-error">{saveError}</p>}
-      {canEdit && !saving && !checking && !available.error && !requirementsError && (
-        !selectedOption && choices.length > 0 ? <p className="eh-edit-error" role="status">Select an available time slot to continue.</p> :
-          selectedOption && !hasChanges ? <p className="eh-edit-policy" role="status">No changes to save yet.</p> : null
-      )}
+      {canEdit && !saving && !checking && !available.error && !requirementsError && !selectedOption && choices.length > 0 &&
+        <p className="eh-edit-error" role="status">Select an available time slot to continue.</p>}
       <div className="eh-edit-actions">
+        {canEdit && !saving && !checking && !available.error && !requirementsError && selectedOption && !hasChanges &&
+          <span className="eh-edit-no-changes" role="status">No changes to save yet.</span>}
         <button className="eh-edit-cancel" type="button" onClick={onCancel} disabled={saving}>Discard changes</button>
         <button className="eh-button eh-button--green" type="submit" disabled={!canSave}>{saving ? 'Saving…' : 'Save changes'} <span aria-hidden="true">→</span></button>
       </div>

@@ -90,12 +90,12 @@ describe('AvailabilityPage Component Integration Tests', () => {
       </MemoryRouter>
     );
 
-    await screen.findByRole('button', { name: /12:30/i });
-    expect(screen.getByRole('button', { name: /12:30/i })).toHaveAttribute('aria-pressed', 'false');
+    await screen.findByRole('button', { name: /time slot.*12:30/i });
+    expect(screen.getByRole('button', { name: /time slot.*12:30/i })).toHaveAttribute('aria-pressed', 'false');
     fireEvent.change(screen.getByLabelText(/guests/i), { target: { value: '4' } });
     await waitFor(() => expect(getAvailableSlots).toHaveBeenCalledTimes(2));
     expect(getAvailableSlots).toHaveBeenLastCalledWith(expect.objectContaining({ partySize: 4 }));
-    expect(await screen.findByRole('button', { name: /12:30/i })).toHaveAttribute('aria-pressed', 'false');
+    expect(await screen.findByRole('button', { name: /time slot.*12:30/i })).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('ignores a late response and does not search for an invalid guest count', async () => {
@@ -106,12 +106,12 @@ describe('AvailabilityPage Component Integration Tests', () => {
     render(<MemoryRouter><AvailabilityPage /></MemoryRouter>);
     await waitFor(() => expect(resolveOld).toBeTypeOf('function'));
     fireEvent.change(screen.getByLabelText(/guests/i), { target: { value: '4' } });
-    expect(await screen.findByRole('button', { name: /15:00/i })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /time slot.*15:00/i })).toBeInTheDocument();
     resolveOld({ date: '2026-11-15', meal: 'lunch', partySize: 2, slots: [{ id: 1, startTime: '12:00' }] });
-    await waitFor(() => expect(screen.queryByRole('button', { name: /12:00/i })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('button', { name: /time slot.*12:00/i })).not.toBeInTheDocument());
     fireEvent.change(screen.getByLabelText(/guests/i), { target: { value: '0' } });
     expect(screen.getByRole('button', { name: /search/i })).toBeDisabled();
-    expect(screen.queryByRole('button', { name: /15:00/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /time slot.*15:00/i })).not.toBeInTheDocument();
     expect(getAvailableSlots).toHaveBeenCalledTimes(2);
   });
 
@@ -135,7 +135,7 @@ describe('AvailabilityPage Component Integration Tests', () => {
       </MemoryRouter>
     );
 
-    const slotButton = await screen.findByRole('button', { name: /12:30/i });
+    const slotButton = await screen.findByRole('button', { name: /time slot.*12:30/i });
     await waitFor(() => expect(slotButton).toBeEnabled());
     await user.click(slotButton);
     await waitFor(() => expect(getSlotSeating).toHaveBeenCalledTimes(1));
@@ -171,7 +171,7 @@ describe('AvailabilityPage Component Integration Tests', () => {
       </MemoryRouter>
     );
 
-    await screen.findByRole('button', { name: /12:30/i });
+    await screen.findByRole('button', { name: /time slot.*12:30/i });
     expect(getAvailableSlots).toHaveBeenCalledTimes(1);
 
     await user.click(screen.getByRole('button', { name: /search/i }));
@@ -214,7 +214,7 @@ describe('AvailabilityPage Component Integration Tests', () => {
 
     await screen.findByText('12:30');
 
-    const slotButton = screen.getByRole('button', { name: /12:30/i });
+    const slotButton = screen.getByRole('button', { name: /time slot.*12:30/i });
     await waitFor(() => expect(slotButton).toBeEnabled());
     await user.click(slotButton);
 
@@ -234,8 +234,8 @@ describe('AvailabilityPage Component Integration Tests', () => {
       { status: 'cancelled', slot: { id: 102 } },
     ]);
     render(<MemoryRouter initialEntries={['/availability?date=2026-11-15&meal=lunch&guests=2']}><AvailabilityPage /></MemoryRouter>);
-    expect(await screen.findByRole('button', { name: /12:30.*already booked by you/i })).toBeDisabled();
-    expect(screen.getByRole('button', { name: /13:30/i })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: /time slot.*12:30.*already booked by you/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /time slot.*13:30/i })).toBeEnabled();
     expect(checkSlotBooking).not.toHaveBeenCalled();
     expect(getSlotSeating).not.toHaveBeenCalled();
   });
@@ -256,8 +256,8 @@ describe('AvailabilityPage Component Integration Tests', () => {
         <AvailabilityPage />
       </MemoryRouter>
     );
-    await waitFor(() => expect(screen.getByRole('button', { name: /12:30/i })).toBeEnabled());
-    await user.click(await screen.findByRole('button', { name: /12:30/i }));
+    await waitFor(() => expect(screen.getByRole('button', { name: /time slot.*12:30/i })).toBeEnabled());
+    await user.click(await screen.findByRole('button', { name: /time slot.*12:30/i }));
     expect(await screen.findByRole('alert')).toHaveTextContent('already have a confirmed reservation');
     expect(checkSlotBooking).toHaveBeenCalledWith(101);
     expect(getSlotSeating).not.toHaveBeenCalled();
@@ -354,8 +354,8 @@ describe('AvailabilityPage Component Integration Tests', () => {
 
 
     await screen.findByText('13:00');
-    await waitFor(() => expect(screen.getByRole('button', { name: /13:00/i })).toBeEnabled());
-    await user.click(screen.getByRole('button', { name: /13:00/i }));
+    await waitFor(() => expect(screen.getByRole('button', { name: /time slot.*13:00/i })).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: /time slot.*13:00/i }));
 
     await waitFor(() => {
       expect(screen.getByText(/seating details/i)).toBeInTheDocument();
@@ -399,8 +399,8 @@ describe('AvailabilityPage Component Integration Tests', () => {
     fireEvent.change(dateInput, { target: { value: '2026-11-15' } });
 
 
-    await waitFor(() => expect(screen.getByRole('button', { name: /12:30/i })).toBeEnabled());
-    await user.click(await screen.findByRole('button', { name: /12:30/i }));
+    await waitFor(() => expect(screen.getByRole('button', { name: /time slot.*12:30/i })).toBeEnabled());
+    await user.click(await screen.findByRole('button', { name: /time slot.*12:30/i }));
 
     await waitFor(() => {
       expect(screen.getByText(/only hikers can make online bookings/i)).toBeInTheDocument();
@@ -439,8 +439,8 @@ describe('AvailabilityPage Component Integration Tests', () => {
     fireEvent.change(dateInput, { target: { value: '2026-11-15' } });
 
 
-    await waitFor(() => expect(screen.getByRole('button', { name: /12:30/i })).toBeEnabled());
-    await user.click(await screen.findByRole('button', { name: /12:30/i }));
+    await waitFor(() => expect(screen.getByRole('button', { name: /time slot.*12:30/i })).toBeEnabled());
+    await user.click(await screen.findByRole('button', { name: /time slot.*12:30/i }));
 
     const continueBtn = await screen.findByRole('button', { name: /continue to booking/i });
     await user.click(continueBtn);
@@ -502,8 +502,8 @@ describe('AvailabilityPage Component Integration Tests', () => {
     );
 
 
-    await waitFor(() => expect(screen.getByRole('button', { name: /12:30/i })).toBeEnabled());
-    await user.click(await screen.findByRole('button', { name: /12:30/i }));
+    await waitFor(() => expect(screen.getByRole('button', { name: /time slot.*12:30/i })).toBeEnabled());
+    await user.click(await screen.findByRole('button', { name: /time slot.*12:30/i }));
     await user.click(await screen.findByRole('button', { name: /continue to booking/i }));
 
     expect(screen.getByText('Booking Page')).toBeInTheDocument();
@@ -535,8 +535,8 @@ describe('AvailabilityPage Component Integration Tests', () => {
     );
 
 
-    await waitFor(() => expect(screen.getByRole('button', { name: /13:00/i })).toBeEnabled());
-    await user.click(await screen.findByRole('button', { name: /13:00/i }));
+    await waitFor(() => expect(screen.getByRole('button', { name: /time slot.*13:00/i })).toBeEnabled());
+    await user.click(await screen.findByRole('button', { name: /time slot.*13:00/i }));
     await screen.findByText(/seating details/i);
 
     await user.click(screen.getByRole('button', { name: /choose another time/i }));
@@ -575,8 +575,8 @@ describe('AvailabilityPage Component Integration Tests', () => {
     expect(screen.getByText('Previous booking expired')).toBeInTheDocument();
 
 
-    await waitFor(() => expect(screen.getByRole('button', { name: /12:30/i })).toBeEnabled());
-    await user.click(await screen.findByRole('button', { name: /12:30/i }));
+    await waitFor(() => expect(screen.getByRole('button', { name: /time slot.*12:30/i })).toBeEnabled());
+    await user.click(await screen.findByRole('button', { name: /time slot.*12:30/i }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/seating service unavailable/i);
   });

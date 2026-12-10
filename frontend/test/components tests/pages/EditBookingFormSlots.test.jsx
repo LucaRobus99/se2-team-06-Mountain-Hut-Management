@@ -3,6 +3,9 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import EditBookingForm from '../../../src/components/EditBookingForm.jsx';
 import { getModificationSlots, updateBooking } from '../../../src/api/booking.js';
+import { getPublicSlotMenu } from '../../../src/api/menus.js';
+
+vi.mock('../../../src/api/menus.js', () => ({ getPublicSlotMenu: vi.fn() }));
 
 vi.mock('../../../src/api/booking.js', () => ({
   getModificationSlots: vi.fn(), updateBooking: vi.fn(), bookingErrorMessage: error => error.message,
@@ -35,13 +38,40 @@ describe('Edit booking — photographic availability slots', () => {
     expect(await screen.findByRole('button', { name: /13:00.*3 tables available/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /13:00.*3 tables available/i }).querySelector('.eh-status-dot--green')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /12:00.*1 table available/i }).querySelector('.eh-status-dot--yellow')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /12:00/i })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: /time slot.*12:00/i })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.queryByText('Current time')).not.toBeInTheDocument();
     expect(screen.queryByText('Available times')).not.toBeInTheDocument();
     expect(screen.queryByText(/Choose one of the available slots/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Selected:/i)).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Time')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /save changes/i })).toBeDisabled();
+  });
+
+  it('opens the menu for an alternative time without selecting it or saving', async () => {
+    const user = userEvent.setup();
+    getPublicSlotMenu.mockResolvedValue({ ...alternative, date: booking.slot.date, menus: [{ id: 7, name: 'Alpine lunch', content: 'Polenta' }] });
+    render(<EditBookingForm booking={booking} onCancel={vi.fn()} onSaved={vi.fn()} />);
+    await user.click(await screen.findByRole('button', { name: 'View menu for 13:00' }));
+    expect(await screen.findByText('Polenta')).toBeInTheDocument();
+    expect(getPublicSlotMenu).toHaveBeenCalledWith(4, expect.anything());
+    await user.click(screen.getByRole('button', { name: /close/i }));
+    expect(screen.getByRole('button', { name: /time slot.*12:00/i })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: /time slot.*13:00/i })).toHaveAttribute('aria-pressed', 'false');
+    expect(updateBooking).not.toHaveBeenCalled();
+  });
+
+  it('shows missing dietary descriptions next to the relevant field', async () => {
+    const user = userEvent.setup();
+    render(<EditBookingForm booking={booking} onCancel={vi.fn()} onSaved={vi.fn()} />);
+    await screen.findByRole('button', { name: /time slot.*12:00/i });
+    await user.click(screen.getByRole('button', { name: /add dietary requirement/i }));
+    const field = screen.getByRole('textbox', { name: 'Requirement 1' });
+    expect(field).toHaveAttribute('aria-invalid', 'true');
+    expect(field).toHaveAccessibleDescription(/please describe dietary requirement 1/i);
+    expect(screen.getByRole('button', { name: /save changes/i })).toBeDisabled();
+    await user.type(field, 'Vegetarian guest');
+    expect(field).not.toHaveAttribute('aria-invalid');
+    expect(screen.getByRole('button', { name: /save changes/i })).toBeEnabled();
   });
 
   it('rechecks times when date, meal or guests change, then saves only the chosen slot', async () => {
@@ -103,7 +133,7 @@ describe('Edit booking — photographic availability slots', () => {
     await user.click(screen.getByRole('button', { name: 'Choose another time' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(updateBooking).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: /12:00/i })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: /time slot.*12:00/i })).toHaveAttribute('aria-pressed', 'true');
     await user.click(split);
     await user.click(await screen.findByRole('button', { name: 'Continue with split seating' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -129,7 +159,7 @@ describe('Edit booking — photographic availability slots', () => {
       }],
     }));
     render(<EditBookingForm booking={booking} onCancel={vi.fn()} onSaved={vi.fn()} />);
-    await screen.findByRole('button', { name: /12:00/i });
+    await screen.findByRole('button', { name: /time slot.*12:00/i });
     fireEvent.change(screen.getByLabelText('Guests'), { target: { value: '3' } });
     await screen.findByRole('button', { name: /12:00.*Multiple-table seating available/i });
     expect(screen.getByRole('button', { name: /save changes/i })).toBeDisabled();
@@ -144,11 +174,11 @@ describe('Edit booking — photographic availability slots', () => {
 
   it('removes the original time if the increased group does not fit', async () => {
     render(<EditBookingForm booking={booking} onCancel={vi.fn()} onSaved={vi.fn()} />);
-    const current = await screen.findByRole('button', { name: /12:00/i });
+    const current = await screen.findByRole('button', { name: /time slot.*12:00/i });
     expect(current).toHaveAttribute('aria-pressed', 'true');
     fireEvent.change(screen.getByLabelText('Guests'), { target: { value: '3' } });
     expect(await screen.findByText(/your original time is unavailable/i)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /12:00/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /time slot.*12:00/i })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /save changes/i })).toBeDisabled();
     expect(updateBooking).not.toHaveBeenCalled();
   });
@@ -167,9 +197,9 @@ describe('Edit booking — photographic availability slots', () => {
     render(<EditBookingForm booking={booking} onCancel={vi.fn()} onSaved={vi.fn()} />);
     expect(await screen.findByText('Could not check available times.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /save changes/i })).toBeDisabled();
-    expect(screen.queryByRole('button', { name: /12:00/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /time slot.*12:00/i })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /try again/i }));
-    expect(await screen.findByRole('button', { name: /12:00/i })).toHaveAttribute('aria-pressed', 'true');
+    expect(await screen.findByRole('button', { name: /time slot.*12:00/i })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('refreshes availability after a conflicting save while preserving the draft', async () => {
@@ -185,7 +215,7 @@ describe('Edit booking — photographic availability slots', () => {
     await user.click(await screen.findByRole('button', { name: 'Confirm changes' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Not enough seats.');
     await waitFor(() => expect(getModificationSlots).toHaveBeenCalledTimes(2));
-    expect(await screen.findByRole('button', { name: /12:00/i })).toHaveAttribute('aria-pressed', 'false');
+    expect(await screen.findByRole('button', { name: /time slot.*12:00/i })).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByLabelText('Requirement 1')).toHaveValue('Vegetarian');
     expect(screen.getByRole('button', { name: /save changes/i })).toBeDisabled();
     expect(saved).not.toHaveBeenCalled();
@@ -195,7 +225,7 @@ describe('Edit booking — photographic availability slots', () => {
     const user = userEvent.setup();
     const saved = vi.fn();
     render(<EditBookingForm booking={booking} onCancel={vi.fn()} onSaved={saved} />);
-    await user.click(await screen.findByRole('button', { name: /12:00/i }));
+    await user.click(await screen.findByRole('button', { name: /time slot.*12:00/i }));
     await user.click(screen.getByRole('button', { name: /add dietary requirement/i }));
     await user.click(screen.getByRole('button', { name: /add dietary requirement/i }));
     expect(screen.getByRole('alert')).toHaveTextContent(/please describe dietary requirement 1/i);

@@ -6,6 +6,7 @@ import { getPendingBooking, clearPendingBooking } from '../utils/pendingBooking.
 import SplitSeatingModal from '../components/SplitSeatingModal.jsx';
 import PartyRequirementsFields from '../components/PartyRequirementsFields.jsx';
 import DietaryRequirementsSummary from '../components/DietaryRequirementsSummary.jsx';
+import SlotMenuButton from '../components/SlotMenuButton.jsx';
 import { validatePartyRequirements } from '../utils/partyRequirements.js';
 import bookingBackground from '../assets/edelweiss-booking-background.jpg';
 import { createBooking, getBooking, getSlotSeating, checkSlotBooking, bookingErrorMessage } from '../api/booking.js';
@@ -21,6 +22,7 @@ function availabilityUrl(draft) {
   const params = new URLSearchParams({
     date: draft.date, meal: draft.meal, guests: String(draft.partySize),
   });
+  if (draft.selectedSlotId != null) params.set('slot', String(draft.selectedSlotId));
   return `/availability?${params.toString()}`;
 }
 
@@ -306,6 +308,7 @@ export default function BookingPage() {
                 <div><dt>Guests</dt><dd>{shownGuests} {shownGuests === 1 ? 'person' : 'people'}</dd></div>
                 {!cancelled && <div><dt>Seating</dt><dd>{groupIsSplit ? 'Across multiple tables' : 'Together at one table'}</dd></div>}
               </dl>
+              {!cancelled && <div className="eh-meal-reservation-row"><SlotMenuButton key={booking.slot.id} slotId={booking.slot.id} /></div>}
             </section>
 
             {savedRequirements.length > 0 && (
@@ -361,6 +364,7 @@ export default function BookingPage() {
                 <span>{shownGuests} {shownGuests === 1 ? 'person' : 'people'}</span>
               </div>
               <p className="eh-booking-review-seating">{groupIsSplit ? 'Across multiple tables' : 'Together at one table'}</p>
+              <div className="eh-meal-reservation-row"><SlotMenuButton key={draft?.selectedSlotId} slotId={draft?.selectedSlotId} disabled={busy || Boolean(pendingSplit)} /></div>
             </section>
 
             <div className="eh-booking-panel eh-booking-panel--dietary">

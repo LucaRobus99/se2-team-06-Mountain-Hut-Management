@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert } from 'react-bootstrap';
-import { useLocation, useNavigate, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { savePendingBooking, clearPendingBooking } from '../utils/pendingBooking.js';
 import { getAvailableSlots, getSlotSeating, checkSlotBooking, getMyBookings } from '../api/booking.js';
 import { AlpineDatePicker, AlpineMealSelect, MEAL_OPTIONS } from '../components/AlpineBookingFields.jsx';
 import AvailabilitySlotCard from '../components/AvailabilitySlotCard.jsx';
+import SlotMenuButton from '../components/SlotMenuButton.jsx';
 import SlotAvailabilityState from '../components/SlotAvailabilityState.jsx';
 import SplitSeatingModal from '../components/SplitSeatingModal.jsx';
 import landscape from '../assets/edelweiss-booking-banner.png';
@@ -223,6 +224,11 @@ export default function AvailabilityPage() {
   }
 
   const selectedSlot = result?.slots?.find(slot => slot.id === selectedSlotId);
+  const requestedMenuSlot = result && result.date === searchParams.get('date') && result.meal === searchParams.get('meal') ? searchParams.get('slot') : null;
+  const menuParams = new URLSearchParams({ date, meal, guests: partySize });
+  if (selectedSlot) menuParams.set('slot', String(selectedSlot.id));
+  else if (requestedMenuSlot) menuParams.set('slot', requestedMenuSlot);
+  const menuUrl = `/menu?${menuParams}`;
   return (
     <div className="eh-editorial-page eh-availability-page">
       <section className="eh-page-banner eh-availability-banner" style={{ backgroundImage: `url(${landscape})` }}>
@@ -265,15 +271,25 @@ export default function AvailabilityPage() {
               <div><p className="eh-page-eyebrow">Your visit</p><h2>Available meal slots</h2></div>
               <p>{formatDate(result.date)} · {MEAL_OPTIONS.find(item => item.value === result.meal)?.label || result.meal} · {result.partySize} {result.partySize === 1 ? 'guest' : 'guests'}</p>
             </div>
+            <div className="eh-meal-availability-context">
+              <Link to={menuUrl} className="eh-meal-menu-link">See all service times &amp; menus <span aria-hidden="true">↗</span></Link>
+              {requestedMenuSlot && !result.slots.some(slot => String(slot.id) === requestedMenuSlot) &&
+                <p role="status">The service you viewed is not available for this search. You can choose another available time.</p>}
+            </div>
             {result.slots.length === 0 ? (
               <SlotAvailabilityState empty />
             ) : (
               <div className="eh-slot-cards">
                 {result.slots.map((slot, index) => (
-                  <AvailabilitySlotCard key={slot.id} slot={slot} index={index} partySize={result.partySize}
-                    selected={selectedSlotId === slot.id} disabled={checkingSeating || checkingBookings}
-                    unavailableReason={bookedIds?.has(String(slot.id)) ? 'Already booked by you' : ''}
-                    onClick={() => handleSelectSlot(slot)} />
+                  <div className="eh-meal-slot-card" key={slot.id}>
+                    <AvailabilitySlotCard slot={slot} index={index} partySize={result.partySize}
+                      selected={selectedSlotId === slot.id} disabled={checkingSeating || checkingBookings}
+                      unavailableReason={bookedIds?.has(String(slot.id)) ? 'Already booked by you' : ''}
+                      onClick={() => handleSelectSlot(slot)} />
+                    <div className="eh-meal-slot-footer">
+                      <SlotMenuButton slotId={slot.id} contextLabel={slot.startTime} disabled={checkingSeating || Boolean(pendingSplit)} />
+                    </div>
+                  </div>
                 ))}
               </div>
             )}

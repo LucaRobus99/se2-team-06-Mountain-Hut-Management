@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   createMenu,
   getPublicMenus,
+  getPublicSlotMenu,
   listMenus,
   updateMenu,
   deleteMenu,
@@ -116,7 +117,7 @@ describe('menus API client - White-Box Tests', () => {
       expect(res).toEqual(slots);
       expect(fetchMock).toHaveBeenCalledWith(
         '/api/availability/menus?date=2026-12-01&meal=lunch',
-        { signal: controller.signal }
+        { signal: controller.signal, cache: 'no-store' }
       );
     });
 
@@ -140,6 +141,24 @@ describe('menus API client - White-Box Tests', () => {
       const netErr = new Error('Network error');
       fetchMock.mockRejectedValueOnce(netErr);
       await expect(getPublicMenus({ date: '2026-12-01', meal: 'lunch' })).rejects.toBe(netErr);
+    });
+  });
+
+  describe('getPublicSlotMenu', () => {
+    const slot = { slotId: 7, date: '2099-12-19', meal: 'lunch', startTime: '12:00', endTime: '13:00', menus: [] };
+    it('requests the exact slot without caching and keeps empty menus distinct', async () => {
+      const controller = new AbortController();
+      fetchMock.mockResolvedValueOnce({ ok: true, status: 200, json: async () => slot });
+      await expect(getPublicSlotMenu(7, { signal: controller.signal })).resolves.toEqual(slot);
+      expect(fetchMock).toHaveBeenCalledWith('/api/availability/7/menus', { signal: controller.signal, cache: 'no-store' });
+    });
+    it('distinguishes a missing slot from an API error or mismatched response', async () => {
+      fetchMock.mockResolvedValueOnce({ status: 404, json: async () => ({}) });
+      await expect(getPublicSlotMenu(7)).resolves.toBeNull();
+      fetchMock.mockResolvedValueOnce({ ok: false, status: 500, json: async () => ({}) });
+      await expect(getPublicSlotMenu(7)).rejects.toThrow();
+      fetchMock.mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ ...slot, slotId: 8 }) });
+      await expect(getPublicSlotMenu(7)).rejects.toThrow();
     });
   });
 
