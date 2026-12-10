@@ -6,6 +6,7 @@ import { bookingSummary, readableBookingDate, readableMeal } from '../utils/book
 import { canModifyBooking } from '../utils/editBooking.js';
 import EditBookingForm from '../components/EditBookingForm.jsx';
 import DietaryRequirementsSummary from '../components/DietaryRequirementsSummary.jsx';
+import SlotMenuButton from '../components/SlotMenuButton.jsx';
 import heroImage from '../assets/edelweiss-my-bookings.jpg';
 import '../styles/account-bookings.css';
 import '../styles/edit-booking.css';
@@ -257,7 +258,6 @@ export default function MyBookingsPage() {
                   <svg className={`eh-manage-card-arrow${selected?.id === booking.id ? ' is-open' : ''}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="m9 5 7 7-7 7" /></svg>
                 </button>
               </article>)}
-              {editing && <p className="eh-manage-cutoff">Changes close 48 hours before the meal.</p>}
             </div>
             {selected && <div className="eh-manage-right" id="eh-manage-active-panel">
               <button type="button" className="eh-manage-mobile-back" disabled={cancelBusy} onClick={closePanel}>← Back to your bookings</button>
@@ -278,6 +278,7 @@ export default function MyBookingsPage() {
                     <div><span>Guests</span><strong>{selected.partySize} {selected.partySize === 1 ? 'person' : 'people'}</strong></div>
                     {selected.status !== 'cancelled' && <div><span>Seating</span><strong>{selected.split ? 'Seated across multiple tables' : 'Seated together'}</strong></div>}
                   </div>
+                  {selected.status !== 'cancelled' && <section className="eh-meal-reservation-row eh-meal-reservation-section" aria-label="Menu"><h4>Menu</h4><SlotMenuButton key={`${selected.id}:${selected.slot.id}`} slotId={selected.slot.id} disabled={cancelBusy || confirmCancel || editLoading} /></section>}
                   <div className="eh-manage-dietary"><h4>Dietary requirements</h4><DietaryRequirementsSummary requirements={selected.requirements} /></div>
                   <div className="eh-edit-actions">
                     <Link className="eh-edit-cancel" to={`/book/confirmation/${selected.id}`}

@@ -57,8 +57,9 @@
 .eh-edit-cancel:hover { background:#eff5eb; color:#315a3f; }
 .eh-edit-actions .eh-button:disabled { opacity:.5; cursor:not-allowed; }
 .eh-edit-status--cancelled { background:#f9ebe5; border-color:#e7c6b9; color:#94432f; }
-.eh-cancel-booking-button { padding:.75rem 1rem; border:1px solid #f0e8dc; border-radius:.65rem; background:#f0e8dc; color:#785238; font:700 .87rem system-ui,sans-serif; }
-.eh-cancel-booking-button:hover { background:#e7dbcb; border-color:#e7dbcb; }
+.eh-cancel-booking-button { display:inline-flex; align-items:center; justify-content:center; padding:.75rem 1rem; border:1px solid #cbb7a4; border-radius:.65rem; background:#f3ede5; color:#785238; font:700 var(--eh-type-control, .87rem)/normal system-ui,sans-serif; }
+.eh-cancel-booking-button:hover:not(:disabled) { background:#e9dfd2; border-color:#bba28a; }
+.eh-manage-details .eh-edit-actions > :is(.eh-edit-cancel,.eh-cancel-booking-button) { align-self:stretch; min-height:44px; line-height:1.35; }
 .eh-cancel-booking-button:disabled,.eh-cancel-modal button:disabled { opacity:.55; cursor:not-allowed; }
 .eh-cancel-backdrop.show { opacity:.56; background:#19231d; }
 .eh-cancel-modal { max-width:500px; }
@@ -121,7 +122,7 @@
 /* A calmer reservation summary: compact cards instead of a table-like line list. */
 .eh-manage-details { min-height:0; }
 .eh-manage-highlight { display:grid; gap:.4rem; background:#edf3ea; color:#31563d; border-radius:.85rem; padding:1.15rem 1.25rem; margin-top:1.1rem; }
-.eh-manage-summary-label { color:#80583d; font:700 .71rem/1.3 system-ui,sans-serif; text-transform:uppercase; letter-spacing:.13em; }
+.eh-manage-summary-label { color:#526f5a; font:700 .71rem/1.3 system-ui,sans-serif; text-transform:uppercase; letter-spacing:.13em; }
 .eh-manage-highlight strong { color:#22402e; font:700 clamp(1.35rem,2vw,1.7rem)/1.18 Georgia,serif; }
 .eh-manage-highlight > span:last-child { color:#526451; font:500 .96rem/1.4 system-ui,sans-serif; }
 .eh-manage-facts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.8rem; margin-block:.85rem 1.15rem; }
@@ -196,6 +197,23 @@
 .eh-manage-arrow-button:hover { background:#e4efe3; border-color:#96b298; }
 .eh-manage-arrow-button:focus-visible { outline:3px solid #548262; outline-offset:3px; }
 .eh-manage-booking.is-selected .eh-manage-arrow-button { border-color:#a7c1aa; }
+
+/* MH-11 refinement: only the hiker change-booking form, not staff forms. */
+.eh-edit-booking-form .eh-edit-current { margin-bottom:1.75rem; }
+.eh-edit-booking-form .eh-edit-field > label { color:#526f5a; }
+.eh-edit-booking-form .eh-edit-requirement:not(:has(input:checked)) { background:#f3f6ef; border-color:#d6dfd1; }
+.eh-edit-booking-form .eh-edit-requirement textarea { border-color:#ced9cb; }
+.eh-edit-booking-form .eh-edit-requirement textarea[aria-invalid="true"] { border-color:#c4958f; }
+.eh-edit-booking-form .eh-edit-requirement textarea:focus-visible { outline-color:#52765c; }
+.eh-edit-booking-form .eh-edit-allergy:not(.is-checked) { color:#42634c; }
+.eh-edit-booking-form .eh-edit-allergy:not(.is-checked) input { accent-color:#304d3c; }
+.eh-edit-booking-form .eh-edit-add { background:#e5ede0; border-color:#c4d4bd; color:#304d3c; }
+.eh-edit-booking-form .eh-edit-add:hover:not(:disabled) { background:#d8e6d3; border-color:#a9c2a6; }
+.eh-edit-booking-form .eh-edit-add:focus-visible { outline-color:#52765c; }
+.eh-edit-booking-form .eh-edit-inline-error { margin:0; color:#9b3035; font:600 .9rem/1.5 system-ui,sans-serif; overflow-wrap:anywhere; }
+.eh-edit-booking-form .eh-edit-cutoff-note { margin:1.25rem 0 0; }
+.eh-edit-booking-form .eh-edit-no-changes { margin-right:auto; font:400 .8rem/1.5 system-ui,sans-serif; color:#697667; }
+@media(max-width:600px) { .eh-edit-booking-form .eh-edit-no-changes { flex-basis:100%; } }
 
 /* MH-06: confirmation dialog before saving a booking change. */
 .eh-confirm-changes-summary { display:grid; gap:.55rem; margin:0 0 1rem; }

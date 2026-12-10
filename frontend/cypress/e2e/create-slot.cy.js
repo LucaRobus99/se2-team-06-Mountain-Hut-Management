@@ -104,12 +104,10 @@ describe('Mountain Hut - Employee Slot Creation Flow (MH-02)', () => {
           cy.contains('.pm-service-cards button', /12:00.*13:00/).should('have.attr', 'aria-expanded', 'false');
           cy.get('.pm-options').should('not.exist');
           cy.contains('.pm-service-cards button', /12:00.*13:00/).click();
-          cy.contains('.pm-options button', menuName).click();
-          cy.get('.pm-paper').should('contain.text', dish);
-          cy.contains('.pm-options button', menuName).click();
-          cy.get('.pm-paper').should('not.exist');
-          cy.contains('.pm-service-cards button', /12:00.*13:00/).click();
           cy.get('.pm-options').should('not.exist');
+          cy.get('.pm-paper').should('contain.text', menuName).and('contain.text', dish);
+          cy.contains('.pm-service-cards button', /12:00.*13:00/).click();
+          cy.get('.pm-paper').should('not.exist');
         });
       });
   });

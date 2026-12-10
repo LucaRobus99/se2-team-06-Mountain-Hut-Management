@@ -24,33 +24,39 @@ describe('MenuPage Component Tests', () => {
     expect(link.getAttribute('href')).toMatch(/^\/availability\?date=\d{4}-\d{2}-\d{2}&meal=lunch$/);
   });
 
-  it('opens and closes service and menu independently, including via "Close service"', async () => {
+  it('shows the single assigned menu immediately and closes it with the service', async () => {
     getPublicMenus.mockResolvedValue([lunch, empty]);
     const user = userEvent.setup();
     show();
-
-    const service = await screen.findByRole('button', { name: /12:00.*13:00/ });
+    const service = await screen.findByRole('button', { name: /12:00.*13:00.*Mountain lunch/i });
     expect(service).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByRole('group', { name: /choose a menu/i })).not.toBeInTheDocument();
-
     await user.click(service);
     expect(service).toHaveAttribute('aria-expanded', 'true');
-    const closeServiceBtn = screen.getByRole('button', { name: /close service/i });
-    expect(closeServiceBtn).toBeInTheDocument();
-
-    const menu = within(screen.getByRole('group', { name: /choose a menu/i })).getByRole('button', { name: /mountain lunch/i });
-    expect(screen.queryByText('Polenta €18')).not.toBeInTheDocument();
-
-    await user.click(menu);
-    expect(menu).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByText('Polenta €18')).toBeInTheDocument();
-
-    await user.click(menu);
-    expect(screen.queryByText('Polenta €18')).not.toBeInTheDocument();
-
-    await user.click(closeServiceBtn);
     expect(screen.queryByRole('group', { name: /choose a menu/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /close service/i })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /close service/i }));
+    expect(screen.queryByText('Polenta €18')).not.toBeInTheDocument();
+    expect(service).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('preserves date, meal, guests and service from a contextual link', async () => {
+    getPublicMenus.mockResolvedValue([lunch, empty]);
+    render(<MemoryRouter initialEntries={['/menu?date=2099-12-19&meal=lunch&guests=4&slot=1']}><MenuPage /></MemoryRouter>);
+    expect(await screen.findByText('Polenta €18')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /check availability/i })).toHaveAttribute('href', '/availability?date=2099-12-19&meal=lunch&guests=4&slot=1');
+    expect(getPublicMenus).toHaveBeenCalledWith(expect.objectContaining({ date: '2099-12-19', meal: 'lunch' }));
+  });
+
+  it('keeps distinct legacy menu copies selectable without showing another slot menu', async () => {
+    getPublicMenus.mockResolvedValue([{ ...lunch, menus: [...lunch.menus, { name: 'Vegetarian lunch', content: '<p>Risotto</p>' }] }, empty]);
+    const user = userEvent.setup();
+    show();
+    await user.click(await screen.findByRole('button', { name: /12:00.*13:00/ }));
+    await user.click(within(screen.getByRole('group', { name: /choose a menu/i })).getByRole('button', { name: /vegetarian lunch/i }));
+    expect(screen.getByText('Risotto')).toBeInTheDocument();
+    expect(screen.queryByText('Polenta €18')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /13:00.*14:00/ }));
+    expect(screen.queryByText('Risotto')).not.toBeInTheDocument();
   });
 
   it('shows coming soon only for the selected empty service and resets when the meal changes', async () => {
@@ -90,7 +96,7 @@ describe('MenuPage Component Tests', () => {
       day: '2-digit',
     }).format(new Date());
 
-    const availabilityLink = screen.getByRole('link', { name: /check availability/i });
+    const availabilityLink = screen.getByRole('link', { name: /check (upcoming )?availability/i });
     if (calledDate < todayIso) {
       expect(screen.getByText(/explore upcoming services and plan your next visit\./i)).toBeInTheDocument();
       expect(availabilityLink.getAttribute('href')).toBe(`/availability?date=${todayIso}&meal=lunch`);

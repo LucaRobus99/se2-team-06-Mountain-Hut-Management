@@ -83,8 +83,10 @@ describe('AvailabilityRoutes - Integration Tests', () => {
       expect(response.status).toBe(200);
       expect(response.body).toMatchObject({ date: '2026-11-15', meal: null });
       const byId = new Map(response.body.slots.map((s) => [s.slotId, s]));
-      // Seed: slot 3 serves two lunch menus, slot 6 one dinner menu, slot 1 none.
-      expect(byId.get(3).menus.map((m) => m.name)).toEqual(['Mountain lunch', 'Vegetarian lunch']);
+      // Seed: separate lunch menus for slots 3 and 4, dinner for slot 6.
+      expect(byId.get(3).menus.map((m) => m.name)).toEqual(['Mountain lunch']);
+      expect(byId.get(4).menus.map((m) => m.name)).toEqual(['Vegetarian lunch']);
+      expect(response.body.slots.every((slot) => slot.menus.length <= 1)).toBe(true);
       expect(byId.get(6).menus).toHaveLength(1);
       expect(byId.get(1).menus).toEqual([]);
       // Slot 7 is switched off: not served, so hikers do not see it.
@@ -111,7 +113,7 @@ describe('AvailabilityRoutes - Integration Tests', () => {
       expect(withMenus.status).toBe(200);
       expect(withMenus.body).toMatchObject({ slotId: 3, meal: 'lunch' });
       expect(withMenus.body).not.toHaveProperty('editable');
-      expect(withMenus.body.menus).toHaveLength(2);
+      expect(withMenus.body.menus).toHaveLength(1);
 
       const empty = await request(app).get('/api/availability/1/menus');
       expect(empty.status).toBe(200);

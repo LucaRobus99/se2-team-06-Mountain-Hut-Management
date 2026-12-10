@@ -1,0 +1,34 @@
+/* MH-11 public menu controls: reuse the existing sage / cream palette. */
+.eh-meal-menu-link { display:inline-flex; align-items:center; justify-content:flex-start; gap:.75rem; background:transparent; color:#304d3c; border:0; border-radius:.35rem; padding:.5rem 0; font:600 1rem/1.35 system-ui,sans-serif; text-decoration:none; text-align:left; max-width:100%; }
+.eh-meal-menu-link svg { width:20px; height:20px; flex:none; }
+.eh-meal-menu-link .eh-meal-menu-arrow { width:16px; height:16px; margin-left:auto; }
+.eh-meal-menu-link:hover:not(:disabled) { color:#244b32; text-decoration:underline; text-underline-offset:.2em; }
+.eh-meal-menu-link:focus-visible { outline:2px solid #52765c; outline-offset:3px; }
+.eh-meal-menu-link:disabled { opacity:.55; cursor:not-allowed; }
+.eh-meal-slot-card { min-width:0; display:flex; flex-direction:column; border:1px solid #e6dfd4; background:#fffdfa; border-radius:.85rem; box-shadow:0 9px 25px rgba(46,48,37,.09); }
+.eh-meal-slot-card:only-child { max-width:560px; }
+.eh-meal-slot-card > .eh-slot-tile { flex:1; width:100%; max-width:none; border:0; border-radius:.85rem .85rem 0 0; box-shadow:none; }
+.eh-meal-slot-card > .eh-slot-tile:hover:not(:disabled) { transform:none; box-shadow:inset 0 0 0 1px #749178; }
+.eh-meal-slot-card:has(.eh-slot-tile--selected) { border-color:#2e5940; box-shadow:0 0 0 2px rgba(46,89,64,.24); }
+.eh-meal-slot-footer { border-top:1px solid #e4e9e0; padding:.6rem 1.15rem; display:grid; gap:.15rem; }
+.eh-meal-slot-footer .eh-meal-menu-link { width:100%; }
+.eh-meal-availability-context { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.35rem 1rem; margin-bottom:1rem; }
+.eh-meal-availability-context p { margin:0; font-size:.9rem; color:#526459; }
+.eh-meal-reservation-row { margin-top:1.1rem; padding-top:.8rem; padding-bottom:.2rem; border-top:1px solid #d5dfd1; text-align:left; }
+.eh-public-menu-drawer .eh-meal-menu-context { display:flex; flex-wrap:wrap; gap:.25rem .75rem; align-items:center; margin-top:.65rem; color:#e4ece1; font:400 .9rem/1.5 system-ui,sans-serif; overflow-wrap:anywhere; }
+.eh-public-menu-drawer .eh-meal-menu-context span + span { font-weight:500; }
+.eh-public-menu-drawer .staff-drawer-theme .staff-drawer-preview { background:transparent; border:0; padding:0; }
+.eh-public-menu-drawer .staff-drawer-preview + .staff-drawer-preview { margin-top:1rem; }
+.eh-meal-menu-state { background:#fffefa; border:1px solid #d5dfd1; border-radius:.75rem; padding:1.5rem 1rem; text-align:center; color:#526459; }
+.eh-meal-menu-state h3 { font:700 1.25rem Georgia,serif; color:#304d3c; }
+.eh-meal-menu-state p { margin:.5rem 0 0; }
+.eh-meal-menu-state.is-error { border-color:#d6a49c; color:#983d32; }
+.eh-meal-menu-state.is-error h3 { color:inherit; }
+.eh-meal-menu-state .eh-button { margin-top:1rem; }
+.eh-meal-reservation-section { margin:.3rem 0 1rem; padding:0 0 .35rem; border:0; }
+.eh-meal-reservation-section h4 { margin:0 0 .5rem; font:700 1.16rem Georgia,serif; color:#242424; }
+.eh-meal-reservation-section .eh-meal-menu-link { padding:.35rem 0 .45rem; }
+.eh-edit-slot-cards .eh-meal-slot-card:only-child { max-width:300px; }
+.eh-edit-slot-cards .eh-meal-slot-card > .eh-slot-tile { max-width:none; box-shadow:none; }
+.eh-edit-slot-cards .eh-meal-slot-footer { padding:.45rem .8rem; }
+@media (max-width:600px) { .eh-edit-slot-cards .eh-meal-slot-card:only-child { max-width:none; } .eh-edit-slot-cards .eh-meal-slot-footer { padding:.45rem .55rem; } .eh-edit-slot-cards .eh-meal-menu-link { font-size:.9rem; gap:.4rem; } }

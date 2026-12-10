@@ -149,7 +149,7 @@ describe('MH-10 menu DAOs - Integration Tests', () => {
 
       expect((await slotMenuDao.listBySlot(9)).map((m) => m.id)).toEqual([first.id, second.id]);
       const grouped = await slotMenuDao.listBySlotIds([3, 9]);
-      expect(grouped.map((m) => m.slotId)).toEqual([3, 3, 9, 9]);
+      expect(grouped.map((m) => m.slotId)).toEqual([3, 9, 9]);
       await expect(slotMenuDao.listBySlotIds([])).resolves.toEqual([]);
 
       await expect(slotMenuDao.findInSlot(9, first.id)).resolves.toMatchObject({ id: first.id });

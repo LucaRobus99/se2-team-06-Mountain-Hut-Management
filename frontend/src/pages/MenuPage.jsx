@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { AlpineDatePicker, MEAL_OPTIONS } from '../components/AlpineBookingFields.jsx';
 import MenuContent from '../components/MenuContent.jsx';
 import { getPublicMenus } from '../api/menus.js';
@@ -21,10 +21,21 @@ const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Rome', 
 const timeLabel = slot => `${slot.startTime.slice(0, 5)} – ${slot.endTime.slice(0, 5)}`;
 
 export default function MenuPage() {
-  const [date, setDate] = useState(today);
-  const [meal, setMeal] = useState('lunch');
-  const [slotId, setSlotId] = useState(null);
-  const [menuKey, setMenuKey] = useState(null);
+  const [params, setParams] = useSearchParams();
+  const rawDate = params.get('date');
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(rawDate || '') && !Number.isNaN(Date.parse(rawDate)) && new Date(rawDate).toISOString().slice(0, 10) === rawDate ? rawDate : today();
+  const meal = MEAL_OPTIONS.some(m => m.value === params.get('meal')) ? params.get('meal') : 'lunch';
+  const slotId = params.get('slot');
+  const guests = params.get('guests');
+  const [menuChoice, setMenuChoice] = useState(null);
+  const updateSelection = (nextDate, nextMeal, nextSlot = null) => {
+    const next = new URLSearchParams({ date: nextDate, meal: nextMeal });
+    if (guests && /^\d+$/.test(guests) && Number.isSafeInteger(Number(guests)) && Number(guests) > 0) next.set('guests', guests);
+    if (nextSlot) next.set('slot', nextSlot);
+    if (nextDate !== date || nextMeal !== meal) setResult(null);
+    setMenuChoice(null);
+    setParams(next, { replace: true });
+  };
   const [retry, setRetry] = useState(0);
   const [result, setResult] = useState(null);
   const requestKey = `${date}/${meal}/${retry}`;
@@ -33,7 +44,7 @@ export default function MenuPage() {
     getPublicMenus({ date, meal, signal: controller.signal }).then(slots => {
       if (!controller.signal.aborted) setResult({ key: requestKey, slots });
     }).catch(error => {
-      if (!controller.signal.aborted) setResult({ key: requestKey, error: error.message || 'Unable to load menus.' });
+      if (!controller.signal.aborted) setResult({ key: requestKey, error: error?.message || 'Unable to load menus.' });
     });
     return () => controller.abort();
   }, [date, meal, requestKey]);
@@ -41,11 +52,15 @@ export default function MenuPage() {
   const slots = current?.slots || [];
   const visibleSlots = slots.filter(s => String(s.slotId) === slotId);
   const groups = groupPublicMenus(visibleSlots);
-  const selected = groups.find(m => m.key === menuKey);
+  const selected = groups.length === 1 ? groups[0] : groups.find(m => menuChoice?.slotId === slotId && menuChoice?.requestKey === requestKey && m.key === menuChoice?.key);
   const emptySlots = visibleSlots.filter(s => !s.menus.length);
   const mealLabel = MEAL_OPTIONS.find(m => m.value === meal).label;
-  const reset = () => { setSlotId(null); setMenuKey(null); };
-  const availability = `/availability?${new URLSearchParams({ date: date < today() ? today() : date, meal })}`;
+  const reset = () => updateSelection(date, meal);
+  const historical = date < today();
+  const availabilityParams = new URLSearchParams({ date: historical ? today() : date, meal });
+  if (guests && /^\d+$/.test(guests) && Number.isSafeInteger(Number(guests)) && Number(guests) > 0) availabilityParams.set('guests', guests);
+  if (!historical && visibleSlots.length) availabilityParams.set('slot', slotId);
+  const availability = `/availability?${availabilityParams}`;
   return (
     <div className="eh-editorial-page eh-menu-page">
       <section className="eh-page-banner eh-menu-banner eh-public-menu-banner" style={{ backgroundImage: `url(${menuBackground})` }}>
@@ -55,24 +70,25 @@ export default function MenuPage() {
       </section>
       <div className="eh-wide-wrap pm-body">
         <section className="pm-filters eh-availability-search" aria-label="Menu filters">
-          <div className="pm-date"><label htmlFor="menu-date">Choose your visit date</label><AlpineDatePicker id="menu-date" value={date} onChange={value => { if (value !== date) { setResult(null); setDate(value); reset(); } }}/></div>
-          <div className="pm-meals" role="group" aria-label="Meal">{MEAL_OPTIONS.map(m => <button type="button" key={m.value} aria-pressed={meal === m.value} onClick={() => { if (m.value !== meal) { setResult(null); setMeal(m.value); reset(); } }}><MealIcon meal={m.value}/>{m.label}</button>)}</div>
+          <div className="pm-date"><label htmlFor="menu-date">Choose your visit date</label><AlpineDatePicker id="menu-date" value={date} onChange={value => { if (value !== date) updateSelection(value, meal); }}/></div>
+          <div className="pm-meals" role="group" aria-label="Meal">{MEAL_OPTIONS.map(m => <button type="button" key={m.value} aria-pressed={meal === m.value} onClick={() => { if (m.value !== meal) updateSelection(date, m.value); }}><MealIcon meal={m.value}/>{m.label}</button>)}</div>
 
         </section>
         <section className="pm-results" aria-busy={!current} aria-label="Published menus">
-          {!current ? <div className="pm-state" role="status">Loading menus…</div> : current.error ? <div className="pm-state pm-error" role="alert"><h3>Unable to load menus</h3><p>{current.error}</p><button className="eh-button eh-button--outline" onClick={() => { reset(); setRetry(v => v + 1); }}>Try again</button></div> : !slots.length ? <div className="pm-state"><h3>No services scheduled</h3><p>No services are scheduled for this date and meal. Try another date or meal.</p></div> : <>
+          {!current ? <div className="pm-state" role="status">Loading menus…</div> : current.error ? <div className="pm-state pm-error" role="alert"><h3>Unable to load menus</h3><p>{current.error}</p><button className="eh-button eh-button--outline" onClick={() => { setRetry(v => v + 1); }}>Try again</button></div> : !slots.length ? <div className="pm-state"><h3>No services scheduled</h3><p>No services are scheduled for this date and meal. Try another date or meal.</p></div> : <>
             <div className="pm-service-heading"><h2>Service times</h2>{slotId !== null && <button type="button" className="pm-all-slots" onClick={reset}>Close service</button>}</div>
             <div className="eh-slot-cards pm-service-cards" role="group" aria-label="Service time">
-              {slots.map(s => <button type="button" key={s.slotId} className={`eh-slot-tile ${slotId === String(s.slotId) ? 'eh-slot-tile--selected' : ''}`} aria-pressed={slotId === String(s.slotId)} aria-expanded={slotId === String(s.slotId)} onClick={() => { setSlotId(old => old === String(s.slotId) ? null : String(s.slotId)); setMenuKey(null); }}>
-                <span className="eh-slot-tile-body"><span className="eh-slot-tile-info"><span className="eh-slot-tile-kicker">{mealLabel}</span><strong>{timeLabel(s)}</strong><span className="pm-menu-count">{s.menus.length ? `${s.menus.length} ${s.menus.length === 1 ? 'menu' : 'menus'}` : 'Menu coming soon'}</span></span><svg className="eh-slot-arrow pm-service-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span>
+              {slots.map(s => <button type="button" key={s.slotId} className={`eh-slot-tile ${slotId === String(s.slotId) ? 'eh-slot-tile--selected' : ''}`} aria-pressed={slotId === String(s.slotId)} aria-expanded={slotId === String(s.slotId)} onClick={() => updateSelection(date, meal, slotId === String(s.slotId) ? null : String(s.slotId))}>
+                <span className="eh-slot-tile-body"><span className="eh-slot-tile-info"><span className="eh-slot-tile-kicker">{mealLabel}</span><strong>{timeLabel(s)}</strong><span className="pm-menu-count">{s.menus.length === 1 ? s.menus[0].name : s.menus.length > 1 ? `${s.menus.length} menus` : 'Menu coming soon'}</span></span><svg className="eh-slot-arrow pm-service-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span>
               </button>)}
             </div>
-            {groups.length > 0 && <div className="pm-options" role="group" aria-label="Choose a menu">{groups.map(m => <button type="button" key={m.key} aria-pressed={selected?.key === m.key} aria-expanded={selected?.key === m.key} onClick={() => setMenuKey(old => old === m.key ? null : m.key)}><MealIcon meal={meal}/><span><strong>{m.name}</strong><small>{m.times.join(' · ')}</small></span><svg className="pm-menu-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>)}</div>}
-            {selected && <div className="pm-paper-frame"><article className="pm-paper"><svg className="pm-mark" viewBox="0 0 32 28" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M2 25 12 5l5 10 5-7 8 17H2Z"/></svg><p className="eh-page-eyebrow">{mealLabel} at Edelweiss</p><h2>{selected.name}</h2><div className="pm-hours">{selected.times.map(time => <span key={time}>{time}</span>)}</div><hr/><MenuContent content={selected.content}/></article></div>}
+            {groups.length > 1 && <div className="pm-options" role="group" aria-label="Choose a menu">{groups.map(m => <button type="button" key={m.key} aria-pressed={selected?.key === m.key} aria-expanded={selected?.key === m.key} onClick={() => setMenuChoice(old => old?.key === m.key ? null : { key: m.key, slotId, requestKey })}><MealIcon meal={meal}/><span><strong>{m.name}</strong><small>{m.times.join(' · ')}</small></span><svg className="pm-menu-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>)}</div>}
+            {selected && <div className="pm-paper-frame"><article className="pm-paper"><svg className="pm-mark" viewBox="0 0 32 28" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M2 25 12 5l5 10 5-7 8 17H2Z"/></svg><p className="eh-page-eyebrow">{mealLabel} at Edelweiss</p><h2>{selected.name}</h2><hr/><MenuContent content={selected.content}/></article></div>}
+            {slotId && !visibleSlots.length && <div className="pm-state" role="status"><p>The selected service is no longer listed. Choose another service time.</p></div>}
             {emptySlots.length > 0 && <div className="pm-state"><h3>Menu coming soon</h3><p>No menu has been published for {emptySlots.map(timeLabel).join(', ')}.</p></div>}
           </>}
         </section>
-        <aside className="pm-cta"><div><p className="eh-page-eyebrow">Your next alpine stop</p><h2>Join us at the table.</h2><p>{date < today() ? "Explore upcoming services and plan your next visit." : "Find a service and plan your visit to the hut."}</p></div><Link to={availability} className="eh-button eh-button--green">Check availability <span aria-hidden="true">↗</span></Link></aside>
+        <aside className="pm-cta"><div><p className="eh-page-eyebrow">Your next alpine stop</p><h2>Join us at the table.</h2><p>{date < today() ? "Explore upcoming services and plan your next visit." : "Find a service and plan your visit to the hut."}</p></div><Link to={availability} className="eh-button eh-button--green">{historical ? "Check upcoming availability" : "Check availability"} <span aria-hidden="true">↗</span></Link></aside>
       </div>
     </div>
   );

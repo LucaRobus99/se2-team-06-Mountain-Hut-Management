@@ -33,8 +33,6 @@
 .pm-paper { background:#fffefa; border:1px solid #cbd6c3; border-radius:.35rem; padding:clamp(1.5rem,5vw,3.8rem); max-width:760px; margin:auto; text-align:center; overflow-wrap:anywhere; }
 .pm-mark { width:42px; height:36px; color:#76927b; margin:0 auto 1rem; }
 .pm-paper h2 { color:#22382b; font-size:clamp(1.8rem,3.5vw,2.7rem); margin:.5rem 0 1rem; }
-.pm-hours { display:flex; justify-content:center; flex-wrap:wrap; gap:.5rem; }
-.pm-hours span { background:#e8eee1; color:#304d3c; border-radius:2rem; padding:.45rem .85rem; font-size:.85rem; }
 .pm-paper hr { border:0; border-top:1px solid #b9c9b3; opacity:1; margin:2rem 0; }
 .pm-state { text-align:center; background:#fffefa; border:1px solid #d5dfd1; border-radius:1rem; padding:2rem 1rem; color:#657269; }
 .pm-state h3 { color:#304d3c; font-size:1.5rem; }
@@ -56,3 +54,7 @@
 .pm-options .pm-menu-arrow { width:20px; height:20px; color:#304d3c; transition:transform .18s ease; }
 .pm-options button[aria-expanded=true] .pm-menu-arrow { transform:rotate(90deg); }
 @media(prefers-reduced-motion:reduce) { .pm-options .pm-menu-arrow { transition:none; } }
+
+/* A menu title is more informative than a count when the slot has one menu. */
+.pm-menu-count { overflow-wrap:anywhere; line-height:1.4; }
+.pm-service-cards .eh-slot-tile--selected .pm-menu-count { color:#304d3c; }
