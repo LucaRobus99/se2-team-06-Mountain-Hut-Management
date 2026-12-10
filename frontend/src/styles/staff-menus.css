@@ -248,9 +248,9 @@
 .staff-assignment-panel .is-slot-editor > .staff-panel { background:#f7f9f5; border-color:#d4dfd0; }
 .is-slot-editor .staff-menu-fields { padding:16px; border-radius:12px; background:#fff; border:1px solid #dce5d8; }
 .staff-slot-editor-footer { margin-top:22px; padding-top:18px; border-top:1px solid #d6e0d3; display:grid; gap:16px; }
-.staff-save-template-option { display:flex; align-items:center; gap:12px; padding:14px 16px; border:1px solid #d0ddcc; border-radius:10px; background:#eaf1e6; color:#304d3c; cursor:pointer; }
-.staff-save-template-option input { flex:none; width:18px; height:18px; accent-color:#304d3c; }
-.staff-save-template-option span { display:grid; gap:3px; }
+.staff-save-template-option { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; column-gap:12px; row-gap:3px; padding:14px 16px; border:1px solid #d0ddcc; border-radius:10px; background:#eaf1e6; color:#304d3c; cursor:pointer; }
+.staff-save-template-option input { grid-row:span 2; width:18px; height:18px; accent-color:#304d3c; }
+.staff-save-template-option strong, .staff-save-template-option small { grid-column:2; }
 .staff-save-template-option small,.staff-slot-editor-actions small { color:#657269; font-size:.8rem; }
 .staff-slot-editor-actions { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
 .staff-slot-editor-actions > div { display:flex; gap:10px; margin-left:auto; flex-wrap:wrap; }

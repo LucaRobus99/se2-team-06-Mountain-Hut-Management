@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import SlotManagementPage from '../../../src/pages/SlotManagementPage.jsx';
@@ -442,7 +442,8 @@ describe('SlotManagementPage Component Integration Tests', () => {
 
     expect(screen.getByRole('button', { name: /next step/i })).toBeDisabled();
     listStaffSlots.mockResolvedValue({ slots: [] });
-    await user.click(screen.getByRole('button', { name: /recheck service time/i }));
+    // The service check runs live; reconnecting re-reads the schedule.
+    act(() => { window.dispatchEvent(new Event('online')); });
     await waitFor(() => expect(screen.getByRole('button', { name: /next step/i })).toBeEnabled());
     await user.click(screen.getByRole('button', { name: /next step/i }));
 

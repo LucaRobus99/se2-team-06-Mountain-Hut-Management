@@ -63,9 +63,9 @@ export default function StaffSelect({ id, value, onChange, options, placeholder 
   };
 
   return (
-    <div className={`staff-select ${open ? 'is-open' : ''}`} ref={rootRef} onKeyDown={onKeyDown}>
+    <div className={`staff-select ${open ? 'is-open' : ''}`} ref={rootRef}>
       <button id={id} ref={buttonRef} type="button" className={`staff-select-trigger ${selectedOption ? '' : 'is-placeholder'}`}
-        disabled={disabled} aria-haspopup="listbox" aria-expanded={open} aria-controls={`${id}-options`} onClick={openList}>
+        disabled={disabled} aria-haspopup="listbox" aria-expanded={open} aria-controls={`${id}-options`} onClick={openList} onKeyDown={onKeyDown}>
         <span>{selectedOption?.label || placeholder}</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
       </button>

@@ -61,8 +61,9 @@ export default function PartyRequirementsFields({ requirements, onChange, showEr
               {invalidDescription && <span id={`${descriptionId}-error`} className="eh-party-error" role="alert">Enter a description or remove this entry.</span>}
               <label className="eh-party-allergy" htmlFor={allergyId}>
                 <input type="checkbox" id={allergyId} checked={entry.allergies} disabled={disabled}
+                  aria-describedby={`${allergyId}-hint`}
                   onChange={(event) => updateRequirement(entry.id, { allergies: event.target.checked })} />
-                <span><strong>Contains an allergy</strong><small>Check this if any guest in this entry has an allergy. <br></br> Special care is needed during preparation.</small></span>
+                <strong>Contains an allergy</strong><small id={`${allergyId}-hint`}>Check this if any guest in this entry has an allergy. <br></br> Special care is needed during preparation.</small>
               </label>
             </div>
           );
