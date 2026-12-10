@@ -96,6 +96,19 @@ export function createSlotMenuService({ slotMenuDao, menuService, db, timeZone, 
   }
 
   /**
+   * Pure variant computation for a set of slot-menu rows against a pre-loaded
+   * template map (`id -> template`). `variant` marks a copy that differs from
+   * the library template it came from; the link is the template id.
+   */
+  function describeWithTemplates(rows, templates) {
+    return rows.map((row) => {
+      const source = templates.get(row.sourceMenuId);
+      const variant = Boolean(source && (source.content !== row.content || source.name !== row.name));
+      return { ...toPublicMenu(row), ...(variant ? { variant: true } : {}) };
+    });
+  }
+
+  /**
    * Marks a copy that differs from the library template it came from
    * (`variant: true`), so staff can tell a customized copy apart. The link is
    * the template id. Copies in different slots may share the same name.
@@ -103,11 +116,7 @@ export function createSlotMenuService({ slotMenuDao, menuService, db, timeZone, 
   async function describeCopies(rows, mealId) {
     if (!rows.length) return [];
     const templates = new Map((await menuService.listMenus({ mealId })).map((t) => [t.id, t]));
-    return rows.map((row) => {
-      const source = templates.get(row.sourceMenuId);
-      const variant = Boolean(source && (source.content !== row.content || source.name !== row.name));
-      return { ...toPublicMenu(row), ...(variant ? { variant: true } : {}) };
-    });
+    return describeWithTemplates(rows, templates);
   }
 
   /**
@@ -277,10 +286,16 @@ export function createSlotMenuService({ slotMenuDao, menuService, db, timeZone, 
       const bySlot = new Map(slots.map((s) => [s.id, []]));
       for (const row of rows) bySlot.get(row.slotId)?.push(row);
 
+      // Load each meal's template set once, then mark variants for every slot.
+      const templatesByMeal = new Map();
+      await Promise.all([...new Set(slots.map((s) => s.mealId))].map(async (mealId) => {
+        templatesByMeal.set(mealId, new Map((await menuService.listMenus({ mealId })).map((t) => [t.id, t])));
+      }));
+
       return {
         date,
         meal: isMissing(meal) ? null : meal,
-        slots: await Promise.all(slots.map(async (slot) => toPublicSlotView(slot, await describeCopies(bySlot.get(slot.id), slot.mealId)))),
+        slots: slots.map((slot) => toPublicSlotView(slot, describeWithTemplates(bySlot.get(slot.id), templatesByMeal.get(slot.mealId)))),
       };
     },
   };
