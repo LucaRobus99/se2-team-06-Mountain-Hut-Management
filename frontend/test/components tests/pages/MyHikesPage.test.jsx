@@ -44,7 +44,7 @@ describe('MyHikesPage Component Tests', () => {
       departureTime: '09:00',
       returnDate: '2026-12-01',
       returnTime: '17:00',
-      status: 'planned',
+      status: 'overdue',
     },
     {
       id: 4,
@@ -87,7 +87,7 @@ describe('MyHikesPage Component Tests', () => {
       '/my-hikes/new'
     );
 
-    // Upcoming has 1 hike (Seceda); Alpe di Siusi is Past due to returnDate/returnTime <= now
+    // Tabs follow the server status: Upcoming = Seceda (planned); Past = Rifugio Odle (completed) + Alpe di Siusi (overdue)
     expect(screen.getByRole('button', { name: /upcoming/i })).toHaveTextContent('1');
     expect(screen.getByRole('button', { name: /past/i })).toHaveTextContent('2');
     expect(screen.getByRole('button', { name: /cancelled/i })).toHaveTextContent('1');
@@ -139,18 +139,17 @@ describe('MyHikesPage Component Tests', () => {
     expect(detailsSection.querySelector('.eh-edit-status')).toHaveTextContent('Cancelled');
   });
 
-  it('updates hike categorization when the periodic timer passes returnDate/returnTime', async () => {
-    listHikes.mockResolvedValueOnce([
-      {
-        id: 10,
-        destination: 'Cima Coppi',
-        departureDate: '2026-12-04',
-        departureTime: '08:00',
-        returnDate: '2026-12-04',
-        returnTime: '13:01',
-        status: 'planned',
-      },
-    ]);
+  it('moves a hike between tabs when the periodic refresh returns a new server status', async () => {
+    const hike = {
+      id: 10,
+      destination: 'Cima Coppi',
+      departureDate: '2026-12-04',
+      departureTime: '08:00',
+      returnDate: '2026-12-04',
+      returnTime: '13:01',
+      status: 'active',
+    };
+    listHikes.mockResolvedValueOnce([hike]).mockResolvedValue([{ ...hike, status: 'overdue' }]);
 
     render(
       <MemoryRouter>
