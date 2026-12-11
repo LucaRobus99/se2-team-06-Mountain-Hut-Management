@@ -77,8 +77,17 @@ export function zonedTimeToUtc(date, time, timeZone) {
 
 /** Today's date (`YYYY-MM-DD`) in the hut's time zone. */
 export function todayInZone(timeZone, now = new Date()) {
-  const { year, month, day } = partsInZone(now, timeZone);
-  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  return localDateTimeInZone(timeZone, now).slice(0, 10);
+}
+
+/**
+ * The current hut wall clock as 'YYYY-MM-DDTHH:MM', the format hikes store.
+ * Seconds are dropped: at 07:30:45 a hike departing 07:30 has started.
+ */
+export function localDateTimeInZone(timeZone, now = new Date()) {
+  const { year, month, day, hour, minute } = partsInZone(now, timeZone);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${year}-${pad(month)}-${pad(day)}T${pad(hour)}:${pad(minute)}`;
 }
 
 /** Whether a wall-clock date/time in the hut's zone has already started. */

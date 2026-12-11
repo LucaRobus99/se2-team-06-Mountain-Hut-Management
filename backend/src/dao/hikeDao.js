@@ -31,6 +31,28 @@ function toRow(row) {
   };
 }
 
+/** Hiker columns for staff views. Never password_hash, avatar or profile notes. */
+const STAFF_HIKER_COLUMNS = [
+  'u.name AS hiker_name',
+  'u.email AS hiker_email',
+  'u.phone AS hiker_phone',
+  'u.emergency_contact AS hiker_emergency_contact',
+].join(', ');
+
+/** Hut-local wall clock in the stored hike format, e.g. '2026-12-11T13:14'. */
+const LOCAL_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+
+/** Staff row: the hike plus the linked hiker's identity and contact. */
+function toStaffRow(row) {
+  return {
+    ...toRow(row),
+    hikerName: row.hiker_name,
+    hikerEmail: row.hiker_email,
+    hikerPhone: row.hiker_phone ?? null,
+    emergencyContact: row.hiker_emergency_contact ?? null,
+  };
+}
+
 /**
  * MH-20 registered hikes. Times are hut-local 'YYYY-MM-DDTHH:MM' text, so
  * comparing them as strings orders them in time. A hike is the half-open
@@ -88,6 +110,36 @@ export function createHikeDao(db) {
         [a[0]]
       );
       return rows.map(toRow);
+    },
+
+    /**
+     * MH-21: hikes in progress for staff monitoring, across all hikers.
+     * Active = planned departure reached (departure_at <= nowLocal, issue #53)
+     * and not completed or cancelled (completed_at IS NULL, MH-22).
+     * No upper bound on expected_return_at: overdue hikes stay listed.
+     * `nowLocal` is the hut-local 'YYYY-MM-DDTHH:MM' wall clock, computed by
+     * the caller (see hutTime.localDateTimeInZone), so tests can freeze it.
+     * Ordered by expected return (most urgent first), then id.
+     * Throws a TypeError for any other `nowLocal`: the comparison is on text,
+     * so undefined (→ empty list) or a Date (→ UTC, not hut time) would
+     * otherwise return a wrong list without any error.
+     */
+    async listActiveForStaff(...args) {
+      const { db: exec, args: a } = executorOf(args);
+      const [nowLocal] = a;
+      if (typeof nowLocal !== 'string' || !LOCAL_DATE_TIME.test(nowLocal)) {
+        throw new TypeError('listActiveForStaff expects a hut-local YYYY-MM-DDTHH:MM string.');
+      }
+      const { rows } = await exec.query(
+        `SELECT ${HIKE_COLUMNS}, ${STAFF_HIKER_COLUMNS}
+         FROM hikes h
+         JOIN users u ON u.id = h.hiker_id
+         WHERE h.completed_at IS NULL
+           AND h.departure_at <= $1
+         ORDER BY h.expected_return_at ASC, h.id ASC`,
+        [nowLocal]
+      );
+      return rows.map(toStaffRow);
     },
   };
 }
