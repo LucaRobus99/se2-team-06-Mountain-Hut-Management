@@ -1,7 +1,8 @@
 import { ConflictError, NotFoundError, UnprocessableEntityError, UnauthorizedError } from '../errors/AppError.js';
 import { runInTransaction } from './bookingCore.js';
 import { validateHikeInput } from './hikeValidation.js';
-import { isInPast } from '../utils/hutTime.js';
+import { isInPast, localDateTimeInZone } from '../utils/hutTime.js';
+import { projectHikeStatus } from './hikeStatus.js';
 import { EXPECTED, invalid, invalidFields, parsePositiveInt } from '../utils/validation.js';
 
 const HUT_NAME = 'Edelweiss Hut';
@@ -22,8 +23,35 @@ export function createHikeService({ hikeDao, predefinedHikeDao, db, timeZone, no
     }
   }
 
-  /** Response shape of contract C.3: internal columns stay hidden. */
-  function toResponse(hike) {
+  /** The hut-local wall clock, read once per request (hikeStatus.js). */
+  function clock() {
+    return localDateTimeInZone(timeZone, now());
+  }
+
+  /**
+   * A hike whose stored times cannot be read gets no status (hikeStatus.js).
+   * Log it so the row can be found and fixed. Only the id and the time
+   * columns are logged: no personal data.
+   */
+  function projectStatus(hike, nowLocal) {
+    const status = projectHikeStatus(hike, nowLocal);
+    if (status === undefined) {
+      console.warn(`[hikeStatus] hike #${hike.id}: unreadable stored time, status left undefined`, {
+        departureAt: hike.departureAt,
+        expectedReturnAt: hike.expectedReturnAt,
+        completedAt: hike.completedAt,
+      });
+    }
+    return status;
+  }
+
+  /**
+   * Response shape of contract C.3: internal columns stay hidden. `nowLocal`
+   * is the request's clock, so every row of one response shares one "now".
+   * `status` is undefined for a hike with unreadable times, so JSON
+   * responses omit the key for that hike.
+   */
+  function toResponse(hike, nowLocal) {
     const passages = (hike.passagePoints ?? []).map((point) => ({ name: point }));
     return {
       id: hike.id,
@@ -34,7 +62,7 @@ export function createHikeService({ hikeDao, predefinedHikeDao, db, timeZone, no
       departureTime: hike.departureAt.split('T')[1],
       returnDate: hike.expectedReturnAt.split('T')[0],
       returnTime: hike.expectedReturnAt.split('T')[1],
-      status: hike.completedAt ? 'completed' : 'planned',
+      status: projectStatus(hike, nowLocal),
       passages,
     };
   }
@@ -75,14 +103,15 @@ export function createHikeService({ hikeDao, predefinedHikeDao, db, timeZone, no
         });
       });
 
-      return toResponse(created);
+      return toResponse(created, clock());
     },
 
     /** MH-20-05: the current hiker's registrations, newest departure first. */
     async listMyHikes(user) {
       assertUser(user);
       const hikes = await hikeDao.listByHiker(user.id);
-      return hikes.map(toResponse);
+      const nowLocal = clock();
+      return hikes.map((hike) => toResponse(hike, nowLocal));
     },
 
     /** MH-20-05: one registration; foreign or missing hikes read as 404. */
@@ -98,7 +127,7 @@ export function createHikeService({ hikeDao, predefinedHikeDao, db, timeZone, no
         throw new NotFoundError('Hike not found.');
       }
 
-      return toResponse(hike);
+      return toResponse(hike, clock());
     },
 
     /** MH-20-04: read-only catalogue of predefined hikes; no CRUD by design. */
