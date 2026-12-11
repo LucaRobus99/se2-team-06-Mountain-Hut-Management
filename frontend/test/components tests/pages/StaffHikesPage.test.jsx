@@ -5,8 +5,8 @@ import { listStaffActiveHikes } from '../../../src/api/hikes.js';
 import StaffHikesPage from '../../../src/pages/StaffHikesPage.jsx';
 
 vi.mock('../../../src/api/hikes.js', () => ({ listStaffActiveHikes: vi.fn() }));
-const hike = { id: 1, hikerName: 'Anna Rossi', destination: 'Lago Chiaretto', departureLocation: 'Edelweiss Hut', routeDescription: 'Follow the alpine trail.', departureDate: '2026-12-10', departureTime: '08:00', returnDate: '2026-12-10', returnTime: '12:30', status: 'overdue', passages: [{ name: 'Colle del Viso' }, { name: 'Lago Grande' }] };
-const later = { ...hike, id: 2, hikerName: 'Marco Bianchi', destination: 'Viso Mozzo', returnTime: '16:00', status: 'active' };
+const hike = { id: 1, hikerName: 'Anna Rossi', destination: 'Lago Chiaretto', departureLocation: 'Edelweiss Hut', routeDescription: 'Follow the alpine trail.', departureDate: '2026-12-10', departureTime: '08:00', returnDate: '2026-12-10', returnTime: '12:30', status: 'overdue', hikerPhone: '+1 202 555 0101', emergencyContact: 'Emergency contact (demo): +1 202 555 0102', passages: [{ name: 'Colle del Viso' }, { name: 'Lago Grande' }] };
+const later = { ...hike, id: 2, hikerName: 'Marco Bianchi', destination: 'Viso Mozzo', returnTime: '16:00', status: 'active', hikerPhone: null, emergencyContact: null };
 
 describe('MH-21 staff hike monitoring', () => {
   beforeEach(() => { vi.resetAllMocks(); });
@@ -28,20 +28,44 @@ describe('MH-21 staff hike monitoring', () => {
     expect(screen.getByRole('button', { name: /Marco Bianchi/i })).toBeInTheDocument();
   });
 
-  it('shows ordered route details, return location and overdue status in a read-only drawer', async () => {
+  it('shows ordered route details, return location and overdue status in a side drawer with contact details', async () => {
     listStaffActiveHikes.mockResolvedValue([hike]);
     const user = userEvent.setup();
     render(<StaffHikesPage/>);
     await user.click(await screen.findByRole('button', { name: /Anna Rossi/i }));
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog', { name: /Lago Chiaretto/i });
+    expect(dialog).toHaveClass('offcanvas-end');
+    expect(within(dialog).getByRole('region', { name: /hike route and return details/i })).toBeInTheDocument();
+    expect(within(dialog).getByRole('link', { name: '+1 202 555 0101' })).toHaveAttribute('href', 'tel:+12025550101');
+    expect(within(dialog).getByText('Emergency contact (demo): +1 202 555 0102')).toBeInTheDocument();
     expect(within(dialog).getByText('The expected return time has passed.')).toBeInTheDocument();
     expect(within(dialog).getByText('Follow the alpine trail.')).toBeInTheDocument();
     expect(within(dialog).getByText('Colle del Viso')).toBeInTheDocument();
     expect(within(dialog).getByText('Lago Grande')).toBeInTheDocument();
     expect(within(dialog).getByText('Return location')).toBeInTheDocument();
     expect(within(dialog).queryByRole('button', { name: /complete|check.in|cancel hike/i })).not.toBeInTheDocument();
-    await user.click(within(dialog).getByRole('button', { name: /close details/i }));
+    await user.click(within(dialog).getByRole('button', { name: /^close$/i }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('opens one side drawer at a time, closes with Escape and handles missing contacts', async () => {
+    listStaffActiveHikes.mockResolvedValue([hike, later]);
+    const user = userEvent.setup();
+    render(<StaffHikesPage/>);
+    await user.click(await screen.findByRole('button', { name: /Anna Rossi/i }));
+    const first = await screen.findByRole('dialog', { name: /Lago Chiaretto/i });
+    expect(within(first).getByText('The expected return time has passed.')).toBeInTheDocument();
+    await user.click(within(first).getByRole('button', { name: /^close$/i }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await user.click(screen.getByRole('button', { name: /Marco Bianchi/i }));
+    const details = await screen.findByRole('dialog', { name: /Viso Mozzo/i });
+    expect(within(details).getAllByText('Not available')).toHaveLength(2);
+    expect(within(details).queryByRole('link')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await user.click(within(screen.getByRole('group', { name: /filter active hikes/i })).getByRole('button', { name: /on schedule/i }));
+    expect(screen.queryByRole('button', { name: /Anna Rossi/i })).not.toBeInTheDocument();
   });
 
   it('handles loading, empty and failed requests with retry', async () => {
@@ -59,7 +83,7 @@ describe('MH-21 staff hike monitoring', () => {
     const user = userEvent.setup();
     render(<StaffHikesPage/>);
     await user.click(await screen.findByRole('button', { name: /Anna Rossi/i }));
-    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: /Lago Chiaretto/i })).toBeInTheDocument();
     act(() => window.dispatchEvent(new Event('online')));
     expect(await screen.findByText('This hike is no longer in the active list.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Anna Rossi/i })).not.toBeInTheDocument();

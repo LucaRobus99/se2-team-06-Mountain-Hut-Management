@@ -53,7 +53,6 @@ export default function StaffAccountPage() {
           <label htmlFor="staff-confirm-password">Confirm new password</label><PasswordInput id="staff-confirm-password" autoComplete="new-password" required value={confirm} disabled={busy} onChange={e=>{setConfirm(e.target.value);setSuccess(false);}}/>
           <div className="staff-account-actions"><button type="button" className="staff-outline-button" disabled={busy} onClick={()=>{clearFields();setError('');setSuccess(false);}}>Clear</button><button type="submit" className="staff-primary-button" disabled={busy}>{busy ? 'Updating…' : 'Change password'}</button></div>
         </form>
-        <p className="staff-account-help">Forgot your current password? Use Forgot password on the login page to request a reset link.</p>
       </section>
     </div>
   </section>;
