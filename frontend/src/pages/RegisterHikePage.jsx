@@ -94,7 +94,7 @@ export default function RegisterHikePage() {
         navigate('/my-hikes', { replace: true, state: { registered: true } });
         return;
       }
-      navigate(`/my-hikes/confirmation/${saved.id}`, { replace: true });
+      navigate(`/my-hikes/confirmation/${saved.id}`, { replace: true, state: { registered: true } });
     } catch (err) {
       setError(err.message || 'Unable to register your hike.');
       if (err.status === 409) setReload(n => n + 1);
