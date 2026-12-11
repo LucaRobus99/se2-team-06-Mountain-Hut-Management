@@ -104,9 +104,9 @@ export default function StaffHikesPage() {
         if (mounted) setLoading(false);
       }
     }
-    refresh();
+    void refresh();
     const timer = setInterval(refresh, REFRESH_MS);
-    function onVisible() { if (document.visibilityState === 'visible') refresh(); }
+    function onVisible() { if (document.visibilityState === 'visible') void refresh(); }
     window.addEventListener('focus', refresh);
     window.addEventListener('online', refresh);
     document.addEventListener('visibilitychange', onVisible);
