@@ -1,4 +1,5 @@
 import { createExecutorOf } from './executor.js';
+import { isLocalDateTime } from '../utils/hutTime.js';
 
 /** Column list without aliases — PGlite may lowercase quoted identifiers. */
 const HIKE_COLUMNS = [
@@ -38,9 +39,6 @@ const STAFF_HIKER_COLUMNS = [
   'u.phone AS hiker_phone',
   'u.emergency_contact AS hiker_emergency_contact',
 ].join(', ');
-
-/** Hut-local wall clock in the stored hike format, e.g. '2026-12-11T13:14'. */
-const LOCAL_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 
 /** Staff row: the hike plus the linked hiker's identity and contact. */
 function toStaffRow(row) {
@@ -123,11 +121,14 @@ export function createHikeDao(db) {
      * Throws a TypeError for any other `nowLocal`: the comparison is on text,
      * so undefined (→ empty list) or a Date (→ UTC, not hut time) would
      * otherwise return a wrong list without any error.
+     * Invariant with services/hikeStatus.js: a hike is returned here exactly
+     * when projectHikeStatus(hike, nowLocal) is in ON_TRAIL_STATUSES. Change
+     * both together.
      */
     async listActiveForStaff(...args) {
       const { db: exec, args: a } = executorOf(args);
       const [nowLocal] = a;
-      if (typeof nowLocal !== 'string' || !LOCAL_DATE_TIME.test(nowLocal)) {
+      if (!isLocalDateTime(nowLocal)) {
         throw new TypeError('listActiveForStaff expects a hut-local YYYY-MM-DDTHH:MM string.');
       }
       const { rows } = await exec.query(

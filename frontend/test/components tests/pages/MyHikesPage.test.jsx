@@ -11,9 +11,10 @@ vi.mock('../../../src/components/SavedHikeSummary.jsx', () => ({ SavedHikeSummar
 
 const planned = { id: 1, destination: 'Seceda', departureDate: '2026-12-10', departureTime: '08:00', returnDate: '2026-12-10', returnTime: '16:00', status: 'planned' };
 const completed = { ...planned, id: 2, destination: 'Rifugio Odle', departureDate: '2026-11-20', returnDate: '2026-11-20', status: 'completed', completedAt: '2026-11-21T07:40:00Z' };
-const overdue = { ...planned, id: 3, destination: 'Alpe di Siusi', departureDate: '2026-12-01', returnDate: '2026-12-01' };
+// Statuses are what the server projects for the fixed clock (2026-12-04 13:00 hut time).
+const overdue = { ...planned, id: 3, destination: 'Alpe di Siusi', departureDate: '2026-12-01', returnDate: '2026-12-01', status: 'overdue' };
 const cancelled = { ...planned, id: 4, destination: 'Sassolungo', status: 'cancelled', completedAt: '2026-12-03T15:30' };
-const active = { ...planned, id: 5, destination: 'Col Raiser', departureDate: '2026-12-04', returnDate: '2026-12-04' };
+const active = { ...planned, id: 5, destination: 'Col Raiser', departureDate: '2026-12-04', returnDate: '2026-12-04', status: 'active' };
 const sampleHikes = [planned, completed, overdue, cancelled, active];
 const tab = name => screen.getByRole('button', { name: new RegExp(`^${name}\\s*\\d*$`, 'i') });
 const open = (user, id) => user.click(screen.getByRole('button', { name: new RegExp(`open hike #${id}:`, 'i') }));
@@ -152,8 +153,9 @@ describe('My Hikes — MH-22', () => {
     await waitFor(() => expect(tab('Past')).toHaveAttribute('aria-pressed', 'true'));
   });
 
-  it('keeps elapsed hikes active and updates their badge using hut time', async () => {
-    listHikes.mockResolvedValueOnce([{ ...active, returnTime: '13:01' }]);
+  it('shows the server status after a refresh and measures lateness with hut time', async () => {
+    const elapsing = { ...active, returnTime: '13:01' };
+    listHikes.mockResolvedValueOnce([elapsing]).mockResolvedValue([{ ...elapsing, status: 'overdue' }]);
     const user = userEvent.setup();
     renderPage();
     await screen.findByRole('button', { name: /open hike #5:/i });
@@ -169,7 +171,8 @@ describe('My Hikes — MH-22', () => {
   });
 
   it('asks for a fresh confirmation if departure passes while cancelling', async () => {
-    listHikes.mockResolvedValueOnce([{ ...active, departureTime: '13:01' }]);
+    const departing = { ...active, departureTime: '13:01' };
+    listHikes.mockResolvedValueOnce([{ ...departing, status: 'planned' }]).mockResolvedValue([departing]);
     const user = userEvent.setup();
     renderPage();
     await screen.findByRole('button', { name: /open hike #5:/i });
@@ -183,8 +186,8 @@ describe('My Hikes — MH-22', () => {
   });
 
   it('keeps the warning threshold visual only, including a return on the previous day', () => {
-    const hike = { ...active, returnTime: '23:50' };
-    expect(hikeDelayTone(hike, '2026-12-04T23:50')).toBe('');
+    const hike = { ...active, returnTime: '23:50', status: 'overdue' };
+    expect(hikeDelayTone({ ...hike, status: 'active' }, '2026-12-05T00:20')).toBe('');
     expect(hikeDelayTone(hike, '2026-12-05T00:20')).toBe('warning');
     expect(hikeDelayTone(hike, '2026-12-05T00:21')).toBe('late');
     expect(hikeDelayTone({ ...hike, status: 'completed' }, '2026-12-05T00:21')).toBe('');

@@ -38,7 +38,8 @@ export default function HikeLifecycleDetails({ hike, status, tone = '', onClosed
   function close() { if (!request.current) { setMode(null); setError(''); } }
   async function submit() {
     if (request.current) return;
-    // Do not submit a cancellation confirmation if departure has just passed.
+    // Do not submit a confirmation whose kind no longer matches the latest
+    // server status (e.g. a refresh moved the hike from planned to active).
     const current = hikeStatus(hike);
     if (current === 'completed' || current === 'cancelled') { setMode(null); return; }
     const latestMode = current === 'planned' ? 'cancel' : 'complete';

@@ -29,6 +29,7 @@ describe('HikeConfirmationPage Component Tests', () => {
     returnTime: '15:00',
     routeDescription: 'North ridge path.',
     passages: [],
+    status: 'planned',
   };
 
   beforeEach(() => {

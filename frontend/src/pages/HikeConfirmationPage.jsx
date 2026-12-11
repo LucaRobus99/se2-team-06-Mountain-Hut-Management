@@ -3,7 +3,7 @@ import { Link, useLocation, useParams } from 'react-router';
 import { getHike } from '../api/hikes.js';
 import { HikeError, HikeIcon } from '../components/HikeUI.jsx';
 import HikeLifecycleDetails, { HikeStatusBadge } from '../components/HikeLifecycleDetails.jsx';
-import { hikeStatus, hikeDelayTone, useHikeClock } from '../utils/hikeStatus.js';
+import { hikeStatus, hikeDelayTone, useHikeClock, HIKE_REFRESH_MS } from '../utils/hikeStatus.js';
 import '../styles/edit-booking.css';
 import confirmationBackground from '../assets/edelweiss-booking-background.jpg';
 
@@ -25,9 +25,20 @@ export default function HikeConfirmationPage() {
     });
     return () => controller.abort();
   }, [hikeId, reload]);
+  // Quiet refresh so server-side status changes (e.g. active → overdue) appear.
+  useEffect(() => {
+    let controller;
+    const timer = setInterval(() => {
+      controller?.abort();
+      controller = new AbortController();
+      const { signal } = controller;
+      void getHike(hikeId, signal).then(hike => { if (!signal.aborted && String(hike?.id) === hikeId) setResult(old => (old?.hike ? { id: hikeId, hike } : old)); }).catch(() => { /* keep the last details */ });
+    }, HIKE_REFRESH_MS);
+    return () => { clearInterval(timer); controller?.abort(); };
+  }, [hikeId]);
   const current = result?.id === hikeId ? result : null;
   const hike = current?.hike;
-  const status = hike ? hikeStatus(hike, now) : null;
+  const status = hike ? hikeStatus(hike) : null;
   const tone = hike ? hikeDelayTone(hike, now) : '';
   const registered = location.state?.registered && status === 'planned' && !notice;
   function onClosed(updated) {
