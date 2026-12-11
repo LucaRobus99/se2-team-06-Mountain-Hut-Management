@@ -39,7 +39,9 @@ describe('StaffLayout Component Integration Tests', () => {
     expect(within(sidebarNav).getByRole('link', { name: /manage slots/i })).toBeInTheDocument();
     expect(within(sidebarNav).getByRole('link', { name: /reservations/i })).toBeInTheDocument();
     expect(within(sidebarNav).getByRole('link', { name: /manage menus/i })).toBeInTheDocument();
-    expect(within(sidebarNav).getByRole('link', { name: /my account/i })).toBeInTheDocument();
+    expect(within(sidebarNav).getByRole('link', { name: /manage hikes/i })).toBeInTheDocument();
+    expect(within(sidebarNav).queryByRole('link', { name: /my account/i })).not.toBeInTheDocument();
+    expect(within(screen.getByRole('complementary', { name: /staff navigation/i })).getByRole('link', { name: /my account: mario rossi/i })).toBeInTheDocument();
 
     expect(screen.getByText('Mario Rossi', { selector: '.staff-user strong' })).toBeInTheDocument();
     expect(screen.getByText('Warden')).toBeInTheDocument();
@@ -64,6 +66,7 @@ describe('StaffLayout Component Integration Tests', () => {
             <Route path="/staff/reservations" element={<div data-testid="reservations-outlet">Reservations View</div>} />
             <Route path="/staff/menus" element={<div data-testid="menus-outlet">Menus View</div>} />
             <Route path="/staff/account" element={<div data-testid="account-outlet">Account View</div>} />
+            <Route path="/staff/hikes" element={<div data-testid="hikes-outlet">Hikes View</div>} />
           </Route>
         </Routes>
       </MemoryRouter>
@@ -77,8 +80,10 @@ describe('StaffLayout Component Integration Tests', () => {
     await user.click(screen.getByRole('link', { name: /manage menus/i }));
     expect(screen.getByTestId('menus-outlet')).toBeInTheDocument();
 
-    const topbar = screen.getByRole('banner');
-    await user.click(within(topbar).getByRole('link', { name: /my account/i }));
+    await user.click(screen.getByRole('link', { name: /manage hikes/i }));
+    expect(screen.getByTestId('hikes-outlet')).toBeInTheDocument();
+    const sidebar = screen.getByRole('complementary', { name: /staff navigation/i });
+    await user.click(within(sidebar).getByRole('link', { name: /my account/i }));
     expect(screen.getByTestId('account-outlet')).toBeInTheDocument();
   });
 

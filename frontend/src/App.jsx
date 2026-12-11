@@ -3,6 +3,7 @@ import MainLayout from './layouts/MainLayout.jsx';
 import StaffLayout from './layouts/StaffLayout.jsx';
 import StaffAccountPage from './pages/StaffAccountPage.jsx';
 import StaffDashboardPage from './pages/StaffDashboardPage.jsx';
+import StaffHikesPage from './pages/StaffHikesPage.jsx';
 import StaffMenusPage from './pages/StaffMenusPage.jsx';
 import StaffReservationsPage from './pages/StaffReservationsPage.jsx';
 import HomePage from './pages/HomePage.jsx';
@@ -81,6 +82,7 @@ export default function App() {
           <Route path="slots" element={<SlotManagementPage />} />
           <Route path="menus" element={<StaffMenusPage />} />
           <Route path="reservations" element={<StaffReservationsPage />} />
+          <Route path="hikes" element={<StaffHikesPage />} />
           <Route path="*" element={<Navigate to="/staff" replace />} />
         </Route>
       </Route>

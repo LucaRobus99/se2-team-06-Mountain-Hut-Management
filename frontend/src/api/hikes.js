@@ -1,3 +1,5 @@
+import { validDate } from '../utils/hikeValidation.js';
+
 /** MH-20 uses the authenticated session cookie, never a client-supplied owner. */
 async function request(path, options = {}) {
   let response;
@@ -38,4 +40,20 @@ export async function listHikeCatalogue(signal) {
     throw new Error('Invalid itinerary catalogue received.');
   }
   return body;
+}
+
+/** MH-21: staff-only read model. Status is projected by the server, not the browser.
+ * Proposed contract: the MH-20 date/time and passages fields, plus hikerName,
+ * with status 'active' or 'overdue'. Accept a bare list or { hikes: [...] }.
+ */
+export async function listStaffActiveHikes(signal) {
+  const body = await request('/api/staff/hikes', { signal });
+  const hikes = Array.isArray(body) ? body : body?.hikes;
+  const date = value => typeof value === 'string' && validDate(value);
+  const time = value => typeof value === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(value);
+  const nonempty = value => typeof value === 'string' && value.trim().length > 0;
+  if (!Array.isArray(hikes) || hikes.some(hike => !hike || !Number.isSafeInteger(hike.id) || hike.id <= 0 || !nonempty(hike.hikerName) || !nonempty(hike.destination) || !nonempty(hike.routeDescription) || !date(hike.departureDate) || !date(hike.returnDate) || !time(hike.departureTime) || !time(hike.returnTime) || !['active', 'overdue'].includes(hike.status) || !Array.isArray(hike.passages) || hike.passages.some(point => !nonempty(point?.name)))) {
+    throw new Error('The active hikes list could not be read. Please try again.');
+  }
+  return hikes.map(hike => ({ ...hike, departureTime: hike.departureTime.slice(0, 5), returnTime: hike.returnTime.slice(0, 5) }));
 }
