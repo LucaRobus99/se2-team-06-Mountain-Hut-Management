@@ -3,6 +3,7 @@ import {
   registerHike,
   listHikes,
   getHike,
+  completeHike,
   listHikeCatalogue,
 } from '../../../../src/api/hikes.js';
 
@@ -108,6 +109,18 @@ describe('hikes API client - White-Box Tests', () => {
       credentials: 'include',
       signal: controller.signal,
     });
+  });
+
+  it('closes a hike using PATCH without a client status or completion time', async () => {
+    const closed = { id: 12, status: 'cancelled', completedAt: '2026-12-04T12:00:00Z' };
+    const signal = new AbortController().signal;
+    vi.mocked(fetch).mockResolvedValueOnce(makeResponse({ jsonData: closed }));
+    await expect(completeHike(12, signal)).resolves.toEqual(closed);
+    expect(fetch).toHaveBeenCalledWith('/api/hikes/12/complete', { credentials: 'include', method: 'PATCH', signal });
+    for (const body of [{ id: 13, status: 'completed' }, { id: 12, status: 'planned' }]) {
+      vi.mocked(fetch).mockResolvedValueOnce(makeResponse({ jsonData: body }));
+      await expect(completeHike(12)).rejects.toThrow('The server did not confirm');
+    }
   });
 
   it('validates catalogue structure across valid entries, null duration, and invalid shapes', async () => {
