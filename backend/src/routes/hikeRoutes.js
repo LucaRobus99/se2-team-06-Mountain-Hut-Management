@@ -40,5 +40,11 @@ export function createHikeRouter(hikeService, requireAuth) {
     res.json(await hikeService.getHike(req.user, req.params.id));
   }));
 
+  /** PATCH /api/hikes/:id/complete — mark the hike as complete/cancelled. */
+  router.patch('/:id/complete', hikerOnly, handle(async (req, res) => {
+    const completed = await hikeService.completeHike(req.user, req.params.id);
+    res.json(completed);
+  }));
+
   return router;
 }

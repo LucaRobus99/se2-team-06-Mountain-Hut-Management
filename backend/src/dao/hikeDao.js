@@ -110,6 +110,17 @@ export function createHikeDao(db) {
       return rows.map(toRow);
     },
 
+        async updateHikeCompletion(...args) {
+      const { db: exec, args: a } = executorOf(args);
+      const [hikeId, completedAt] = a;
+      const { rows } = await exec.query(
+        // SET targets cannot be qualified with the relation name in Postgres.
+        `UPDATE hikes AS h SET completed_at = $1 WHERE h.id = $2 RETURNING ${HIKE_COLUMNS}`,
+        [completedAt, hikeId]
+      );
+      return toRow(rows[0]);
+    },
+
     /**
      * MH-21: hikes in progress for staff monitoring, across all hikers.
      * Active = planned departure reached (departure_at <= nowLocal, issue #53)

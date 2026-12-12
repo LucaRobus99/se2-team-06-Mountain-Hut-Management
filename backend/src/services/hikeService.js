@@ -130,6 +130,32 @@ export function createHikeService({ hikeDao, predefinedHikeDao, db, timeZone, no
       return toResponse(hike, clock());
     },
 
+    /**
+     * MH-22: close the hiker's own hike. The closure time is the hut-local
+     * "now"; a closure recorded before departure is a cancellation, at/after
+     * it a safe arrival (projectHikeStatus decides). Already-closed hikes are
+     * returned as-is (idempotent); foreign ids read as 404.
+     */
+    async completeHike(user, rawHikeId) {
+      assertUser(user);
+      const hikeId = parsePositiveInt(rawHikeId);
+      if (hikeId === null) {
+        throw invalidFields([invalid('hikeId', EXPECTED.positiveInt)]);
+      }
+
+      const nowLocal = clock();
+      const found = await hikeDao.findById(hikeId);
+      if (!found || found.hikerId !== user.id) {
+        throw new NotFoundError('Hike not found.');
+      }
+      if (found.completedAt != null) {
+        return toResponse(found, nowLocal);
+      }
+
+      const completed = await hikeDao.updateHikeCompletion(hikeId, nowLocal);
+      return toResponse(completed, nowLocal);
+    },
+
     /** MH-20-04: read-only catalogue of predefined hikes; no CRUD by design. */
     async listCatalogue() {
       const items = await predefinedHikeDao.listAll();
