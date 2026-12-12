@@ -6,9 +6,22 @@ import { STAFF_ONLY_MESSAGE, STAFF_ROLES } from '../auth/roles.js';
  * this middleware and by the services (defence in depth). Hikers must never be
  * able to search accounts or create bookings on someone else's behalf.
  */
-export function createStaffRouter({ bookingService, slotService, requireAuth }) {
+export function createStaffRouter({ bookingService, slotService, hikeService, requireAuth }) {
   const router = Router();
   const staffOnly = requireAuth(STAFF_ROLES, STAFF_ONLY_MESSAGE);
+
+  /**
+   * GET /api/staff/hikes — the hikes currently on the trail (active/overdue),
+   * ordered by expected return. Staff-only; hikers/visitors are refused.
+   * Distinct from the hiker-owned /api/hikes (their own registrations).
+   */
+  router.get('/hikes', staffOnly, async (req, res, next) => {
+    try {
+      res.json(await hikeService.listActiveForStaff(req.user));
+    } catch (err) {
+      next(err);
+    }
+  });
 
   /** GET /api/staff/hikers?query=… – minimal hiker data for the picker. */
   router.get('/hikers', staffOnly, async (req, res, next) => {
