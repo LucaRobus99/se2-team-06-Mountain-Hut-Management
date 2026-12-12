@@ -2,7 +2,7 @@ import { ConflictError, NotFoundError, UnprocessableEntityError, UnauthorizedErr
 import { runInTransaction } from './bookingCore.js';
 import { validateHikeInput } from './hikeValidation.js';
 import { isInPast, localDateTimeInZone } from '../utils/hutTime.js';
-import { projectHikeStatus } from './hikeStatus.js';
+import { projectHikeStatus, ON_TRAIL_STATUSES } from './hikeStatus.js';
 import { EXPECTED, invalid, invalidFields, parsePositiveInt } from '../utils/validation.js';
 
 const HUT_NAME = 'Edelweiss Hut';
@@ -141,6 +141,38 @@ export function createHikeService({ hikeDao, predefinedHikeDao, db, timeZone, no
         passages: item.passagePoints.map((point) => ({ name: point })),
         estimatedDurationMin: item.estimatedDurationMin,
       }));
+    },
+
+    /**
+     * MH-21-03: staff view of the hikes currently on the trail (active or
+     * overdue). One hut-local "now" is shared by every row so statuses in one
+     * response are consistent. The DAO already returns only open hikes whose
+     * departure has been reached, ordered by expected return; here we keep
+     * only rows the clock can classify as on-trail and log+skip the rest, so a
+     * single unreadable row never fails the list. Empty result => [].
+     */
+    async listActiveForStaff(user) {
+      assertUser(user);
+      const nowLocal = clock();
+      const rows = await hikeDao.listActiveForStaff(nowLocal);
+      const onTrail = [];
+      for (const row of rows) {
+        const status = projectHikeStatus(row, nowLocal);
+        if (!ON_TRAIL_STATUSES.includes(status)) {
+          console.warn(
+            `[activeHikes] hike #${row.id}: not on trail (status=${status ?? 'unreadable'}); excluded from the staff list`,
+            { departureAt: row.departureAt, expectedReturnAt: row.expectedReturnAt },
+          );
+          continue;
+        }
+        onTrail.push({
+          ...toResponse(row, nowLocal),
+          hikerName: row.hikerName,
+          hikerPhone: row.hikerPhone ?? null,
+          emergencyContact: row.emergencyContact ?? null,
+        });
+      }
+      return onTrail;
     },
   };
 }
