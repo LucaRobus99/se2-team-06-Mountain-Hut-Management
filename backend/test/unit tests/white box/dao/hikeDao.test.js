@@ -14,6 +14,14 @@ const sampleDbRow = {
   created_at: '2026-12-04T09:00:00.000Z',
 };
 
+const sampleStaffDbRow = {
+  ...sampleDbRow,
+  hiker_name: 'Elena Conti',
+  hiker_email: 'elena@hut.test',
+  hiker_phone: '+39 340 1234567',
+  hiker_emergency_contact: 'Marco +39 340 7654321',
+};
+
 describe('hikeDao - White-Box Tests', () => {
   let db;
   let tx;
@@ -146,7 +154,7 @@ describe('hikeDao - White-Box Tests', () => {
   });
 
   describe('listByHiker', () => {
-    it('returns hikes ordered by departure_at DESC, id DESC', async () => {
+    it('returns hikes ordered by departure_at DESC, id DESC and supports transaction executor', async () => {
       db.query.mockResolvedValueOnce({
         rows: [
           { ...sampleDbRow, id: 20, departure_at: '2027-07-12T08:00' },
@@ -158,6 +166,86 @@ describe('hikeDao - White-Box Tests', () => {
       expect(list.map((h) => h.id)).toEqual([20, 12]);
       expect(db.query.mock.calls[0][0]).toContain('ORDER BY h.departure_at DESC, h.id DESC');
       expect(db.query.mock.calls[0][1]).toEqual([4]);
+
+      tx.query.mockResolvedValueOnce({ rows: [] });
+      await expect(dao.listByHiker(tx, 4)).resolves.toEqual([]);
+      expect(tx.query).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('listActiveForStaff', () => {
+    it('rejects non-string or invalid YYYY-MM-DDTHH:MM nowLocal values with TypeError', async () => {
+      await expect(dao.listActiveForStaff()).rejects.toThrow(TypeError);
+      await expect(dao.listActiveForStaff(null)).rejects.toThrow(TypeError);
+      await expect(dao.listActiveForStaff(12345)).rejects.toThrow(TypeError);
+      await expect(dao.listActiveForStaff(new Date('2027-07-10T10:00:00Z'))).rejects.toThrow(TypeError);
+      await expect(dao.listActiveForStaff('2027-07-10')).rejects.toThrow(TypeError);
+      await expect(dao.listActiveForStaff('2027-07-10T10:00:00')).rejects.toThrow(TypeError);
+      expect(db.query).not.toHaveBeenCalled();
+    });
+
+    it('queries active uncompleted hikes joined with users and maps staff fields including null fallbacks', async () => {
+      db.query.mockResolvedValueOnce({
+        rows: [
+          sampleStaffDbRow,
+          {
+            ...sampleDbRow,
+            id: 15,
+            hiker_name: 'Paolo Neri',
+            hiker_email: 'paolo@hut.test',
+            hiker_phone: null,
+            hiker_emergency_contact: null,
+          },
+        ],
+      });
+
+      const rows = await dao.listActiveForStaff('2027-07-10T10:00');
+      expect(db.query).toHaveBeenCalledTimes(1);
+      const [sql, params] = db.query.mock.calls[0];
+      expect(sql).toContain('JOIN users u ON u.id = h.hiker_id');
+      expect(sql).toContain('WHERE h.completed_at IS NULL');
+      expect(sql).toContain('AND h.departure_at <= $1');
+      expect(sql).toContain('ORDER BY h.expected_return_at ASC, h.id ASC');
+      expect(params).toEqual(['2027-07-10T10:00']);
+
+      expect(rows).toEqual([
+        {
+          id: 12,
+          hikerId: 4,
+          destination: 'Rifugio Levi Molinari',
+          departureLocation: 'Malciaussia',
+          routeDescription: 'Sentiero 215',
+          passagePoints: ['Colle della Dieta'],
+          departureAt: '2027-07-10T08:00',
+          expectedReturnAt: '2027-07-10T16:00',
+          completedAt: null,
+          createdAt: '2026-12-04T09:00:00.000Z',
+          hikerName: 'Elena Conti',
+          hikerEmail: 'elena@hut.test',
+          hikerPhone: '+39 340 1234567',
+          emergencyContact: 'Marco +39 340 7654321',
+        },
+        {
+          id: 15,
+          hikerId: 4,
+          destination: 'Rifugio Levi Molinari',
+          departureLocation: 'Malciaussia',
+          routeDescription: 'Sentiero 215',
+          passagePoints: ['Colle della Dieta'],
+          departureAt: '2027-07-10T08:00',
+          expectedReturnAt: '2027-07-10T16:00',
+          completedAt: null,
+          createdAt: '2026-12-04T09:00:00.000Z',
+          hikerName: 'Paolo Neri',
+          hikerEmail: 'paolo@hut.test',
+          hikerPhone: null,
+          emergencyContact: null,
+        },
+      ]);
+
+      tx.query.mockResolvedValueOnce({ rows: [] });
+      await expect(dao.listActiveForStaff(tx, '2027-07-10T10:00')).resolves.toEqual([]);
+      expect(tx.query).toHaveBeenCalledTimes(1);
     });
   });
 });

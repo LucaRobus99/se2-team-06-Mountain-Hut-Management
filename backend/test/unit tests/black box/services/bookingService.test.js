@@ -84,6 +84,17 @@ describe('bookingService - Black-Box Tests', () => {
       ).rejects.toThrow(UnauthorizedError);
     });
 
+    it('should throw a ValidationError if body is not an object, has unknown keys, or invalid slotId/partySize', async () => {
+      await expect(bookingService.createBooking(mockHiker, null)).rejects.toThrow(ValidationError);
+      await expect(bookingService.createBooking(mockHiker, [])).rejects.toThrow(ValidationError);
+      await expect(
+        bookingService.createBooking(mockHiker, { slotId: 101, partySize: 2, extraField: true })
+      ).rejects.toThrow(ValidationError);
+      await expect(
+        bookingService.createBooking(mockHiker, { slotId: -5, partySize: 0 })
+      ).rejects.toThrow(ValidationError);
+    });
+
     it('should throw a ValidationError if required body fields (slotId or partySize) are missing', async () => {
       await expect(
         bookingService.createBooking(mockHiker, { partySize: 2 })
@@ -532,7 +543,7 @@ describe('bookingService - Black-Box Tests', () => {
       ).rejects.toMatchObject({ status: 409, code: 'TOO_LATE_TO_MODIFY' });
     });
 
-    it('should return eligible slots with freeSeats and seat counts without exposing table IDs', async () => {
+    it('should return eligible slots and skip slots already booked by the hiker or lacking capacity', async () => {
       bookingDao.findById.mockResolvedValue({
         id: 100,
         status: 'confirmed',
@@ -558,16 +569,29 @@ describe('bookingService - Black-Box Tests', () => {
         {
           id: 202,
           status: 'available',
-          meal: 'dinner',
+          meal: 'lunch',
           date: '2026-08-17',
-          start_time: '19:00',
-          end_time: '21:00',
+          start_time: '14:00',
+          end_time: '16:00',
+        },
+        {
+          id: 203,
+          status: 'available',
+          meal: 'lunch',
+          date: '2026-08-17',
+          start_time: '16:00',
+          end_time: '18:00',
         },
       ]);
       slotDao.getTablesWithFreeForSlots.mockResolvedValue([
         { slot_id: 201, id: 5, label: 'Secret-Table', seats: 4, free: 4 },
+        { slot_id: 202, id: 6, label: 'T2', seats: 4, free: 4 },
+        { slot_id: 203, id: 7, label: 'T3', seats: 2, free: 1 },
       ]);
-      bookingDao.findConfirmedByHikerAndSlot.mockResolvedValue(null);
+      bookingDao.findConfirmedByHikerAndSlot
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ id: 999 })
+        .mockResolvedValueOnce(null);
 
       const res = await bookingService.listModificationSlots(mockHiker, 100, {
         date: '2026-08-17',
@@ -609,20 +633,22 @@ describe('bookingService - Black-Box Tests', () => {
       ).rejects.toThrow(NotFoundError);
     });
 
-    it('should throw a ValidationError if update body is empty or invalid', async () => {
-      bookingDao.findById.mockResolvedValue({
-        id: 100,
-        status: 'confirmed',
-        hiker_id: 10,
-        slot_id: 101,
-      });
-      slotDao.findById.mockResolvedValue({
-        id: 101,
-        status: 'available',
-        date: '2026-08-16',
-        start_time: '14:00',
-      });
+    it('should throw ValidationError for non-object body, unknown keys, invalid slotId/partySize, or invalid expectedSeating', async () => {
+      await expect(bookingService.updateBooking(mockHiker, 100, null)).rejects.toThrow(ValidationError);
+      await expect(bookingService.updateBooking(mockHiker, 100, [])).rejects.toThrow(ValidationError);
+      await expect(
+        bookingService.updateBooking(mockHiker, 100, { unknownKey: 1 })
+      ).rejects.toThrow(ValidationError);
+      await expect(
+        bookingService.updateBooking(mockHiker, 100, {
+          slotId: -1,
+          partySize: 0,
+          expectedSeating: 'invalid_mode',
+        })
+      ).rejects.toThrow(ValidationError);
+    });
 
+    it('should throw a ValidationError if update body is empty or invalid', async () => {
       await expect(bookingService.updateBooking(mockHiker, 100, {})).rejects.toThrow(
         ValidationError
       );
@@ -639,6 +665,33 @@ describe('bookingService - Black-Box Tests', () => {
       await expect(
         bookingService.updateBooking(mockHiker, 100, { partySize: 3 })
       ).rejects.toMatchObject({ status: 409, code: 'BOOKING_NOT_CONFIRMED' });
+    });
+
+    it('should reject moving to a target slot that is not available', async () => {
+      bookingDao.findById.mockResolvedValue({
+        id: 100,
+        status: 'confirmed',
+        hiker_id: 10,
+        slot_id: 101,
+        party_size: 2,
+      });
+      slotDao.findById
+        .mockResolvedValueOnce({
+          id: 101,
+          status: 'available',
+          date: '2026-08-17',
+          start_time: '12:00',
+        })
+        .mockResolvedValueOnce({
+          id: 102,
+          status: 'booked',
+          date: '2026-08-17',
+          start_time: '19:00',
+        });
+
+      await expect(
+        bookingService.updateBooking(mockHiker, 100, { slotId: 102 })
+      ).rejects.toMatchObject({ status: 409, code: 'SLOT_NOT_AVAILABLE' });
     });
 
     it('should reject moving to a target slot where hiker already has another confirmed booking', async () => {
@@ -696,7 +749,7 @@ describe('bookingService - Black-Box Tests', () => {
       ).rejects.toMatchObject({ status: 409, code: 'SEATING_CHANGED' });
     });
 
-    it('should successfully update a booking when valid parameters are provided', async () => {
+    it('should successfully update partySize and replace requirements when provided', async () => {
       bookingDao.findById
         .mockResolvedValueOnce({
           id: 100,
@@ -746,10 +799,14 @@ describe('bookingService - Black-Box Tests', () => {
         { tableId: 1, tableLabel: 'T1', seats: 3 },
       ]);
 
-      const result = await bookingService.updateBooking(mockHiker, 100, { partySize: 3 });
+      const result = await bookingService.updateBooking(mockHiker, 100, {
+        partySize: 3,
+        requirements: [],
+      });
 
       expect(result.partySize).toBe(3);
       expect(bookingDao.update).toHaveBeenCalled();
+      expect(bookingDao.replaceRequirements).toHaveBeenCalledWith('mock-tx', 100, []);
     });
   });
 
@@ -888,13 +945,18 @@ describe('bookingService - Black-Box Tests', () => {
     });
   });
 
-  describe('searchHikers (Staff Feature)', () => {
+  describe('searchHikers & getStaffBookedSlotIds (Staff Features)', () => {
     it('should throw UnauthorizedError if user is not authenticated', async () => {
       await expect(bookingService.searchHikers(null, 'Mario')).rejects.toThrow(UnauthorizedError);
+      await expect(bookingService.getStaffBookedSlotIds(null, 10)).rejects.toThrow(UnauthorizedError);
     });
 
-    it('should throw ForbiddenError if a non-staff user attempts to search hikers', async () => {
+    it('should throw ForbiddenError if a non-staff user attempts staff-only calls', async () => {
       await expect(bookingService.searchHikers(mockHiker, 'Mario')).rejects.toMatchObject({
+        status: 403,
+        code: 'FORBIDDEN',
+      });
+      await expect(bookingService.getStaffBookedSlotIds(mockHiker, 10)).rejects.toMatchObject({
         status: 403,
         code: 'FORBIDDEN',
       });
@@ -927,6 +989,37 @@ describe('bookingService - Black-Box Tests', () => {
       const result = await serviceWithDao.searchHikers(mockStaff, 'Mario');
       expect(result.hikers).toHaveLength(1);
       expect(result.hikers[0].name).toBe('Mario Rossi');
+    });
+
+    it('should validate hikerId and return confirmed slot IDs as a Set in getStaffBookedSlotIds', async () => {
+      const userDao = {
+        findById: vi
+          .fn()
+          .mockResolvedValueOnce(null)
+          .mockResolvedValueOnce({ id: 2, role: 'staff' })
+          .mockResolvedValueOnce({ id: 10, role: 'hiker' }),
+      };
+      bookingDao.listByHiker.mockResolvedValue([
+        { id: 1, status: 'confirmed', slot_id: 101 },
+        { id: 2, status: 'cancelled', slot_id: 102 },
+        { id: 3, status: 'confirmed', slot_id: 103 },
+      ]);
+      const serviceWithDao = createBookingService({ db, bookingDao, slotDao, userDao, timeZone });
+
+      await expect(serviceWithDao.getStaffBookedSlotIds(mockStaff, 'invalid')).rejects.toThrow(
+        ValidationError
+      );
+      await expect(serviceWithDao.getStaffBookedSlotIds(mockStaff, 999)).rejects.toMatchObject({
+        status: 404,
+        code: 'HIKER_NOT_FOUND',
+      });
+      await expect(serviceWithDao.getStaffBookedSlotIds(mockStaff, 2)).rejects.toMatchObject({
+        status: 404,
+        code: 'HIKER_NOT_FOUND',
+      });
+
+      const slotIds = await serviceWithDao.getStaffBookedSlotIds(mockStaff, 10);
+      expect(slotIds).toEqual(new Set(['101', '103']));
     });
   });
 
@@ -996,11 +1089,12 @@ describe('bookingService - Black-Box Tests', () => {
       expect(result.mode).toBe('guest');
     });
 
-    it('should create a staff booking for an existing hiker and reject unknown hiker', async () => {
+    it('should create a staff booking for an existing hiker and reject unknown or non-hiker accounts', async () => {
       const userDao = {
         findById: vi
           .fn()
           .mockResolvedValueOnce(null)
+          .mockResolvedValueOnce({ id: 2, role: 'staff' })
           .mockResolvedValueOnce({
             id: 25,
             name: 'Giulia Verdi',
@@ -1060,6 +1154,15 @@ describe('bookingService - Black-Box Tests', () => {
         })
       ).rejects.toMatchObject({ status: 404, code: 'HIKER_NOT_FOUND' });
 
+      await expect(
+        serviceWithDao.createStaffBooking(mockStaff, {
+          slotId: 101,
+          partySize: 2,
+          mode: 'existingHiker',
+          hikerId: 2,
+        })
+      ).rejects.toMatchObject({ status: 404, code: 'HIKER_NOT_FOUND' });
+
       const result = await serviceWithDao.createStaffBooking(mockStaff, {
         slotId: 101,
         partySize: 2,
@@ -1070,19 +1173,35 @@ describe('bookingService - Black-Box Tests', () => {
       expect(result.mode).toBe('existingHiker');
     });
 
-    it('should create a new hiker account with initialPassword in newHiker mode and reject duplicate emails', async () => {
+    it('should create a new hiker account with initialPassword in newHiker mode and handle duplicate/DB errors', async () => {
+      const uniqueErr = Object.assign(
+        new Error('duplicate key value violates unique constraint "users_email_key"'),
+        {
+          code: '23505',
+          constraint: 'users_email_key',
+          cause: { code: '23505', constraint: 'users_email_key' },
+        }
+      );
+      const genericDbErr = new Error('connection reset');
+
       const userDao = {
         findByEmail: vi
           .fn()
           .mockResolvedValueOnce({ id: 99 })
+          .mockResolvedValueOnce(null)
+          .mockResolvedValueOnce(null)
           .mockResolvedValueOnce(null),
-        createHiker: vi.fn().mockResolvedValue({
-          id: 30,
-          name: 'Luca Bianchi',
-          email: 'luca@hut.test',
-          phone: '+393331234567',
-          role: 'hiker',
-        }),
+        createHiker: vi
+          .fn()
+          .mockRejectedValueOnce(uniqueErr)
+          .mockRejectedValueOnce(genericDbErr)
+          .mockResolvedValueOnce({
+            id: 30,
+            name: 'Luca Bianchi',
+            email: 'luca@hut.test',
+            phone: '+393331234567',
+            role: 'hiker',
+          }),
       };
       const serviceWithDao = createBookingService({
         db,
@@ -1136,6 +1255,28 @@ describe('bookingService - Black-Box Tests', () => {
           phone: '+393331234567',
         })
       ).rejects.toMatchObject({ status: 409, code: 'EMAIL_ALREADY_REGISTERED' });
+
+      await expect(
+        serviceWithDao.createStaffBooking(mockStaff, {
+          slotId: 101,
+          partySize: 2,
+          mode: 'newHiker',
+          name: 'Luca Bianchi',
+          email: 'luca@hut.test',
+          phone: '+393331234567',
+        })
+      ).rejects.toMatchObject({ status: 409, code: 'EMAIL_ALREADY_REGISTERED' });
+
+      await expect(
+        serviceWithDao.createStaffBooking(mockStaff, {
+          slotId: 101,
+          partySize: 2,
+          mode: 'newHiker',
+          name: 'Luca Bianchi',
+          email: 'luca@hut.test',
+          phone: '+393331234567',
+        })
+      ).rejects.toMatchObject({ status: 500, code: 'INTERNAL_ERROR' });
 
       const result = await serviceWithDao.createStaffBooking(mockStaff, {
         slotId: 101,
