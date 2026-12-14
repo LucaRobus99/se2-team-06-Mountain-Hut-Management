@@ -325,4 +325,151 @@ describe('SlotDao - Integration Tests', () => {
       expect(rows[0].archived_at).toBeTruthy();
     });
   });
+  describe('listOccupancyByDateRange (MH-12)', () => {
+    // A date with no seed slots, so seed changes cannot affect these tests.
+    const DAY = '2031-03-10';
+    let lunchId;
+    let t4;
+    let t6;
+
+    beforeEach(async () => {
+      lunchId = (await slotDao.findMealByType('lunch')).id;
+      t4 = await slotDao.createTable({ label: 'OccT4', seats: 4 });
+      t6 = await slotDao.createTable({ label: 'OccT6', seats: 6 });
+    });
+
+    async function slotWithTables(date, startTime, endTime, tables = [[t4, 4], [t6, 6]], status) {
+      const id = await slotDao.createSlot({ date, startTime, endTime, mealId: lunchId, status });
+      for (const [tableId, seats] of tables) await slotDao.addTableToSlot(id, tableId, seats);
+      return id;
+    }
+
+    /** A staff-created guest booking (no hiker), so several can share one slot. */
+    async function book(slotId, status, allocations) {
+      const { rows: staff } = await db.query(`SELECT id FROM users WHERE role <> 'hiker' ORDER BY id LIMIT 1`);
+      const partySize = allocations.reduce((sum, [, seats]) => sum + seats, 0);
+      const { rows } = await db.query(
+        `INSERT INTO bookings (slot_id, created_by, contact_name, party_size, status)
+         VALUES ($1, $2, 'Occupancy Guest', $3, $4) RETURNING id`,
+        [slotId, staff[0].id, partySize, status]
+      );
+      for (const [tableId, seats] of allocations) {
+        await db.query('INSERT INTO booking_seats (booking_id, table_id, seats) VALUES ($1, $2, $3)', [rows[0].id, tableId, seats]);
+      }
+      return rows[0].id;
+    }
+
+    const figures = (row) => ({ capacity: row.capacity, bookedSeats: row.bookedSeats, remainingSeats: row.remainingSeats });
+
+    it('returns a slot without bookings with remaining equal to capacity (AC-O1)', async () => {
+      const slotId = await slotWithTables(DAY, '12:00', '13:00');
+
+      const [row] = await slotDao.listOccupancyByDateRange(DAY, DAY);
+
+      expect(row).toEqual({
+        slotId, date: DAY, startTime: '12:00', endTime: '13:00', status: 'available', meal: 'lunch',
+        capacity: 10, bookedSeats: 0, remainingSeats: 10,
+      });
+    });
+
+    it('returns a slot without tables with all figures at zero (AC-O2)', async () => {
+      const slotId = await slotWithTables(DAY, '12:00', '13:00', []);
+
+      const rows = await slotDao.listOccupancyByDateRange(DAY, DAY);
+
+      expect(rows).toHaveLength(1);
+      expect(rows[0].slotId).toBe(slotId);
+      expect(figures(rows[0])).toEqual({ capacity: 0, bookedSeats: 0, remainingSeats: 0 });
+    });
+
+    it('counts a booking split over two tables exactly once (AC-O3)', async () => {
+      const slotId = await slotWithTables(DAY, '12:00', '13:00');
+      await book(slotId, 'confirmed', [[t4, 4], [t6, 1]]);
+
+      const [row] = await slotDao.listOccupancyByDateRange(DAY, DAY);
+
+      expect(figures(row)).toEqual({ capacity: 10, bookedSeats: 5, remainingSeats: 5 });
+    });
+
+    it('ignores cancelled bookings (AC-O4)', async () => {
+      const slotId = await slotWithTables(DAY, '12:00', '13:00');
+      await book(slotId, 'confirmed', [[t6, 2]]);
+      await book(slotId, 'cancelled', [[t6, 3]]);
+
+      const [row] = await slotDao.listOccupancyByDateRange(DAY, DAY);
+
+      expect(figures(row)).toEqual({ capacity: 10, bookedSeats: 2, remainingSeats: 8 });
+    });
+
+    it('sums bookings sharing a table and never lets a table go negative (AC-O5)', async () => {
+      const slotId = await slotWithTables(DAY, '12:00', '13:00');
+      await book(slotId, 'confirmed', [[t4, 4], [t6, 1]]);
+      await book(slotId, 'confirmed', [[t6, 2]]);
+      // Over-booked table (the allocator never does this): T4 holds 4 + 1 on 4 seats.
+      await book(slotId, 'confirmed', [[t4, 1]]);
+
+      const [row] = await slotDao.listOccupancyByDateRange(DAY, DAY);
+
+      // T4: max(4 - 5, 0) = 0, T6: 6 - 3 = 3.
+      expect(figures(row)).toEqual({ capacity: 10, bookedSeats: 8, remainingSeats: 3 });
+    });
+
+    it('is not affected by bookings of another slot using the same tables (AC-O6)', async () => {
+      const lunch = await slotWithTables(DAY, '12:00', '13:00');
+      const other = await slotWithTables(DAY, '13:00', '14:00');
+      await book(other, 'confirmed', [[t4, 4], [t6, 6]]);
+
+      const rows = await slotDao.listOccupancyByDateRange(DAY, DAY);
+
+      expect(rows.map(r => r.slotId)).toEqual([lunch, other]);
+      expect(figures(rows[0])).toEqual({ capacity: 10, bookedSeats: 0, remainingSeats: 10 });
+      expect(figures(rows[1])).toEqual({ capacity: 10, bookedSeats: 10, remainingSeats: 0 });
+    });
+
+    it('excludes archived slots and keeps slots switched off (AC-O7)', async () => {
+      const archived = await slotWithTables(DAY, '09:00', '10:00');
+      await db.query(`UPDATE slots SET archived_at = '2031-03-01T00:00:00.000Z' WHERE id = $1`, [archived]);
+      const off = await slotWithTables(DAY, '12:00', '13:00', [[t4, 4]], 'off');
+      await book(off, 'confirmed', [[t4, 2]]);
+
+      const rows = await slotDao.listOccupancyByDateRange(DAY, DAY);
+
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ slotId: off, status: 'off', capacity: 4, bookedSeats: 2, remainingSeats: 2 });
+    });
+
+    it('returns only slots inside the inclusive range, ordered by date, start time and id (AC-O8)', async () => {
+      await slotWithTables('2031-03-09', '12:00', '13:00');
+      const lateFirstDay = await slotWithTables('2031-03-10', '19:00', '20:00');
+      const earlyFirstDay = await slotWithTables('2031-03-10', '08:00', '09:00');
+      const lastDay = await slotWithTables('2031-03-11', '12:00', '13:00');
+      await slotWithTables('2031-03-12', '12:00', '13:00');
+
+      const rows = await slotDao.listOccupancyByDateRange('2031-03-10', '2031-03-11');
+
+      expect(rows.map(r => r.slotId)).toEqual([earlyFirstDay, lateFirstDay, lastDay]);
+    });
+
+    it('returns the figures as numbers (AC-O9)', async () => {
+      const slotId = await slotWithTables(DAY, '12:00', '13:00');
+      await book(slotId, 'confirmed', [[t6, 3]]);
+
+      const [row] = await slotDao.listOccupancyByDateRange(DAY, DAY);
+
+      for (const key of ['capacity', 'bookedSeats', 'remainingSeats']) {
+        expect(typeof row[key]).toBe('number');
+      }
+    });
+
+    it('gives the same result inside a transaction and returns [] for an empty range (AC-O10)', async () => {
+      const slotId = await slotWithTables(DAY, '12:00', '13:00');
+      await book(slotId, 'confirmed', [[t4, 2]]);
+
+      const plain = await slotDao.listOccupancyByDateRange(DAY, DAY);
+      const inTx = await db.transaction(tx => slotDao.listOccupancyByDateRange(tx, DAY, DAY));
+
+      expect(inTx).toEqual(plain);
+      await expect(slotDao.listOccupancyByDateRange('2031-04-01', '2031-04-07')).resolves.toEqual([]);
+    });
+  });
 });

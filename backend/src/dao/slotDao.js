@@ -32,6 +32,73 @@ async function tablesWithFree(exec, slotIds, exceptBookingId = null) {
   return rows;
 }
 
+/**
+ * MH-12: occupancy of every active slot dated in [$1..$2]. Each side is
+ * aggregated per key before joining, so a booking split over several tables is
+ * never counted twice. Only confirmed bookings count; their seats come from
+ * booking_seats (the allocations). Remaining seats use the same per-table rule
+ * as tablesWithFree, so occupancy never disagrees with booking availability.
+ * Slots without tables or bookings are kept by the LEFT JOINs (zeros).
+ */
+const OCCUPANCY_SQL = `
+WITH range_slots AS (
+    SELECT s.id, s.date, s.start_time, s.end_time, s.status, s.meal_id
+    FROM slots s
+    WHERE s.date BETWEEN $1 AND $2
+      AND s.archived_at IS NULL
+),
+allocated AS (
+    SELECT b.slot_id, bs.table_id, SUM(bs.seats) AS booked
+    FROM bookings b
+    JOIN booking_seats bs ON bs.booking_id = b.id
+    JOIN range_slots rs ON rs.id = b.slot_id
+    WHERE b.status = 'confirmed'
+    GROUP BY b.slot_id, bs.table_id
+),
+configured AS (
+    SELECT st.slot_id,
+           SUM(st.seats) AS capacity,
+           SUM(GREATEST(st.seats - COALESCE(a.booked, 0), 0)) AS remaining
+    FROM slot_tables st
+    JOIN range_slots rs ON rs.id = st.slot_id
+    LEFT JOIN allocated a ON a.slot_id = st.slot_id AND a.table_id = st.table_id
+    GROUP BY st.slot_id
+),
+booked AS (
+    SELECT slot_id, SUM(booked) AS booked
+    FROM allocated
+    GROUP BY slot_id
+)
+SELECT rs.id,
+       rs.date,
+       rs.start_time,
+       rs.end_time,
+       rs.status,
+       m.meal_type AS meal,
+       COALESCE(c.capacity, 0)::int AS capacity,
+       COALESCE(bk.booked, 0)::int AS booked_seats,
+       COALESCE(c.remaining, 0)::int AS remaining_seats
+FROM range_slots rs
+JOIN meals m ON m.id = rs.meal_id
+LEFT JOIN configured c ON c.slot_id = rs.id
+LEFT JOIN booked bk ON bk.slot_id = rs.id
+ORDER BY rs.date, rs.start_time, rs.id`;
+
+/** Number() keeps the figures numeric on both pg (bigint as string) and PGlite. */
+function toOccupancy(row) {
+  return {
+    slotId: row.id,
+    date: row.date,
+    startTime: row.start_time,
+    endTime: row.end_time,
+    status: row.status,
+    meal: row.meal,
+    capacity: Number(row.capacity),
+    bookedSeats: Number(row.booked_seats),
+    remainingSeats: Number(row.remaining_seats),
+  };
+}
+
 export function createSlotDao(db) {
   const executorOf = createExecutorOf(db);
 
@@ -166,6 +233,19 @@ export function createSlotDao(db) {
         [table.label, table.seats]
       );
       return rows[0].id;
+    },
+
+    /**
+     * MH-12: occupancy of every active slot dated in [from..to] as
+     * { slotId, date, startTime, endTime, status, meal, capacity, bookedSeats,
+     * remainingSeats }, ordered by date, start time and id. Slots without
+     * bookings or tables are included with zeros; archived slots are not.
+     */
+    async listOccupancyByDateRange(...args) {
+      const { db: exec, args: a } = executorOf(args);
+      const [from, to] = a;
+      const { rows } = await exec.query(OCCUPANCY_SQL, [from, to]);
+      return rows.map(toOccupancy);
     },
 
     async listTables() {

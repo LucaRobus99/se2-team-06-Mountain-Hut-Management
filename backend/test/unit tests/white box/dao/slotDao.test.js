@@ -268,4 +268,33 @@ describe('slotDao - White-Box Tests', () => {
       expect(tx.query.mock.calls[1][1]).toEqual(['2026-08-17', '2026-08-23']);
     });
   });
+  describe('listOccupancyByDateRange', () => {
+    it('should pass the range and map rows to camelCase numbers', async () => {
+      db.query.mockResolvedValue({
+        rows: [{
+          id: 4, date: '2026-12-20', start_time: '19:00', end_time: '21:00', status: 'available',
+          meal: 'dinner', capacity: '10', booked_seats: '7', remaining_seats: '3',
+        }],
+      });
+
+      await expect(dao.listOccupancyByDateRange('2026-12-20', '2026-12-21')).resolves.toEqual([{
+        slotId: 4, date: '2026-12-20', startTime: '19:00', endTime: '21:00', status: 'available',
+        meal: 'dinner', capacity: 10, bookedSeats: 7, remainingSeats: 3,
+      }]);
+
+      const [sql, params] = db.query.mock.calls[0];
+      expect(params).toEqual(['2026-12-20', '2026-12-21']);
+      expect(sql).toContain("b.status = 'confirmed'");
+      expect(sql).toContain('s.archived_at IS NULL');
+      expect(sql).toContain('ORDER BY rs.date, rs.start_time, rs.id');
+    });
+
+    it('should use the transaction executor when passed first', async () => {
+      tx.query.mockResolvedValue({ rows: [] });
+
+      await expect(dao.listOccupancyByDateRange(tx, '2026-12-20', '2026-12-20')).resolves.toEqual([]);
+      expect(tx.query.mock.calls[0][1]).toEqual(['2026-12-20', '2026-12-20']);
+      expect(db.query).not.toHaveBeenCalled();
+    });
+  });
 });
