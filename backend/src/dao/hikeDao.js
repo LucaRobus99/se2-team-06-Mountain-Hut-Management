@@ -110,13 +110,34 @@ export function createHikeDao(db) {
       return rows.map(toRow);
     },
 
-        async updateHikeCompletion(...args) {
+    /**
+     * MH-22: the one-time open → closed transition, for the hike's owner.
+     * Sets completed_at only when the hike exists, belongs to `hikerId` and is
+     * still open, in one statement: concurrent calls cannot both succeed (a
+     * second UPDATE re-checks `completed_at IS NULL` after the first commits)
+     * and a closed hike is never rewritten (completed / cancelled are final).
+     * `completedAt` is the hut-local 'YYYY-MM-DDTHH:MM' wall clock from the
+     * server (hutTime.localDateTimeInZone), never request input. Only
+     * completed_at is written, so ownership and planned times are preserved.
+     * Returns the updated hike, or null when nothing changed (missing, foreign
+     * or already closed): the caller tells those apart with findById.
+     * Throws a TypeError for any other `completedAt`: a UTC ISO string would
+     * be stored and make projectHikeStatus return undefined for good.
+     */
+    async completeOwnedHike(...args) {
       const { db: exec, args: a } = executorOf(args);
-      const [hikeId, completedAt] = a;
+      const [hikeId, hikerId, completedAt] = a;
+      if (!isLocalDateTime(completedAt)) {
+        throw new TypeError('completeOwnedHike expects a hut-local YYYY-MM-DDTHH:MM string.');
+      }
       const { rows } = await exec.query(
         // SET targets cannot be qualified with the relation name in Postgres.
-        `UPDATE hikes AS h SET completed_at = $1 WHERE h.id = $2 RETURNING ${HIKE_COLUMNS}`,
-        [completedAt, hikeId]
+        `UPDATE hikes AS h SET completed_at = $3
+         WHERE h.id = $1
+           AND h.hiker_id = $2
+           AND h.completed_at IS NULL
+         RETURNING ${HIKE_COLUMNS}`,
+        [hikeId, hikerId, completedAt]
       );
       return toRow(rows[0]);
     },
