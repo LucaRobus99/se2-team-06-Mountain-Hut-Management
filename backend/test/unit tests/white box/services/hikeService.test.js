@@ -28,7 +28,7 @@ describe('hikeService - White-Box Tests', () => {
       findById: vi.fn(),
       findOverlappingActive: vi.fn().mockResolvedValue(null),
       listByHiker: vi.fn().mockResolvedValue([]),
-      updateHikeCompletion: vi.fn(),
+      completeOwnedHike: vi.fn(),
     };
     predefinedHikeDao = {
       listAll: vi.fn().mockResolvedValue([]),
@@ -99,6 +99,7 @@ describe('hikeService - White-Box Tests', () => {
         returnDate: '2027-07-10',
         returnTime: '16:00',
         status: 'completed',
+        completedAt: '2027-07-10T15:50',
         passages: [{ name: 'Colle della Dieta' }, { name: 'Pian della Mussa' }],
       });
     });
@@ -230,46 +231,71 @@ describe('hikeService - White-Box Tests', () => {
       completedAt: null,
     };
 
-    it('closes an open hike with hut-local now and returns its response', async () => {
-      hikeDao.findById.mockResolvedValueOnce(hike);
-      hikeDao.updateHikeCompletion.mockResolvedValueOnce({ ...hike, completedAt: '2026-12-04T10:00' });
+    it('closes an open hike with one guarded write using the session owner and hut-local now', async () => {
+      hikeDao.completeOwnedHike.mockResolvedValueOnce({ ...hike, completedAt: '2026-12-04T10:00' });
 
       const result = await service.completeHike(user, '12');
 
-      expect(hikeDao.findById).toHaveBeenCalledWith(12);
-      expect(hikeDao.updateHikeCompletion).toHaveBeenCalledWith(12, '2026-12-04T10:00');
+      expect(hikeDao.completeOwnedHike).toHaveBeenCalledWith(12, 7, '2026-12-04T10:00');
+      expect(hikeDao.findById).not.toHaveBeenCalled();
       expect(result.id).toBe(12);
       expect(result.status).toBe('completed');
+      expect(result.completedAt).toBe('2026-12-04T10:00');
     });
 
-    it('returns an already-closed hike as-is without touching updateHikeCompletion', async () => {
+    it('returns an already-closed hike unchanged when the guarded write is a no-op', async () => {
+      hikeDao.completeOwnedHike.mockResolvedValueOnce(null);
       hikeDao.findById.mockResolvedValueOnce({ ...hike, completedAt: '2026-12-04T09:30' });
 
       const result = await service.completeHike(user, '12');
 
-      expect(hikeDao.findById).toHaveBeenCalledTimes(1);
-      expect(hikeDao.updateHikeCompletion).not.toHaveBeenCalled();
-      expect(result.id).toBe(12);
+      expect(hikeDao.completeOwnedHike).toHaveBeenCalledTimes(1);
+      expect(hikeDao.findById).toHaveBeenCalledWith(12);
       expect(result.status).toBe('completed'); // completedAt (09:30) after departureAt (09:00)
+      expect(result.completedAt).toBe('2026-12-04T09:30');
+    });
+
+    it('returns an already-cancelled hike as cancelled, keeping its first closure time', async () => {
+      hikeDao.completeOwnedHike.mockResolvedValueOnce(null);
+      hikeDao.findById.mockResolvedValueOnce({ ...hike, completedAt: '2026-12-04T08:15' });
+
+      const result = await service.completeHike(user, '12');
+
+      expect(result.status).toBe('cancelled');
+      expect(result.completedAt).toBe('2026-12-04T08:15');
+    });
+
+    it('throws HIKE_NOT_CLOSED instead of a 200 when the write skipped an owned open hike', async () => {
+      hikeDao.completeOwnedHike.mockResolvedValueOnce(null);
+      hikeDao.findById.mockResolvedValueOnce(hike); // owned, completedAt: null
+
+      await expect(service.completeHike(user, '12')).rejects.toMatchObject({
+        constructor: ConflictError,
+        code: 'HIKE_NOT_CLOSED',
+      });
     });
 
     it('throws NotFoundError for unknown hike', async () => {
+      hikeDao.completeOwnedHike.mockResolvedValueOnce(null);
       hikeDao.findById.mockResolvedValueOnce(null);
       await expect(service.completeHike(user, '99')).rejects.toBeInstanceOf(NotFoundError);
     });
 
     it('throws NotFoundError when the hike belongs to another hiker', async () => {
+      hikeDao.completeOwnedHike.mockResolvedValueOnce(null);
       hikeDao.findById.mockResolvedValueOnce({ ...hike, hikerId: 999 });
       await expect(service.completeHike(user, '12')).rejects.toBeInstanceOf(NotFoundError);
     });
 
     it('throws ValidationError for invalid hikeId', async () => {
       await expect(service.completeHike(user, '0')).rejects.toBeInstanceOf(ValidationError);
+      expect(hikeDao.completeOwnedHike).not.toHaveBeenCalled();
       expect(hikeDao.findById).not.toHaveBeenCalled();
     });
 
     it('throws UnauthorizedError for missing user', async () => {
       await expect(service.completeHike(null, '12')).rejects.toBeInstanceOf(UnauthorizedError);
+      expect(hikeDao.completeOwnedHike).not.toHaveBeenCalled();
       expect(hikeDao.findById).not.toHaveBeenCalled();
     });
   });

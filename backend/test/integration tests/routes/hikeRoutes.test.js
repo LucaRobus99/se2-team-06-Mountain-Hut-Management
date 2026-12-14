@@ -3,6 +3,8 @@ import express from 'express';
 import request from 'supertest';
 import { createHikeRouter } from '../../../src/routes/hikeRoutes.js';
 import { createTestDb } from '../helpers/dbHelper.js';
+import { createHikeDao } from '../../../src/dao/hikeDao.js';
+import { createHikeService } from '../../../src/services/hikeService.js';
 
 function createTestApp(hikeService, activeUser) {
   const app = express();
@@ -101,26 +103,6 @@ describe('hikeRoutes - Integration Tests', () => {
         }
         return found[0];
       },
-      async completeHike(user, hikeId) {
-        const { rows } = await db.query(
-          `UPDATE hikes SET completed_at = now() AT TIME ZONE 'UTC'
-           WHERE id = $1 AND hiker_id = $2
-           RETURNING id, hiker_id AS "hikerId", destination, departure_location AS "departureLocation",
-                     route AS "routeDescription", passage_points AS "passagePoints",
-                     departure_at AS "departureAt", expected_return_at AS "expectedReturnAt",
-                     completed_at AS "completedAt", created_at AS "createdAt"`,
-          [hikeId, user.id]
-        );
-        if (!rows[0]) {
-          const err = new Error('Hike not found');
-          err.statusCode = 404;
-          throw err;
-        }
-        const hike = rows[0];
-        // projectHikeStatus logic: completedAt < departureAt → cancelled, else completed
-        const status = hike.completedAt < hike.departureAt ? 'cancelled' : 'completed';
-        return { ...hike, status };
-      },
     };
   });
 
@@ -177,106 +159,133 @@ describe('hikeRoutes - Integration Tests', () => {
   });
 
   describe('PATCH /api/hikes/:id/complete (MH-22)', () => {
+    // Completion goes through the real service and DAO (guarded UPDATE) with a
+    // frozen clock; registration reuses the lightweight adapter above.
+    // Hike: 15 Nov 2026, 08:00–15:00 hut time (Europe/Rome = UTC+1 in November).
+    const HIKE = {
+      destination: 'Rifugio Gastaldi',
+      route: 'Sentiero 215',
+      passagePoints: ['Pian della Mussa'],
+      departureAt: '2026-11-15T08:00',
+      expectedReturnAt: '2026-11-15T15:00',
+    };
+    const BEFORE_DEPARTURE = '2026-11-15T06:30:00.000Z'; // 07:30 hut time
+    const AFTER_DEPARTURE = '2026-11-15T13:30:00.000Z'; // 14:30 hut time
+    let clockIso;
+
+    /** `fixedIso` pins this app's clock; otherwise it follows `clockIso`. */
+    function appFor(user, fixedIso) {
+      const real = createHikeService({
+        hikeDao: createHikeDao(db),
+        predefinedHikeDao: { listAll: async () => [] },
+        db,
+        timeZone: 'Europe/Rome',
+        now: () => new Date(fixedIso ?? clockIso),
+      });
+      return createTestApp({ ...hikeService, completeHike: real.completeHike }, user);
+    }
+
+    async function registerAsHiker() {
+      const created = await request(appFor(hikerUser)).post('/api/hikes').send(HIKE);
+      expect(created.status).toBe(201);
+      return created.body.id;
+    }
+
+    async function storedCompletedAt(id) {
+      const { rows } = await db.query('SELECT completed_at FROM hikes WHERE id = $1', [id]);
+      return rows[0].completed_at;
+    }
+
+    beforeEach(() => {
+      clockIso = BEFORE_DEPARTURE;
+    });
+
     it('returns 401 anonymous', async () => {
-      const app = createTestApp(hikeService, null);
-      const res = await request(app).patch('/api/hikes/1/complete');
+      const res = await request(appFor(null)).patch('/api/hikes/1/complete');
       expect(res.status).toBe(401);
     });
 
     it('returns 403 for non-hiker', async () => {
-      const app = createTestApp(hikeService, staffUser);
-      const res = await request(app).patch('/api/hikes/1/complete');
+      const res = await request(appFor(staffUser)).patch('/api/hikes/1/complete');
       expect(res.status).toBe(403);
     });
 
-    it('completes a hike as cancelled when closure is before departure', async () => {
-      const app = createTestApp(hikeService, hikerUser);
+    it('cancels a hike when closed before departure, storing the server hut-local time', async () => {
+      const id = await registerAsHiker();
 
-      // create a hike that has already departed (but not completed)
-      const created = await request(app)
-        .post('/api/hikes')
-        .send({
-          destination: 'Rifugio Gastaldi',
-          route: 'Sentiero 215',
-          passagePoints: ['Pian della Mussa'],
-          departureAt: '2026-11-15T08:00',
-          expectedReturnAt: '2026-11-15T15:00',
-        });
+      const res = await request(appFor(hikerUser)).patch(`/api/hikes/${id}/complete`).send({});
 
-      expect(created.status).toBe(201);
-
-      // complete before departure → cancellation
-      const completed = await request(app)
-        .patch(`/api/hikes/${created.body.id}/complete`)
-        .send({});
-
-      expect(completed.status).toBe(200);
-      expect(completed.body.status).toBe('cancelled');
-      expect(completed.body.completedAt).toBeDefined();
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({ id, status: 'cancelled', completedAt: '2026-11-15T07:30' });
+      expect(await storedCompletedAt(id)).toBe('2026-11-15T07:30');
     });
 
-    it('completes a hike as completed when closure is after departure', async () => {
-      const app = createTestApp(hikeService, hikerUser);
+    it('completes a hike when closed after departure', async () => {
+      const id = await registerAsHiker();
+      clockIso = AFTER_DEPARTURE;
 
-      const created = await request(app)
-        .post('/api/hikes')
-        .send({
-          destination: 'Rifugio Gastaldi',
-          route: 'Sentiero 215',
-          passagePoints: [],
-          departureAt: '2026-11-15T08:00',
-          expectedReturnAt: '2026-11-15T15:00',
-        });
+      const res = await request(appFor(hikerUser)).patch(`/api/hikes/${id}/complete`).send({});
 
-      expect(created.status).toBe(201);
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({ id, status: 'completed', completedAt: '2026-11-15T14:30' });
+    });
 
-      // complete after departure → safe arrival
-      const completed = await request(app)
-        .patch(`/api/hikes/${created.body.id}/complete`)
-        .send({});
+    it('ignores a completion time sent in the body', async () => {
+      const id = await registerAsHiker();
 
-      expect(completed.status).toBe(200);
-      expect(completed.body.status).toBe('completed');
-      expect(completed.body.completedAt).toBeDefined();
+      const res = await request(appFor(hikerUser))
+        .patch(`/api/hikes/${id}/complete`)
+        .send({ completedAt: '2026-11-15T20:00', hikerId: staffUser.id });
+
+      expect(res.body.completedAt).toBe('2026-11-15T07:30');
+      const { rows } = await db.query('SELECT hiker_id FROM hikes WHERE id = $1', [id]);
+      expect(rows[0].hiker_id).toBe(hikerUser.id);
     });
 
     it('returns 404 when the hike does not exist', async () => {
-      const app = createTestApp(hikeService, hikerUser);
-      const res = await request(app).patch('/api/hikes/999/complete');
+      const res = await request(appFor(hikerUser)).patch('/api/hikes/999999/complete');
       expect(res.status).toBe(404);
     });
 
-    it('returns 404 when the hike belongs to another hiker', async () => {
-      // staffUser owns different hike
-      const app = createTestApp(hikeService, staffUser);
-      const res = await request(app).patch('/api/hikes/1/complete');
+    it('returns 404 and leaves the hike open when it belongs to another hiker', async () => {
+      const id = await registerAsHiker();
+
+      const res = await request(appFor(otherHikerUser)).patch(`/api/hikes/${id}/complete`);
+
       expect(res.status).toBe(404);
+      expect(await storedCompletedAt(id)).toBeNull();
     });
 
-    it('is idempotent: calling twice closes the hike once and returns as already closed', async () => {
-      const app = createTestApp(hikeService, hikerUser);
+    it('is idempotent: a repeat call later returns the same state and does not rewrite it', async () => {
+      const id = await registerAsHiker();
 
-      const created = await request(app)
-        .post('/api/hikes')
-        .send({
-          destination: 'Rifugio Gastaldi',
-          route: 'Sentiero 215',
-          passagePoints: [],
-          departureAt: '2026-11-15T08:00',
-          expectedReturnAt: '2026-11-15T15:00',
-        });
-
-      expect(created.status).toBe(201);
-
-      const first = await request(app).patch(`/api/hikes/${created.body.id}/complete`);
+      const first = await request(appFor(hikerUser)).patch(`/api/hikes/${id}/complete`);
       expect(first.status).toBe(200);
-      expect(first.body.status).toBe('cancelled');
+      expect(first.body).toMatchObject({ status: 'cancelled', completedAt: '2026-11-15T07:30' });
 
-      // second call returns it as already closed (no DB change)
-      const second = await request(app).patch(`/api/hikes/${created.body.id}/complete`);
+      clockIso = AFTER_DEPARTURE;
+      const second = await request(appFor(hikerUser)).patch(`/api/hikes/${id}/complete`);
       expect(second.status).toBe(200);
-      expect(second.body.status).toBe('completed');
-      expect(second.body.completedAt).toBeDefined();
+      expect(second.body).toEqual(first.body);
+      expect(await storedCompletedAt(id)).toBe('2026-11-15T07:30');
+    });
+
+    it('lets exactly one of two concurrent requests write the closure', async () => {
+      const id = await registerAsHiker();
+      // Different clocks (07:30 vs 07:31 hut time): a second write would store
+      // a different value, so a double write cannot pass unnoticed.
+      const early = appFor(hikerUser, '2026-11-15T06:30:00.000Z');
+      const late = appFor(hikerUser, '2026-11-15T06:31:00.000Z');
+
+      const [a, b] = await Promise.all([
+        request(early).patch(`/api/hikes/${id}/complete`),
+        request(late).patch(`/api/hikes/${id}/complete`),
+      ]);
+
+      expect([a.status, b.status]).toEqual([200, 200]);
+      expect(['2026-11-15T07:30', '2026-11-15T07:31']).toContain(a.body.completedAt);
+      expect(b.body.completedAt).toBe(a.body.completedAt);
+      expect(await storedCompletedAt(id)).toBe(a.body.completedAt);
     });
   });
 });

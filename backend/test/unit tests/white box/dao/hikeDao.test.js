@@ -160,4 +160,52 @@ describe('hikeDao - White-Box Tests', () => {
       expect(db.query.mock.calls[0][1]).toEqual([4]);
     });
   });
+
+  describe('completeOwnedHike (MH-22)', () => {
+    it('sets only completed_at, guarded by id, owner and open state in one UPDATE', async () => {
+      db.query.mockResolvedValueOnce({ rows: [{ ...sampleDbRow, completed_at: '2027-07-10T15:30' }] });
+
+      const result = await dao.completeOwnedHike(12, 4, '2027-07-10T15:30');
+
+      expect(db.query).toHaveBeenCalledTimes(1);
+      const [sql, params] = db.query.mock.calls[0];
+      const normalized = sql.replace(/\s+/g, ' ');
+      expect(normalized).toContain('UPDATE hikes AS h SET completed_at = $3 WHERE');
+      expect(normalized).toContain('h.id = $1');
+      expect(normalized).toContain('h.hiker_id = $2');
+      expect(normalized).toContain('h.completed_at IS NULL');
+      expect(normalized).toContain('RETURNING');
+      // completed_at is the only SET target: ownership and times are never rewritten.
+      expect(normalized.match(/SET (.*) WHERE/)[1]).toBe('completed_at = $3');
+      expect(params).toEqual([12, 4, '2027-07-10T15:30']);
+      expect(result).toMatchObject({ id: 12, hikerId: 4, completedAt: '2027-07-10T15:30' });
+    });
+
+    it('returns null when no row matched (missing, foreign or already closed)', async () => {
+      db.query.mockResolvedValueOnce({ rows: [] });
+      await expect(dao.completeOwnedHike(12, 4, '2027-07-10T15:30')).resolves.toBeNull();
+    });
+
+    it('uses transaction executor when passed as first argument', async () => {
+      tx.query.mockResolvedValueOnce({ rows: [] });
+      await dao.completeOwnedHike(tx, 12, 4, '2027-07-10T15:30');
+      expect(tx.query).toHaveBeenCalledTimes(1);
+      expect(tx.query.mock.calls[0][1]).toEqual([12, 4, '2027-07-10T15:30']);
+      expect(db.query).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['undefined', undefined],
+      ['a Date', new Date('2027-07-10T15:30:00Z')],
+      ['a UTC ISO instant', '2027-07-10T15:30:00.000Z'],
+      ['a space-separated time', '2027-07-10 15:30'],
+    ])('throws TypeError without querying for %s', async (_label, value) => {
+      await expect(dao.completeOwnedHike(12, 4, value)).rejects.toBeInstanceOf(TypeError);
+      expect(db.query).not.toHaveBeenCalled();
+    });
+
+    it('no longer exposes the unguarded updateHikeCompletion setter', () => {
+      expect(dao.updateHikeCompletion).toBeUndefined();
+    });
+  });
 });

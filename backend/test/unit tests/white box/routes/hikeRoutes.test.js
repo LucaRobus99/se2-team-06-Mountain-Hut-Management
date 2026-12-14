@@ -51,6 +51,7 @@ describe('hikeRoutes - White-Box Tests', () => {
       'get /',
       'get /catalogue',
       'get /:id',
+      'patch /:id/complete',
     ]);
 
     const catalogueIndex = routes.findIndex((r) => r.path === '/catalogue');

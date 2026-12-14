@@ -141,4 +141,78 @@ describe('hikeDao - Integration Tests', () => {
     const list = await dao.listByHiker(hikerAId);
     expect(list.some((h) => h.destination === 'Tx Peak')).toBe(true);
   });
+
+  describe('completeOwnedHike (MH-22)', () => {
+    let hike;
+
+    beforeEach(async () => {
+      hike = await dao.createHike({
+        hikerId: hikerAId,
+        destination: 'Rifugio Gastaldi',
+        departureLocation: 'Edelweiss Hut',
+        route: 'Sentiero 215',
+        passagePoints: ['Pian della Mussa'],
+        departureAt: '2027-08-10T08:00',
+        expectedReturnAt: '2027-08-10T15:00',
+      });
+    });
+
+    it('closes an open owned hike, writing only completed_at', async () => {
+      const closed = await dao.completeOwnedHike(hike.id, hikerAId, '2027-08-10T14:30');
+
+      expect(closed).toEqual({ ...hike, completedAt: '2027-08-10T14:30' });
+      await expect(dao.findById(hike.id)).resolves.toEqual(closed);
+    });
+
+    it('stores a closure before departure as given (projects to cancelled)', async () => {
+      const closed = await dao.completeOwnedHike(hike.id, hikerAId, '2027-08-10T07:00');
+      expect(closed.completedAt).toBe('2027-08-10T07:00');
+    });
+
+    it('is one-time: a second call returns null and keeps the first closure time', async () => {
+      await dao.completeOwnedHike(hike.id, hikerAId, '2027-08-10T07:00');
+
+      await expect(dao.completeOwnedHike(hike.id, hikerAId, '2027-08-10T14:30')).resolves.toBeNull();
+      expect((await dao.findById(hike.id)).completedAt).toBe('2027-08-10T07:00');
+    });
+
+    it('never closes another user\'s hike', async () => {
+      await expect(dao.completeOwnedHike(hike.id, hikerBId, '2027-08-10T14:30')).resolves.toBeNull();
+      expect((await dao.findById(hike.id)).completedAt).toBeNull();
+    });
+
+    it('returns null for a missing hike', async () => {
+      await expect(dao.completeOwnedHike(999_999, hikerAId, '2027-08-10T14:30')).resolves.toBeNull();
+    });
+
+    // PGlite has one connection and queues queries, so these calls run back to
+    // back: this proves the completed_at IS NULL guard, not the Postgres
+    // READ COMMITTED re-check under real concurrency.
+    it('lets only the first of two back-to-back calls win', async () => {
+      const results = await Promise.all([
+        dao.completeOwnedHike(hike.id, hikerAId, '2027-08-10T14:30'),
+        dao.completeOwnedHike(hike.id, hikerAId, '2027-08-10T14:31'),
+      ]);
+
+      const winners = results.filter(Boolean);
+      expect(winners).toHaveLength(1);
+      expect((await dao.findById(hike.id)).completedAt).toBe(winners[0].completedAt);
+    });
+
+    it('works inside an explicit db transaction', async () => {
+      const closed = await db.transaction((tx) => dao.completeOwnedHike(tx, hike.id, hikerAId, '2027-08-10T14:30'));
+      expect(closed.completedAt).toBe('2027-08-10T14:30');
+    });
+
+    it('removes the hike from the staff active list and from overlap checks', async () => {
+      expect((await dao.listActiveForStaff('2027-08-10T12:00')).map((h) => h.id)).toContain(hike.id);
+
+      await dao.completeOwnedHike(hike.id, hikerAId, '2027-08-10T12:00');
+
+      expect((await dao.listActiveForStaff('2027-08-10T12:00')).map((h) => h.id)).not.toContain(hike.id);
+      await expect(
+        dao.findOverlappingActive(hikerAId, '2027-08-10T09:00', '2027-08-10T11:00')
+      ).resolves.toBeNull();
+    });
+  });
 });
