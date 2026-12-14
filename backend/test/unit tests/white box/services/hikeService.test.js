@@ -10,7 +10,8 @@ import {
 
 describe('hikeService - White-Box Tests', () => {
   const user = { id: 7, role: 'hiker' };
-  const fixedNow = new Date('2026-12-04T09:00:00.000Z');
+  const staffUser = { id: 1, role: 'staff' };
+  const fixedNow = new Date('2026-12-04T09:00:00.000Z'); // 10:00 in Europe/Rome
 
   let hikeDao;
   let predefinedHikeDao;
@@ -29,6 +30,7 @@ describe('hikeService - White-Box Tests', () => {
       findOverlappingActive: vi.fn().mockResolvedValue(null),
       listByHiker: vi.fn().mockResolvedValue([]),
       completeOwnedHike: vi.fn(),
+      listActiveForStaff: vi.fn().mockResolvedValue([]),
     };
     predefinedHikeDao = {
       listAll: vi.fn().mockResolvedValue([]),
@@ -171,6 +173,34 @@ describe('hikeService - White-Box Tests', () => {
       await expect(service.getHike(user, '0')).rejects.toBeInstanceOf(ValidationError);
     });
 
+    it('logs warning and leaves status undefined when stored timestamps are unreadable', async () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      hikeDao.findById.mockResolvedValueOnce({
+        id: 77,
+        hikerId: 7,
+        destination: 'Broken Time Peak',
+        departureLocation: null,
+        routeDescription: 'Trail',
+        passagePoints: [],
+        departureAt: 'invalid-date',
+        expectedReturnAt: 'invalid-date',
+        completedAt: null,
+      });
+
+      const res = await service.getHike(user, 77);
+      expect(res.status).toBeUndefined();
+      expect(warnSpy).toHaveBeenCalledWith(
+        '[hikeStatus] hike #77: unreadable stored time, status left undefined',
+        {
+          departureAt: 'invalid-date',
+          expectedReturnAt: 'invalid-date',
+          completedAt: null,
+        }
+      );
+
+      warnSpy.mockRestore();
+    });
+
     it('calls hikeDao.listByHiker with user.id', async () => {
       hikeDao.listByHiker.mockResolvedValueOnce([
         {
@@ -251,7 +281,7 @@ describe('hikeService - White-Box Tests', () => {
 
       expect(hikeDao.completeOwnedHike).toHaveBeenCalledTimes(1);
       expect(hikeDao.findById).toHaveBeenCalledWith(12);
-      expect(result.status).toBe('completed'); // completedAt (09:30) after departureAt (09:00)
+      expect(result.status).toBe('completed');
       expect(result.completedAt).toBe('2026-12-04T09:30');
     });
 
@@ -267,7 +297,7 @@ describe('hikeService - White-Box Tests', () => {
 
     it('throws HIKE_NOT_CLOSED instead of a 200 when the write skipped an owned open hike', async () => {
       hikeDao.completeOwnedHike.mockResolvedValueOnce(null);
-      hikeDao.findById.mockResolvedValueOnce(hike); // owned, completedAt: null
+      hikeDao.findById.mockResolvedValueOnce(hike);
 
       await expect(service.completeHike(user, '12')).rejects.toMatchObject({
         constructor: ConflictError,
@@ -297,6 +327,75 @@ describe('hikeService - White-Box Tests', () => {
       await expect(service.completeHike(null, '12')).rejects.toBeInstanceOf(UnauthorizedError);
       expect(hikeDao.completeOwnedHike).not.toHaveBeenCalled();
       expect(hikeDao.findById).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('listActiveForStaff', () => {
+    it('requires user, passes hut-local clock to DAO, filters non-on-trail rows, and maps staff fields', async () => {
+      await expect(service.listActiveForStaff(null)).rejects.toBeInstanceOf(UnauthorizedError);
+
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      hikeDao.listActiveForStaff.mockResolvedValueOnce([
+        {
+          id: 1,
+          destination: 'Active Ridge',
+          departureLocation: 'Edelweiss Hut',
+          routeDescription: 'Sentiero 1',
+          passagePoints: ['P1'],
+          departureAt: '2026-12-04T08:00',
+          expectedReturnAt: '2026-12-04T14:00',
+          completedAt: null,
+          hikerName: 'Sara Conti',
+          hikerPhone: '+39333555666',
+          emergencyContact: 'Luca Conti',
+        },
+        {
+          id: 2,
+          destination: 'Future Planned',
+          departureLocation: null,
+          routeDescription: 'Sentiero 2',
+          passagePoints: [],
+          departureAt: '2026-12-04T12:00',
+          expectedReturnAt: '2026-12-04T16:00',
+          completedAt: null,
+          hikerName: 'Marco Neri',
+        },
+        {
+          id: 3,
+          destination: 'Unreadable Row',
+          departureLocation: null,
+          routeDescription: 'Sentiero 3',
+          passagePoints: [],
+          departureAt: 'bad-ts',
+          expectedReturnAt: 'bad-ts',
+          completedAt: null,
+          hikerName: 'Elena Blu',
+        },
+      ]);
+
+      const rows = await service.listActiveForStaff(staffUser);
+      expect(hikeDao.listActiveForStaff).toHaveBeenCalledWith('2026-12-04T10:00');
+      expect(rows).toEqual([
+        {
+          id: 1,
+          destination: 'Active Ridge',
+          departureLocation: 'Edelweiss Hut',
+          routeDescription: 'Sentiero 1',
+          departureDate: '2026-12-04',
+          departureTime: '08:00',
+          returnDate: '2026-12-04',
+          returnTime: '14:00',
+          status: 'active',
+          completedAt: null,
+          passages: [{ name: 'P1' }],
+          hikerName: 'Sara Conti',
+          hikerPhone: '+39333555666',
+          emergencyContact: 'Luca Conti',
+        },
+      ]);
+      expect(warnSpy).toHaveBeenCalledTimes(2);
+
+      warnSpy.mockRestore();
     });
   });
 });

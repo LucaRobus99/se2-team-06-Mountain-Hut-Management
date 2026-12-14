@@ -496,6 +496,16 @@ describe('bookingService - White-Box Tests', () => {
         slot_id: 101,
         party_size: 2,
       });
+      slotDao.findById.mockResolvedValueOnce({
+        id: 101,
+        status: 'closed',
+        date: '2026-08-17',
+        start_time: '12:00',
+      });
+      await expect(
+        bookingService.updateBooking(mockHiker, 100, { partySize: 3 })
+      ).rejects.toMatchObject({ code: 'SLOT_NOT_AVAILABLE' });
+
       slotDao.findById
         .mockResolvedValueOnce({
           id: 101,
@@ -568,11 +578,14 @@ describe('bookingService - White-Box Tests', () => {
       await expect(bookingService.updateBooking(mockHiker, 100, null)).rejects.toThrow(
         ValidationError
       );
+      await expect(bookingService.updateBooking(mockHiker, 100, [])).rejects.toThrow(
+        ValidationError
+      );
       await expect(bookingService.updateBooking(mockHiker, 100, {})).rejects.toThrow(
         ValidationError
       );
       await expect(
-        bookingService.updateBooking(mockHiker, 100, { partySize: 2, extra: 1 })
+        bookingService.updateBooking(mockHiker, 100, { slotId: 'bad', partySize: 2, extra: 1 })
       ).rejects.toThrow(ValidationError);
       await expect(
         bookingService.updateBooking(mockHiker, 100, {
@@ -630,7 +643,90 @@ describe('bookingService - White-Box Tests', () => {
       expect(bookingDao.cancelIfConfirmed).toHaveBeenCalledWith('mock-tx', 100);
     });
 
+    it('should handle missing userDao or missing searchHikers method in staff methods', async () => {
+      const noUserDaoService = createBookingService({
+        db,
+        bookingDao,
+        slotDao,
+        userDao: null,
+        timeZone,
+        now: () => fixedNow,
+      });
+
+      await expect(noUserDaoService.searchHikers(mockStaff, 'Mario')).rejects.toMatchObject({
+        status: 500,
+        code: 'INTERNAL_ERROR',
+      });
+      await expect(
+        noUserDaoService.createStaffBooking(mockStaff, {
+          mode: 'guest',
+          slotId: 101,
+          partySize: 2,
+          contactName: 'Guest',
+        })
+      ).rejects.toMatchObject({
+        status: 500,
+        code: 'INTERNAL_ERROR',
+      });
+
+      const partialUserDaoService = createBookingService({
+        db,
+        bookingDao,
+        slotDao,
+        userDao: {},
+        timeZone,
+        now: () => fixedNow,
+      });
+      await expect(partialUserDaoService.searchHikers(mockStaff, 'Mario')).rejects.toMatchObject({
+        status: 500,
+        code: 'INTERNAL_ERROR',
+      });
+    });
+
+    it('should cover assertStaffUser and getStaffBookedSlotIds branches', async () => {
+      await expect(bookingService.searchHikers(null, 'Mario')).rejects.toThrow(UnauthorizedError);
+      await expect(bookingService.getStaffBookedSlotIds(null, 10)).rejects.toThrow(
+        UnauthorizedError
+      );
+      await expect(bookingService.getStaffBookedSlotIds(mockHiker, 10)).rejects.toMatchObject({
+        status: 403,
+        code: 'FORBIDDEN',
+      });
+      await expect(bookingService.getStaffBookedSlotIds(mockStaff, 'abc')).rejects.toThrow(
+        ValidationError
+      );
+
+      userDao.findById
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ id: 2, role: 'staff' })
+        .mockResolvedValueOnce({ id: 10, role: 'hiker' });
+      bookingDao.listByHiker.mockResolvedValueOnce([
+        { id: 1, status: 'confirmed', slot_id: 101 },
+        { id: 2, status: 'cancelled', slot_id: 102 },
+        { id: 3, status: 'confirmed', slot_id: 105 },
+      ]);
+
+      await expect(bookingService.getStaffBookedSlotIds(mockStaff, 99)).rejects.toMatchObject({
+        code: 'HIKER_NOT_FOUND',
+      });
+      await expect(bookingService.getStaffBookedSlotIds(mockStaff, 2)).rejects.toMatchObject({
+        code: 'HIKER_NOT_FOUND',
+      });
+
+      const ids = await bookingService.getStaffBookedSlotIds(mockStaff, 10);
+      expect(ids).toEqual(new Set(['101', '105']));
+    });
+
     it('should throw UnauthorizedError if createStaffBooking is called without user or non-staff', async () => {
+      await expect(
+        bookingService.createStaffBooking(null, {
+          mode: 'guest',
+          slotId: 101,
+          partySize: 2,
+          contactName: 'Guest',
+        })
+      ).rejects.toThrow(UnauthorizedError);
+
       await expect(
         bookingService.createStaffBooking(mockHiker, {
           mode: 'guest',
@@ -699,6 +795,52 @@ describe('bookingService - White-Box Tests', () => {
       });
       expect(existingRes.hikerId).toBe(22);
 
+      userDao.findByEmail.mockResolvedValueOnce({ id: 77 });
+      await expect(
+        bookingService.createStaffBooking(mockStaff, {
+          mode: 'newHiker',
+          slotId: 101,
+          partySize: 2,
+          name: 'Dup',
+          email: 'dup@hut.test',
+          phone: '+39333000222',
+        })
+      ).rejects.toMatchObject({ status: 409, code: 'EMAIL_ALREADY_REGISTERED' });
+
+      const uniqueErr = Object.assign(
+        new Error('duplicate key value violates unique constraint "users_email_key"'),
+        {
+          code: '23505',
+          constraint: 'users_email_key',
+          cause: { code: '23505', constraint: 'users_email_key' },
+        }
+      );
+      userDao.findByEmail.mockResolvedValueOnce(null);
+      userDao.createHiker.mockRejectedValueOnce(uniqueErr);
+      await expect(
+        bookingService.createStaffBooking(mockStaff, {
+          mode: 'newHiker',
+          slotId: 101,
+          partySize: 2,
+          name: 'DupRace',
+          email: 'duprace@hut.test',
+          phone: '+39333000222',
+        })
+      ).rejects.toMatchObject({ status: 409, code: 'EMAIL_ALREADY_REGISTERED' });
+
+      userDao.findByEmail.mockResolvedValueOnce(null);
+      userDao.createHiker.mockRejectedValueOnce(new Error('unexpected db failure'));
+      await expect(
+        bookingService.createStaffBooking(mockStaff, {
+          mode: 'newHiker',
+          slotId: 101,
+          partySize: 2,
+          name: 'ErrDb',
+          email: 'errdb@hut.test',
+          phone: '+39333000222',
+        })
+      ).rejects.toMatchObject({ status: 500, code: 'INTERNAL_ERROR' });
+
       userDao.findByEmail.mockResolvedValueOnce(null);
       userDao.createHiker.mockResolvedValueOnce({
         id: 33,
@@ -719,10 +861,8 @@ describe('bookingService - White-Box Tests', () => {
     });
 
     it('accepts a single-character query and rejects empty or over-long ones', async () => {
-      // Whitespace-only queries are still rejected.
       await expect(bookingService.searchHikers(mockStaff, ' ')).rejects.toThrow(ValidationError);
 
-      // A single character is now the minimum allowed.
       userDao.searchHikers.mockResolvedValueOnce([
         { id: 9, name: 'Ada', email: 'ada@hut.test', phone: null },
       ]);
@@ -732,7 +872,6 @@ describe('bookingService - White-Box Tests', () => {
       ]);
       expect(userDao.searchHikers).toHaveBeenCalledWith('a', 20);
 
-      // Over-long queries are rejected.
       await expect(bookingService.searchHikers(mockStaff, 'a'.repeat(105))).rejects.toThrow(
         ValidationError
       );

@@ -125,6 +125,99 @@ describe('hikeDao - Integration Tests', () => {
     expect(list.every((h) => h.hikerId === hikerAId)).toBe(true);
   });
 
+  it('throws TypeError in listActiveForStaff when nowLocal is missing or malformed', async () => {
+    await expect(dao.listActiveForStaff()).rejects.toThrow(TypeError);
+    await expect(dao.listActiveForStaff(null)).rejects.toThrow(TypeError);
+    await expect(dao.listActiveForStaff(new Date('2027-08-15T10:00:00Z'))).rejects.toThrow(TypeError);
+    await expect(dao.listActiveForStaff('2027-08-15')).rejects.toThrow(TypeError);
+    await expect(dao.listActiveForStaff('2027-08-15T10:00:00')).rejects.toThrow(TypeError);
+  });
+
+  it('lists active and overdue hikes for staff with hiker contact info ordered by expectedReturnAt ASC, id ASC', async () => {
+    await db.query(
+      `UPDATE users SET name = 'Mario Rossi', phone = '+39 333 1112222', emergency_contact = 'Anna +39 333 9998888' WHERE id = $1`,
+      [hikerAId]
+    );
+    await db.query(
+      `UPDATE users SET name = 'Luca Bianchi', phone = NULL, emergency_contact = NULL WHERE id = $1`,
+      [hikerBId]
+    );
+
+    // Overdue hike (expectedReturnAt < nowLocal) -> must be first
+    const overdue = await dao.createHike({
+      hikerId: hikerAId,
+      destination: 'Overdue Peak',
+      departureLocation: 'Pian della Mussa',
+      route: 'Alta Via',
+      passagePoints: ['Colle'],
+      departureAt: '2027-08-15T06:00',
+      expectedReturnAt: '2027-08-15T09:30',
+    });
+
+    // Active hike 1 (same expectedReturnAt as active2, lower id -> comes before active2)
+    const active1 = await dao.createHike({
+      hikerId: hikerBId,
+      destination: 'Active Peak 1',
+      route: 'Trail 1',
+      departureAt: '2027-08-15T08:00',
+      expectedReturnAt: '2027-08-15T14:00',
+    });
+
+    // Active hike 2 starting exactly at nowLocal (departureAt === nowLocal)
+    const active2 = await dao.createHike({
+      hikerId: hikerAId,
+      destination: 'Active Peak 2',
+      route: 'Trail 2',
+      departureAt: '2027-08-15T10:00',
+      expectedReturnAt: '2027-08-15T14:00',
+    });
+
+    // Future hike (departureAt > nowLocal) -> excluded
+    await dao.createHike({
+      hikerId: hikerAId,
+      destination: 'Future Peak',
+      route: 'Trail 3',
+      departureAt: '2027-08-15T10:01',
+      expectedReturnAt: '2027-08-15T16:00',
+    });
+
+    // Completed hike -> excluded
+    const completed = await dao.createHike({
+      hikerId: hikerAId,
+      destination: 'Completed Peak',
+      route: 'Trail 4',
+      departureAt: '2027-08-15T05:00',
+      expectedReturnAt: '2027-08-15T09:00',
+    });
+    await db.query(
+      `UPDATE hikes SET completed_at = '2027-08-15T08:45' WHERE id = $1`,
+      [completed.id]
+    );
+
+    const staffRows = await dao.listActiveForStaff('2027-08-15T10:00');
+    expect(staffRows.map((r) => r.id)).toEqual([overdue.id, active1.id, active2.id]);
+
+    expect(staffRows[0]).toMatchObject({
+      id: overdue.id,
+      destination: 'Overdue Peak',
+      hikerName: 'Mario Rossi',
+      hikerEmail: 'employee@hut.test',
+      hikerPhone: '+39 333 1112222',
+      emergencyContact: 'Anna +39 333 9998888',
+    });
+    expect(staffRows[0]).not.toHaveProperty('password_hash');
+    expect(staffRows[0]).not.toHaveProperty('passwordHash');
+
+    expect(staffRows[1]).toMatchObject({
+      id: active1.id,
+      destination: 'Active Peak 1',
+      hikerName: 'Luca Bianchi',
+      hikerEmail: 'hiker@hut.test',
+      hikerPhone: null,
+      emergencyContact: null,
+    });
+  });
+
   it('works inside an explicit db transaction', async () => {
     await db.transaction(async (tx) => {
       const created = await dao.createHike(tx, {
@@ -136,6 +229,9 @@ describe('hikeDao - Integration Tests', () => {
       });
       const found = await dao.findById(tx, created.id);
       expect(found?.destination).toBe('Tx Peak');
+
+      const staffActive = await dao.listActiveForStaff(tx, '2027-10-01T09:00');
+      expect(staffActive.some((h) => h.id === created.id)).toBe(true);
     });
 
     const list = await dao.listByHiker(hikerAId);

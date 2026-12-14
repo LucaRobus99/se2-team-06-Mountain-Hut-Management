@@ -1,21 +1,14 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import HikeConfirmationPage from '../../../src/pages/HikeConfirmationPage.jsx';
-import { getHike, completeHike } from '../../../src/api/hikes.js';
+import { completeHike, getHike } from '../../../src/api/hikes.js';
+import { HIKE_REFRESH_MS } from '../../../src/utils/hikeStatus.js';
 
 vi.mock('../../../src/api/hikes.js', () => ({
   getHike: vi.fn(),
   completeHike: vi.fn(),
-}));
-
-vi.mock('../../../src/components/SavedHikeSummary.jsx', () => ({
-  SavedHikeSummary: ({ hike }) => (
-    <div data-testid="saved-hike-summary">
-      Summary for {hike.destination} (#{hike.id})
-    </div>
-  ),
 }));
 
 describe('HikeConfirmationPage Component Tests', () => {
@@ -36,9 +29,17 @@ describe('HikeConfirmationPage Component Tests', () => {
     vi.clearAllMocks();
   });
 
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   function renderPage(hikeId = '42', registered = false) {
     return render(
-      <MemoryRouter initialEntries={[{ pathname: `/my-hikes/confirmation/${hikeId}`, state: { registered } }]}>
+      <MemoryRouter
+        initialEntries={[
+          { pathname: `/my-hikes/confirmation/${hikeId}`, state: { registered } },
+        ]}
+      >
         <Routes>
           <Route path="/my-hikes/confirmation/:hikeId" element={<HikeConfirmationPage />} />
         </Routes>
@@ -60,9 +61,6 @@ describe('HikeConfirmationPage Component Tests', () => {
     ).toBeInTheDocument();
     expect(screen.getByText(/edelweiss hut · hike #42/i)).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'Viso Mozzo' })).toBeInTheDocument();
-    expect(screen.getByTestId('saved-hike-summary')).toHaveTextContent(
-      'Summary for Viso Mozzo (#42)'
-    );
 
     expect(screen.getByRole('link', { name: /← back to my hikes/i })).toHaveAttribute(
       'href',
@@ -73,6 +71,38 @@ describe('HikeConfirmationPage Component Tests', () => {
       '/my-hikes/new'
     );
     expect(screen.getByRole('link', { name: /back to home/i })).toHaveAttribute('href', '/');
+  });
+
+  it('refreshes hike details on the periodic interval and keeps existing details on error', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    getHike
+      .mockResolvedValueOnce(sampleHike)
+      .mockResolvedValueOnce({ ...sampleHike, destination: 'Viso Mozzo Updated' })
+      .mockRejectedValueOnce(new Error('Background refresh failed'));
+
+    renderPage('42');
+
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { level: 2, name: 'Viso Mozzo' })).toBeInTheDocument()
+    );
+
+    await act(async () => {
+      vi.advanceTimersByTime(HIKE_REFRESH_MS);
+    });
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole('heading', { level: 2, name: 'Viso Mozzo Updated' })
+      ).toBeInTheDocument()
+    );
+
+    await act(async () => {
+      vi.advanceTimersByTime(HIKE_REFRESH_MS);
+    });
+
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Viso Mozzo Updated' })
+    ).toBeInTheDocument();
   });
 
   it('throws an error when returned hike id does not match route param', async () => {
@@ -115,9 +145,14 @@ describe('HikeConfirmationPage Component Tests', () => {
       await screen.findByRole('heading', { level: 1, name: /hike details/i })
     ).toBeInTheDocument();
   });
+
   it('shows the saved details without a registration success banner and can cancel a planned hike', async () => {
     getHike.mockResolvedValueOnce(sampleHike);
-    completeHike.mockResolvedValueOnce({ id: 42, status: 'cancelled', completedAt: '2026-12-04T12:00:00Z' });
+    completeHike.mockResolvedValueOnce({
+      id: 42,
+      status: 'cancelled',
+      completedAt: '2026-12-04T12:00:00Z',
+    });
     const user = userEvent.setup();
     renderPage();
     expect(await screen.findByRole('heading', { name: 'Hike details' })).toBeInTheDocument();

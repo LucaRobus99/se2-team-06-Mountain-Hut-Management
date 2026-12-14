@@ -173,6 +173,41 @@ describe('emailService - Black-Box Tests', () => {
       expect(mockCreateFn.mock.calls[0][0]).toBe('https://api.mailgun.net');
       expect(mockCreateFn.mock.calls[1][0]).toBe('https://api.eu.mailgun.net');
     });
+
+    it('should fall back from EU to US region and propagate error when both regions fail with 401/404', async () => {
+      const regionErr = Object.assign(new Error('Not Found'), { status: 404 });
+      mockCreateFn
+        .mockRejectedValueOnce(regionErr)
+        .mockResolvedValueOnce({ id: 'msg-us-ok' });
+
+      const euService = createEmailService({
+        apiKey: 'key-123',
+        domain: 'example.com',
+        url: 'https://api.eu.mailgun.net/',
+        retryDelaysMs: [0],
+      });
+
+      const res = await euService.sendBookingConfirmation('test@example.com', { name: 'Test' });
+      expect(res).toEqual({ id: 'msg-us-ok' });
+      expect(mockCreateFn.mock.calls[0][0]).toBe('https://api.eu.mailgun.net');
+      expect(mockCreateFn.mock.calls[1][0]).toBe('https://api.mailgun.net');
+
+      mockCreateFn.mockReset();
+      const authErr = Object.assign(new Error('Unauthorized'), { status: 401 });
+      mockCreateFn.mockRejectedValue(authErr);
+
+      const failingBothService = createEmailService({
+        apiKey: 'key-123',
+        domain: 'example.com',
+        url: 'https://api.mailgun.net',
+        retryDelaysMs: [0],
+      });
+
+      await expect(
+        failingBothService.sendBookingConfirmation('test@example.com', { name: 'Test' })
+      ).rejects.toThrow('Unauthorized');
+      expect(mockCreateFn).toHaveBeenCalledTimes(2);
+    });
   });
 
   describe('sendBookingEmail (All Kinds, Requirements & Errors)', () => {
@@ -223,6 +258,33 @@ describe('emailService - Black-Box Tests', () => {
       expect(vars.party_requirements.length).toBeLessThan(largeRequirements.length);
     });
 
+    it('should set party_requirements to null when payload still exceeds maxVariablesBytes after popping all items', async () => {
+      const strictService = createEmailService({
+        apiKey: 'key-123',
+        domain: 'example.com',
+        maxVariablesBytes: 30,
+      });
+
+      await strictService.sendBookingEmail('created', 'mario@example.com', {
+        name: 'Mario Rossi',
+        booking_id: 106,
+        party_requirements: [{ description: 'Allergy note', allergies: true }],
+      });
+
+      const vars = JSON.parse(mockCreateFn.mock.calls[0][2]['h:X-Mailgun-Variables']);
+      expect(vars.party_requirements_truncated).toBe(true);
+      expect(vars.party_requirements).toBeNull();
+    });
+
+    it('should handle non-object fields gracefully', async () => {
+      const service = createEmailService({ apiKey: 'key-123', domain: 'example.com' });
+
+      await service.sendBookingEmail('created', 'mario@example.com', null);
+      const vars = JSON.parse(mockCreateFn.mock.calls[0][2]['h:X-Mailgun-Variables']);
+      expect(vars.name).toBeNull();
+      expect(vars.booking_id).toBeNull();
+    });
+
     it('should throw an Error when an unknown booking email kind is requested', async () => {
       const service = createEmailService({ apiKey: 'key-123', domain: 'example.com' });
 
@@ -242,6 +304,7 @@ describe('emailService - Black-Box Tests', () => {
       });
 
       expect(result).toEqual({ skipped: true });
+      await expect(service.sendPasswordReset()).resolves.toEqual({ skipped: true });
     });
 
     it('should successfully send password reset email and propagate errors on failure', async () => {
@@ -304,7 +367,7 @@ describe('emailService - Black-Box Tests', () => {
       expect(status.templates.every((t) => t.ok && t.active === 'v1')).toBe(true);
     });
 
-    it('should mark template as not ok when no active version exists or region returns 404', async () => {
+    it('should mark template as not ok when no active version exists, JSON is invalid, or region returns 404', async () => {
       vi.stubGlobal(
         'fetch',
         vi
@@ -313,6 +376,13 @@ describe('emailService - Black-Box Tests', () => {
             ok: true,
             status: 200,
             json: async () => ({ template: { versions: [{ tag: 'v1', active: false }] } }),
+          })
+          .mockResolvedValueOnce({
+            ok: false,
+            status: 500,
+            json: async () => {
+              throw new Error('invalid json');
+            },
           })
           .mockResolvedValue({
             ok: false,
@@ -326,13 +396,37 @@ describe('emailService - Black-Box Tests', () => {
         domain: 'hut.test',
         template: 't1',
         updatedTemplate: 't2',
-        cancelledTemplate: 't2',
-        resetTemplate: 't2',
+        cancelledTemplate: 't3',
+        resetTemplate: 't3',
       });
 
       const status = await service.verifyTemplates();
       expect(status.templates[0]).toMatchObject({ name: 't1', ok: false, active: null, status: 200 });
-      expect(status.templates[1]).toMatchObject({ name: 't2', ok: false, active: null, status: 404 });
+      expect(status.templates[1]).toMatchObject({ name: 't2', ok: false, active: null, status: 500 });
+      expect(status.templates[2]).toMatchObject({ name: 't3', ok: false, active: null, status: 404 });
+    });
+
+    it('should record error details when fetch throws during verifyTemplates', async () => {
+      vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Network down')));
+
+      const service = createEmailService({
+        apiKey: 'key-123',
+        domain: 'hut.test',
+        template: 't1',
+        updatedTemplate: 't1',
+        cancelledTemplate: 't1',
+        resetTemplate: 't1',
+      });
+
+      const status = await service.verifyTemplates();
+      expect(status.enabled).toBe(true);
+      expect(status.templates[0]).toMatchObject({
+        name: 't1',
+        ok: false,
+        active: null,
+        status: null,
+        error: 'Network down',
+      });
     });
   });
 
