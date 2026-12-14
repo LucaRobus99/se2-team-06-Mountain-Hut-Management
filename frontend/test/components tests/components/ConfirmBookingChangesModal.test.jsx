@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import ConfirmBookingChangesModal from '../../../src/components/ConfirmBookingChangesModal.jsx';
 
@@ -35,16 +35,46 @@ const baseNext = {
 describe('ConfirmBookingChangesModal', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      configurable: true,
+      value: vi.fn().mockImplementation((query) => ({
+        matches: false,
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('renders nothing when booking or next is missing', () => {
     const { container: c1 } = render(
-      <ConfirmBookingChangesModal show={true} booking={null} next={baseNext} onCancel={vi.fn()} onConfirm={vi.fn()} />
+      <ConfirmBookingChangesModal
+        show={true}
+        booking={null}
+        next={baseNext}
+        onCancel={vi.fn()}
+        onConfirm={vi.fn()}
+      />
     );
     expect(c1.firstChild).toBeNull();
 
     const { container: c2 } = render(
-      <ConfirmBookingChangesModal show={true} booking={baseBooking} next={null} onCancel={vi.fn()} onConfirm={vi.fn()} />
+      <ConfirmBookingChangesModal
+        show={true}
+        booking={baseBooking}
+        next={null}
+        onCancel={vi.fn()}
+        onConfirm={vi.fn()}
+      />
     );
     expect(c2.firstChild).toBeNull();
   });
@@ -140,7 +170,8 @@ describe('ConfirmBookingChangesModal', () => {
     expect(screen.getByText('You will be seated across multiple tables.')).toBeInTheDocument();
   });
 
-  it('invokes onCancel and onConfirm when buttons are clicked', async () => {
+  it('invokes onCancel and onConfirm when buttons or Escape are used when not busy', async () => {
+    const user = userEvent.setup();
     const onCancel = vi.fn();
     const onConfirm = vi.fn();
 
@@ -154,20 +185,26 @@ describe('ConfirmBookingChangesModal', () => {
       />
     );
 
-    await userEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
-    expect(onCancel).toHaveBeenCalledTimes(1);
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(onCancel).toHaveBeenCalledTimes(1));
 
-    await userEvent.click(screen.getByRole('button', { name: 'Confirm changes' }));
+    await user.click(screen.getByRole('button', { name: 'Keep editing' }));
+    expect(onCancel).toHaveBeenCalledTimes(2);
+
+    await user.click(screen.getByRole('button', { name: 'Confirm changes' }));
     expect(onConfirm).toHaveBeenCalledTimes(1);
   });
 
-  it('disables actions, shows Saving… label, and hides header close button when busy is true', () => {
+  it('disables actions, shows Saving… label, hides close button, and blocks onHide when busy is true', async () => {
+    const user = userEvent.setup();
+    const onCancel = vi.fn();
+
     render(
       <ConfirmBookingChangesModal
         show={true}
         booking={baseBooking}
         next={baseNext}
-        onCancel={vi.fn()}
+        onCancel={onCancel}
         onConfirm={vi.fn()}
         busy={true}
       />
@@ -176,5 +213,8 @@ describe('ConfirmBookingChangesModal', () => {
     expect(screen.getByRole('button', { name: 'Keep editing' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled();
     expect(screen.queryByRole('button', { name: /close/i })).not.toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+    expect(onCancel).not.toHaveBeenCalled();
   });
 });

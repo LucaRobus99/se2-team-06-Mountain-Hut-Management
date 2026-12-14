@@ -1,6 +1,7 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { createHikeService } from '../../../../src/services/hikeService.js';
 import {
+  ConflictError,
   NotFoundError,
   UnauthorizedError,
   ValidationError,
@@ -62,6 +63,11 @@ function createFakeHikeEnv(currentIso = '2026-12-04T09:00:00.000Z') {
         .filter((h) => h.hikerId === hikerId)
         .sort((a, b) => b.departureAt.localeCompare(a.departureAt) || b.id - a.id);
     },
+    async listActiveForStaff(nowLocal) {
+      return [...hikes.values()].filter(
+        (h) => h.completedAt === null && h.departureAt <= nowLocal
+      );
+    },
   };
 
   const predefinedHikeDao = {
@@ -82,7 +88,7 @@ function createFakeHikeEnv(currentIso = '2026-12-04T09:00:00.000Z') {
     now: () => new Date(currentIso),
   });
 
-  return { service, hikes };
+  return { service, hikes, hikeDao };
 }
 
 function makeHikePayload(overrides = {}) {
@@ -105,16 +111,21 @@ function makeHikePayload(overrides = {}) {
 describe('hikeService - Black-Box Tests', () => {
   const hikerA = { id: 10, role: 'hiker' };
   const hikerB = { id: 20, role: 'hiker' };
+  const staffUser = { id: 1, role: 'staff' };
   let service;
+  let hikes;
+  let hikeDao;
 
   beforeEach(() => {
-    ({ service } = createFakeHikeEnv());
+    ({ service, hikes, hikeDao } = createFakeHikeEnv());
   });
 
   it('requires an authenticated user across hike operations', async () => {
     await expect(service.registerHike(null, {})).rejects.toBeInstanceOf(UnauthorizedError);
     await expect(service.listMyHikes(undefined)).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
     await expect(service.getHike({}, 1)).rejects.toBeInstanceOf(UnauthorizedError);
+    await expect(service.completeHike(null, 1)).rejects.toBeInstanceOf(UnauthorizedError);
+    await expect(service.listActiveForStaff(null)).rejects.toBeInstanceOf(UnauthorizedError);
   });
 
   it('uses the hut as departure when the client omits the location', async () => {
@@ -123,6 +134,33 @@ describe('hikeService - Black-Box Tests', () => {
     const saved = await service.registerHike(hikerA, payload);
     expect(saved.departureLocation).toBe('Edelweiss Hut');
     await expect(service.getHike(hikerA, saved.id)).resolves.toMatchObject({ departureLocation: 'Edelweiss Hut' });
+  });
+
+  it('normalizes null departureLocation and omits unreadable status while logging warning', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    hikes.set(50, {
+      id: 50,
+      hikerId: hikerA.id,
+      destination: 'Corrupted Clock Peak',
+      departureLocation: null,
+      routeDescription: 'Sentiero 999',
+      passagePoints: [],
+      departureAt: 'not-a-timestamp',
+      expectedReturnAt: 'also-invalid',
+      completedAt: null,
+    });
+
+    const item = await service.getHike(hikerA, 50);
+    expect(item.departureLocation).toBeNull();
+    expect(item.status).toBeUndefined();
+    expect('status' in item).toBe(true);
+    expect(JSON.stringify(item)).not.toContain('"status"');
+    expect(warnSpy).toHaveBeenCalledWith(
+      expect.stringContaining('[hikeStatus] hike #50:'),
+      expect.objectContaining({ departureAt: 'not-a-timestamp' })
+    );
+
+    warnSpy.mockRestore();
   });
 
   it('registers a planned hike, formats response fields, and lists hikes newest first', async () => {
@@ -247,7 +285,7 @@ describe('hikeService - Black-Box Tests', () => {
     ]);
   });
 
-  it('cancels an open hike once (MH-22) and returns the same state on a repeat call', async () => {
+  it('cancels an open hike once (MH-22), returns same state on repeat, and rejects unclosed guard mismatch', async () => {
     const saved = await service.registerHike(hikerA, makeHikePayload());
 
     const first = await service.completeHike(hikerA, String(saved.id));
@@ -256,6 +294,21 @@ describe('hikeService - Black-Box Tests', () => {
     const again = await service.completeHike(hikerA, String(saved.id));
     expect(again).toEqual(first);
     await expect(service.getHike(hikerA, saved.id)).resolves.toMatchObject({ completedAt: '2026-12-04T10:00' });
+
+    await expect(service.completeHike(hikerA, 'invalid-id')).rejects.toBeInstanceOf(ValidationError);
+
+    const openHike = await service.registerHike(
+      hikerA,
+      makeHikePayload({
+        destination: 'Guard Test Peak',
+        departureAt: '2027-10-01T08:00',
+        expectedReturnAt: '2027-10-01T12:00',
+        departureDate: '2027-10-01',
+        returnDate: '2027-10-01',
+      })
+    );
+    hikeDao.completeOwnedHike = async () => null;
+    await expect(service.completeHike(hikerA, openHike.id)).rejects.toBeInstanceOf(ConflictError);
   });
 
   it('never closes another hiker\'s hike and reads it as not found', async () => {
@@ -263,5 +316,53 @@ describe('hikeService - Black-Box Tests', () => {
 
     await expect(service.completeHike(hikerB, String(saved.id))).rejects.toBeInstanceOf(NotFoundError);
     await expect(service.getHike(hikerA, saved.id)).resolves.toMatchObject({ status: 'planned', completedAt: null });
+  });
+
+  it('lists active/overdue hikes on the trail for staff and skips unreadable or non-on-trail rows', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    hikes.set(1, {
+      id: 1,
+      hikerId: hikerA.id,
+      destination: 'Cima attiva',
+      departureLocation: 'Edelweiss Hut',
+      routeDescription: 'Sentiero 101',
+      passagePoints: ['Passo Nord'],
+      departureAt: '2026-12-04T07:00',
+      expectedReturnAt: '2026-12-04T15:00',
+      completedAt: null,
+      hikerName: 'Mario Rossi',
+      hikerPhone: '+393331234567',
+      emergencyContact: 'Anna Rossi (+393339876543)',
+    });
+    hikes.set(2, {
+      id: 2,
+      hikerId: hikerB.id,
+      destination: 'Riga illeggibile',
+      departureLocation: null,
+      routeDescription: 'Sentiero 102',
+      passagePoints: [],
+      departureAt: '2026-12-04T06:00',
+      expectedReturnAt: 'bad-end',
+      completedAt: null,
+      hikerName: 'Luigi Verdi',
+    });
+
+    const list = await service.listActiveForStaff(staffUser);
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({
+      id: 1,
+      destination: 'Cima attiva',
+      status: 'active',
+      hikerName: 'Mario Rossi',
+      hikerPhone: '+393331234567',
+      emergencyContact: 'Anna Rossi (+393339876543)',
+    });
+    expect(warnSpy).toHaveBeenCalledWith(
+      expect.stringContaining('[activeHikes] hike #2:'),
+      expect.objectContaining({ departureAt: '2026-12-04T06:00', expectedReturnAt: 'bad-end' })
+    );
+
+    warnSpy.mockRestore();
   });
 });

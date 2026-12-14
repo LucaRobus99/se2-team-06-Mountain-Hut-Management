@@ -42,7 +42,7 @@ vi.mock('../../../src/components/StaffMenuEditor.jsx', () => ({
       >
         Save Equivalent Content
       </button>
-      <button type="button" onClick={onCancel}>
+      <button type="button" onClick={() => onCancel()}>
         Cancel Editor
       </button>
     </div>
@@ -107,9 +107,11 @@ describe('SlotMenuAssignments & SlotMenuSummary - Component Tests', () => {
       const user = userEvent.setup();
       const onClose = vi.fn();
       menusApi.listMenus.mockResolvedValue(sampleLibrary);
-      menusApi.listSlotMenus.mockResolvedValue({ meal: 'lunch', editable: true, menus: [
-        { id: 55, sourceMenuId: 1, name: 'Alpine Stew', content: '<p>Stew</p>' },
-      ] });
+      menusApi.listSlotMenus.mockResolvedValue({
+        meal: 'lunch',
+        editable: true,
+        menus: [{ id: 55, sourceMenuId: 1, name: 'Alpine Stew', content: '<p>Stew</p>' }],
+      });
       render(<SlotMenuAssignments slot={sampleSlot} managementDrawer onClose={onClose} />);
       expect(await screen.findByText('Alpine Stew')).toBeInTheDocument();
       expect(screen.getByRole('dialog', { name: 'Manage slot menu' })).toBeInTheDocument();
@@ -126,7 +128,7 @@ describe('SlotMenuAssignments & SlotMenuSummary - Component Tests', () => {
       expect(screen.getByRole('dialog', { name: 'Manage slot menu' })).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: 'Browse available menus' }));
       expect(screen.getByLabelText('Search compatible menus')).toBeInTheDocument();
-      expect(screen.getAllByRole('button', { name: '+ Add' }).every(button => button.disabled)).toBe(true);
+      expect(screen.getAllByRole('button', { name: '+ Add' }).every((button) => button.disabled)).toBe(true);
       await user.click(screen.getByRole('button', { name: 'Close Drawer' }));
       expect(onClose).toHaveBeenCalledTimes(1);
       expect(menusApi.updateSlotMenu).not.toHaveBeenCalled();
@@ -165,7 +167,15 @@ describe('SlotMenuAssignments & SlotMenuSummary - Component Tests', () => {
         .mockResolvedValueOnce({
           meal: 'lunch',
           editable: true,
-          menus: [{ id: 101, sourceMenuId: 2, name: 'Cheese Fondue', content: '<p>Fondue</p>', variant: false }],
+          menus: [
+            {
+              id: 101,
+              sourceMenuId: 2,
+              name: 'Cheese Fondue',
+              content: '<p>Fondue</p>',
+              variant: false,
+            },
+          ],
         });
       menusApi.addSlotMenu.mockResolvedValueOnce({ id: 101 });
 
@@ -200,6 +210,26 @@ describe('SlotMenuAssignments & SlotMenuSummary - Component Tests', () => {
       expect(screen.queryByText('1 menu assigned successfully.')).not.toBeInTheDocument();
     });
 
+    it('handles refresh error when listSlotMenus fails after a mutation error', async () => {
+      const user = userEvent.setup();
+      menusApi.listMenus.mockResolvedValue(sampleLibrary);
+      menusApi.listSlotMenus
+        .mockResolvedValueOnce({ meal: 'lunch', editable: true, menus: [] })
+        .mockRejectedValueOnce(new Error('Refresh failed'));
+      menusApi.addSlotMenu.mockRejectedValueOnce(new Error('Save failed'));
+
+      render(<SlotMenuAssignments slot={sampleSlot} />);
+      await screen.findByText('Alpine Stew');
+      await user.click(
+        within(screen.getByText('Alpine Stew').closest('.staff-choice-card')).getByRole('button', {
+          name: '+ Add',
+        })
+      );
+      await user.click(screen.getByRole('button', { name: 'Assign 1 menu' }));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(/Refresh failed/i);
+    });
+
     it('allows only one pending menu and retains the selection if saving fails', async () => {
       const user = userEvent.setup();
       menusApi.listMenus.mockResolvedValue(sampleLibrary);
@@ -207,8 +237,16 @@ describe('SlotMenuAssignments & SlotMenuSummary - Component Tests', () => {
       menusApi.addSlotMenu.mockRejectedValueOnce(new Error('Server boom'));
       render(<SlotMenuAssignments slot={sampleSlot} />);
       await screen.findByText('Alpine Stew');
-      await user.click(within(screen.getByText('Alpine Stew').closest('.staff-choice-card')).getByRole('button', { name: '+ Add' }));
-      expect(within(screen.getByText('Cheese Fondue').closest('.staff-choice-card')).getByRole('button', { name: '+ Add' })).toBeDisabled();
+      await user.click(
+        within(screen.getByText('Alpine Stew').closest('.staff-choice-card')).getByRole('button', {
+          name: '+ Add',
+        })
+      );
+      expect(
+        within(screen.getByText('Cheese Fondue').closest('.staff-choice-card')).getByRole('button', {
+          name: '+ Add',
+        })
+      ).toBeDisabled();
       expect(screen.getByRole('button', { name: '+ Create menu' })).toBeDisabled();
       await user.click(screen.getByRole('button', { name: 'Assign 1 menu' }));
       expect(await screen.findByRole('alert')).toHaveTextContent('Server boom');
@@ -219,11 +257,21 @@ describe('SlotMenuAssignments & SlotMenuSummary - Component Tests', () => {
     it('rechecks the slot before adding and refuses a newly occupied service', async () => {
       const user = userEvent.setup();
       menusApi.listMenus.mockResolvedValue(sampleLibrary);
-      const occupied = { meal: 'lunch', editable: true, menus: [{ id: 99, name: 'Existing menu', content: '<p>Soup</p>' }] };
-      menusApi.listSlotMenus.mockResolvedValueOnce({ meal: 'lunch', editable: true, menus: [] }).mockResolvedValue(occupied);
+      const occupied = {
+        meal: 'lunch',
+        editable: true,
+        menus: [{ id: 99, name: 'Existing menu', content: '<p>Soup</p>' }],
+      };
+      menusApi.listSlotMenus
+        .mockResolvedValueOnce({ meal: 'lunch', editable: true, menus: [] })
+        .mockResolvedValue(occupied);
       render(<SlotMenuAssignments slot={sampleSlot} />);
       await screen.findByText('Alpine Stew');
-      await user.click(within(screen.getByText('Alpine Stew').closest('.staff-choice-card')).getByRole('button', { name: '+ Add' }));
+      await user.click(
+        within(screen.getByText('Alpine Stew').closest('.staff-choice-card')).getByRole('button', {
+          name: '+ Add',
+        })
+      );
       await user.click(screen.getByRole('button', { name: 'Assign 1 menu' }));
       expect(await screen.findByRole('alert')).toHaveTextContent(/no longer available/i);
       expect(menusApi.addSlotMenu).not.toHaveBeenCalled();
@@ -233,15 +281,19 @@ describe('SlotMenuAssignments & SlotMenuSummary - Component Tests', () => {
 
     it('keeps legacy multi-menu services visible and blocks additional assignments', async () => {
       menusApi.listMenus.mockResolvedValue(sampleLibrary);
-      menusApi.listSlotMenus.mockResolvedValue({ meal: 'lunch', editable: true, menus: [
-        { id: 51, name: 'Legacy one', content: '<p>Soup</p>' },
-        { id: 52, name: 'Legacy two', content: '<p>Stew</p>' },
-      ] });
+      menusApi.listSlotMenus.mockResolvedValue({
+        meal: 'lunch',
+        editable: true,
+        menus: [
+          { id: 51, name: 'Legacy one', content: '<p>Soup</p>' },
+          { id: 52, name: 'Legacy two', content: '<p>Stew</p>' },
+        ],
+      });
       render(<SlotMenuAssignments slot={sampleSlot} />);
       expect(await screen.findByText('Legacy one')).toBeInTheDocument();
       expect(screen.getByText('Legacy two')).toBeInTheDocument();
       expect(screen.getByRole('alert')).toHaveTextContent(/multiple previously assigned menus/i);
-      expect(screen.getAllByRole('button', { name: '+ Add' }).every(button => button.disabled)).toBe(true);
+      expect(screen.getAllByRole('button', { name: '+ Add' }).every((button) => button.disabled)).toBe(true);
       expect(screen.getAllByRole('button', { name: 'Remove' })).toHaveLength(2);
       expect(menusApi.deleteSlotMenu).not.toHaveBeenCalled();
     });
@@ -256,12 +308,28 @@ describe('SlotMenuAssignments & SlotMenuSummary - Component Tests', () => {
         .mockResolvedValueOnce({
           meal: 'lunch',
           editable: true,
-          menus: [{ id: 55, sourceMenuId: 1, name: 'Alpine Stew', content: '<p>**Same text**</p>', variant: true }],
+          menus: [
+            {
+              id: 55,
+              sourceMenuId: 1,
+              name: 'Alpine Stew',
+              content: '<p>**Same text**</p>',
+              variant: true,
+            },
+          ],
         })
         .mockResolvedValueOnce({
           meal: 'lunch',
           editable: true,
-          menus: [{ id: 55, sourceMenuId: 1, name: 'Alpine Stew', content: '<p>**Same text**</p>', variant: true }],
+          menus: [
+            {
+              id: 55,
+              sourceMenuId: 1,
+              name: 'Alpine Stew',
+              content: '<p>**Same text**</p>',
+              variant: true,
+            },
+          ],
         })
         .mockResolvedValueOnce({
           meal: 'lunch',
@@ -324,24 +392,20 @@ describe('SlotMenuAssignments & SlotMenuSummary - Component Tests', () => {
       render(<SlotMenuAssignments slot={sampleSlot} onClose={onClose} />);
       await screen.findByText('Alpine Stew');
 
-      // Leave immediately when no pending changes exist
       await user.click(screen.getByRole('button', { name: '← Back to schedule' }));
       expect(onClose).toHaveBeenCalledTimes(1);
 
-      // Preview a library menu
       const stewCard = screen.getByText('Alpine Stew').closest('.staff-choice-card');
       await user.click(within(stewCard).getByRole('button', { name: /View menu/i }));
       expect(screen.getByText('Preview:Alpine Stew')).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: 'Close Preview' }));
       expect(screen.queryByText('Preview:Alpine Stew')).not.toBeInTheDocument();
 
-      // Add template menu, customize it so it shows "Customized", then remove it
       await user.click(within(stewCard).getByRole('button', { name: '+ Add' }));
       await user.click(screen.getByRole('button', { name: 'Customize' }));
       await user.click(screen.getByRole('button', { name: 'Save Editor' }));
       expect(screen.getByText('Customized for this slot')).toBeInTheDocument();
 
-      // A second menu is blocked; remove the pending one before creating another.
       expect(screen.getByRole('button', { name: '+ Create menu' })).toBeDisabled();
       await user.click(screen.getByRole('button', { name: 'Remove' }));
       await user.click(screen.getByRole('button', { name: '+ Create menu' }));
@@ -391,7 +455,9 @@ describe('SlotMenuAssignments & SlotMenuSummary - Component Tests', () => {
       await screen.findByText('Alpine Stew');
 
       await user.click(
-        within(screen.getByText('Alpine Stew').closest('.staff-choice-card')).getByRole('button', { name: '+ Add' })
+        within(screen.getByText('Alpine Stew').closest('.staff-choice-card')).getByRole('button', {
+          name: '+ Add',
+        })
       );
       await user.click(screen.getByRole('button', { name: '← Back to schedule' }));
 
@@ -436,7 +502,9 @@ describe('SlotMenuAssignments & SlotMenuSummary - Component Tests', () => {
       );
 
       expect(menusApi.listSlotMenus).not.toHaveBeenCalled();
-      expect(await screen.findByText('Slot created and saved. You can add one menu now or later.')).toBeInTheDocument();
+      expect(
+        await screen.findByText('Slot created and saved. You can add one menu now or later.')
+      ).toBeInTheDocument();
 
       await user.click(screen.getByRole('button', { name: 'Review without menus →' }));
       expect(onReview).toHaveBeenCalledTimes(1);
@@ -470,23 +538,36 @@ describe('SlotMenuAssignments & SlotMenuSummary - Component Tests', () => {
       expect(actionBtn).toBeEnabled();
       await user.click(actionBtn);
       expect(onOpen).toHaveBeenCalledWith(sampleSlot);
-      expect(screen.queryByRole('button', { name: /Edit Polenta|Remove Salad/ })).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: /Edit Polenta|Remove Salad/ })
+      ).not.toBeInTheDocument();
       expect(onOpen).toHaveBeenCalledTimes(1);
     });
 
-    it('renders read-only label when editable is false and shows error message on failure', async () => {
-      menusApi.listSlotMenus.mockResolvedValueOnce({
-        editable: false,
-        menus: [],
-      });
+    it('renders read-only label when editable is false and shows error message with retry on failure', async () => {
+      const user = userEvent.setup();
+      menusApi.listSlotMenus
+        .mockResolvedValueOnce({
+          editable: false,
+          menus: [],
+        })
+        .mockRejectedValueOnce(new Error('Failed summary'))
+        .mockResolvedValueOnce({
+          editable: true,
+          menus: [],
+        });
 
-      const { rerender } = render(<SlotMenuSummary slot={sampleSlot} onOpen={vi.fn()} revision={1} />);
+      const { rerender } = render(
+        <SlotMenuSummary slot={sampleSlot} onOpen={vi.fn()} revision={1} />
+      );
       expect(await screen.findByText('No menu yet')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'View menus · Read only' })).toBeInTheDocument();
 
-      menusApi.listSlotMenus.mockRejectedValueOnce(new Error('Failed summary'));
       rerender(<SlotMenuSummary slot={sampleSlot} onOpen={vi.fn()} revision={2} />);
       expect(await screen.findByText('Failed summary')).toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: 'Retry menus' }));
+      expect(await screen.findByText('No menu yet')).toBeInTheDocument();
     });
   });
 });

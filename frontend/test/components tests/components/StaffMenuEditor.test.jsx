@@ -51,9 +51,10 @@ describe('StaffMenuEditor - Component Tests', () => {
 
   it('validates empty fields before submit and creates a new menu via confirm modal', async () => {
     const user = userEvent.setup();
+    const onBusyChange = vi.fn();
     menusApi.createMenu.mockResolvedValueOnce({ id: 1, name: 'Mountain Lunch' });
 
-    render(<StaffMenuEditor />);
+    render(<StaffMenuEditor onBusyChange={onBusyChange} />);
 
     expect(screen.getByRole('button', { name: /save menu/i })).toBeDisabled();
     expect(
@@ -86,6 +87,41 @@ describe('StaffMenuEditor - Component Tests', () => {
     expect(screen.getByLabelText('Menu name')).toHaveValue('');
     expect(screen.getByLabelText('Meal')).toHaveValue('');
     expect(screen.getByLabelText('Menu content')).toHaveValue('');
+    expect(onBusyChange).toHaveBeenCalledWith(true);
+    expect(onBusyChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it('shows save error message and details when creating a menu fails', async () => {
+    const user = userEvent.setup();
+    menusApi.createMenu.mockRejectedValueOnce({
+      message: 'Failed to create menu.',
+      details: [{ message: 'Name is too short' }, { message: '' }],
+    });
+
+    render(<StaffMenuEditor />);
+
+    await user.type(screen.getByLabelText('Menu name'), 'A');
+    await user.selectOptions(screen.getByLabelText('Meal'), 'lunch');
+    await user.type(screen.getByLabelText('Menu content'), '- Soup');
+    await user.click(screen.getByRole('button', { name: /save menu/i }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirm' }));
+
+    expect(await screen.findByText('Failed to create menu. Name is too short')).toBeInTheDocument();
+  });
+
+  it('handles library load error and retries cleanly', async () => {
+    const user = userEvent.setup();
+    menusApi.listMenus
+      .mockRejectedValueOnce(new Error('Library offline'))
+      .mockResolvedValueOnce([]);
+
+    render(<StaffMenuEditor />);
+
+    expect(await screen.findByText(/Library offline/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /save menu/i })).toBeDisabled();
+
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(menusApi.listMenus).toHaveBeenCalledTimes(2));
   });
 
   it('pre-populates initial menu data and updates existing menu without meal field', async () => {
@@ -130,7 +166,9 @@ describe('StaffMenuEditor - Component Tests', () => {
     await user.selectOptions(screen.getByLabelText('Meal'), 'dinner');
     await user.type(screen.getByLabelText('Menu content'), 'Soup');
     expect(screen.getByRole('button', { name: /save menu/i })).toBeDisabled();
-    expect(await screen.findByText(/A reusable menu with this name already exists/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/A reusable menu with this name already exists/)
+    ).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(menusApi.createMenu).not.toHaveBeenCalled();
   });
@@ -139,7 +177,15 @@ describe('StaffMenuEditor - Component Tests', () => {
     const user = userEvent.setup();
     const onSave = vi.fn();
     const onCancel = vi.fn();
-    render(<StaffMenuEditor initial={{id:1,name:'Hut dinner',meal:'dinner',content:'Soup'}} fixedMeal="dinner" slotScoped onSave={onSave} onCancel={onCancel}/>);
+    render(
+      <StaffMenuEditor
+        initial={{ id: 1, name: 'Hut dinner', meal: 'dinner', content: 'Soup' }}
+        fixedMeal="dinner"
+        slotScoped
+        onSave={onSave}
+        onCancel={onCancel}
+      />
+    );
     await user.click(screen.getByLabelText(/Also save as a reusable menu/i));
     await user.click(screen.getByRole('button', { name: /save changes/i }));
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
@@ -171,6 +217,7 @@ describe('StaffMenuEditor - Component Tests', () => {
     expect(screen.getByText('How to write your menu')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: '+ Insert example' }));
+    expect(textarea.value).toContain('  - **Soup**');
     expect(textarea.value).toContain('**STARTERS**');
     expect(textarea.value).toContain('Apple strudel — €6.00');
 

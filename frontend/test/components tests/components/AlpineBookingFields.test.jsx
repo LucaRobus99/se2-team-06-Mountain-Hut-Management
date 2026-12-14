@@ -8,6 +8,16 @@ import {
 } from '../../../src/components/AlpineBookingFields.jsx';
 
 describe('AlpineBookingFields Component Tests', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-15T10:00:00Z'));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
   describe('AlpineDatePicker', () => {
     it('should render the date picker with formatted date value correctly', () => {
       render(<AlpineDatePicker id="date-picker" value="2026-11-15" onChange={() => {}} />);
@@ -15,12 +25,27 @@ describe('AlpineBookingFields Component Tests', () => {
       const trigger = screen.getByRole('button', { name: /date:/i });
       expect(trigger).toBeInTheDocument();
       expect(screen.getByText('Sun, 15 Nov 2026')).toBeInTheDocument();
+      expect(screen.getByText('15 Nov 2026')).toBeInTheDocument();
+      expect(screen.getByText('15 Nov')).toBeInTheDocument();
     });
 
-    it('should render placeholder text when value is empty or invalid', () => {
+    it('should render placeholder text when value is empty or an impossible calendar date', () => {
+      const { rerender } = render(
+        <AlpineDatePicker id="date-picker" value="" onChange={() => {}} />
+      );
+      expect(screen.getAllByText('Choose a date').length).toBeGreaterThan(0);
+
+      rerender(<AlpineDatePicker id="date-picker" value="2026-02-30" onChange={() => {}} />);
+      expect(screen.getAllByText('Choose a date').length).toBeGreaterThan(0);
+    });
+
+    it('should default to current date on toggle when value and minDate are absent', async () => {
+      const user = userEvent.setup();
       render(<AlpineDatePicker id="date-picker" value="" onChange={() => {}} />);
 
-      expect(screen.getAllByText('Choose a date').length).toBeGreaterThan(0);
+      await user.click(screen.getByRole('button', { name: /date:/i }));
+      expect(screen.getByRole('dialog', { name: /choose a date/i })).toBeInTheDocument();
+      expect(screen.getByText('November 2026')).toBeInTheDocument();
     });
 
     it('should open the calendar popup when clicked and allow selecting a date', async () => {
@@ -210,6 +235,19 @@ describe('AlpineBookingFields Component Tests', () => {
       await user.click(dinnerOption);
 
       expect(handleChange).toHaveBeenCalledWith('dinner');
+    });
+
+    it('should ignore unrelated keys on trigger and open on ArrowUp focusing selected option', async () => {
+      render(<AlpineMealSelect id="meal-select" value="aperitivo" onChange={() => {}} />);
+
+      const trigger = screen.getByRole('button', { name: /meal:/i });
+      fireEvent.keyDown(trigger, { key: 'Enter' });
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+
+      fireEvent.keyDown(trigger, { key: 'ArrowUp' });
+      const options = screen.getAllByRole('option');
+      expect(options).toHaveLength(MEAL_OPTIONS.length);
+      await waitFor(() => expect(options[2]).toHaveFocus());
     });
 
     it('should open listbox on ArrowDown/ArrowUp and navigate options with arrow, Home, and End keys', async () => {

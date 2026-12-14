@@ -76,6 +76,16 @@ describe('predefined hike drafts', () => {
     expect(selected.passages).toEqual([]);
     expect(switchItinerary(selected, 1, empty, drafts)).toBe(selected);
   });
+
+  it('handles sparse catalogue items with missing destination, description, or passages', () => {
+    const drafts = new Map();
+    const sparse = { id: 7 };
+    const selected = switchItinerary(emptyHike(), null, sparse, drafts);
+    expect(selected.destination).toBe('');
+    expect(selected.routeDescription).toBe('');
+    expect(selected.passages).toEqual([]);
+    expect(itineraryChanged(emptyHike(), sparse)).toBe(false);
+  });
 });
 
 describe('catalogue departure and duration context', () => {

@@ -257,8 +257,15 @@ describe('emailService - White-Box Tests', () => {
       warnSpy.mockRestore();
     });
 
-    it('throws on unknown booking email kind', async () => {
+    it('handles non-object fields in sendBookingEmail and throws on unknown kind', async () => {
+      mockCreateMessage.mockResolvedValueOnce({ id: '<non-obj-fields>' });
       const service = createEmailService({ apiKey: 'key', domain: 'hut.org' });
+
+      await service.sendBookingEmail('created', 'a@example.com', null);
+      const parsedVars = JSON.parse(mockCreateMessage.mock.calls[0][1]['h:X-Mailgun-Variables']);
+      expect(parsedVars.name).toBeNull();
+      expect(parsedVars.booking_id).toBeNull();
+
       await expect(service.sendBookingEmail('invalid', 'a@example.com')).rejects.toThrow(
         'Unknown booking email: invalid'
       );
@@ -266,31 +273,33 @@ describe('emailService - White-Box Tests', () => {
   });
 
   describe('Retry & Region Failover Branches', () => {
-    it('retries transient errors (503 / 429 / network code) and stops immediately on non-transient 400', async () => {
+    it('retries transient errors (503 / 429 / network code / AbortError) and stops immediately on non-transient 400', async () => {
       const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
       const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
       const service = createEmailService({
         apiKey: 'key',
         domain: 'hut.org',
-        retryDelaysMs: [0, 0, 0, 0],
+        retryDelaysMs: [0, 0, 0, 0, 0],
       });
 
       const transientErr = Object.assign(new Error('Service Unavailable'), { status: 503 });
       const netErr = Object.assign(new Error('Connection reset'), { code: 'ECONNRESET' });
-      const rateLimitErr = Object.assign(new Error('Too Many Requests'), { status: 429 });
+      const rateLimitErr = Object.assign(new Error('Too Many Requests'), { statusCode: 429 });
+      const abortErr = Object.assign(new Error('Aborted'), { name: 'AbortError' });
 
       mockCreateMessage
         .mockRejectedValueOnce(transientErr)
         .mockRejectedValueOnce(netErr)
         .mockRejectedValueOnce(rateLimitErr)
-        .mockResolvedValueOnce({ id: '<recovered-after-3>' });
+        .mockRejectedValueOnce(abortErr)
+        .mockResolvedValueOnce({ id: '<recovered-after-4>' });
 
       const okRes = await service.sendBookingEmail('cancelled', 'user@example.com', {
         booking_id: 10,
       });
-      expect(okRes).toEqual({ id: '<recovered-after-3>' });
-      expect(mockCreateMessage).toHaveBeenCalledTimes(4);
+      expect(okRes).toEqual({ id: '<recovered-after-4>' });
+      expect(mockCreateMessage).toHaveBeenCalledTimes(5);
 
       mockCreateMessage.mockReset();
       const nonTransientErr = Object.assign(new Error('Invalid recipient'), { status: 400 });
@@ -350,7 +359,7 @@ describe('emailService - White-Box Tests', () => {
   });
 
   describe('verifyTemplates, sendPasswordReset & Config Factory', () => {
-    it('verifies templates across responses, region failover, and fetch errors', async () => {
+    it('verifies templates across responses, region failover, malformed JSON, and fetch errors', async () => {
       const disabled = createEmailService({});
       await expect(disabled.verifyTemplates()).resolves.toEqual({
         enabled: false,
@@ -370,9 +379,11 @@ describe('emailService - White-Box Tests', () => {
           json: async () => ({ template: { versions: [{ tag: 'active-v1', active: true }] } }),
         })
         .mockResolvedValueOnce({
-          ok: true,
-          status: 200,
-          json: async () => ({ template: { versions: [{ tag: 'draft-v1', active: false }] } }),
+          ok: false,
+          status: 502,
+          json: async () => {
+            throw new Error('Bad JSON');
+          },
         })
         .mockRejectedValueOnce(new Error('Network error'))
         .mockRejectedValueOnce(new Error('Network error'))
@@ -390,7 +401,7 @@ describe('emailService - White-Box Tests', () => {
       expect(res.enabled).toBe(true);
       expect(res.templates).toEqual([
         { name: 'booking-confirmation', ok: true, active: 'active-v1', status: 200 },
-        { name: 'booking-modification', ok: false, active: null, status: 200 },
+        { name: 'booking-modification', ok: false, active: null, status: 502 },
         {
           name: 'booking-cancelled',
           ok: false,
@@ -414,6 +425,7 @@ describe('emailService - White-Box Tests', () => {
         mailgunUrl: 'https://api.mailgun.net',
       });
 
+      await expect(service.sendPasswordReset()).resolves.toEqual({ skipped: true });
       await expect(service.sendPasswordReset({ to: '' })).resolves.toEqual({ skipped: true });
 
       mockCreateMessage.mockResolvedValueOnce({ id: '<reset-msg>' });

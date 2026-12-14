@@ -1,30 +1,45 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import AvailabilitySlotCard, { getTableAvailability, photoForSlot } from '../../../src/components/AvailabilitySlotCard.jsx';
+import AvailabilitySlotCard, {
+  getTableAvailability,
+  photoForSlot,
+} from '../../../src/components/AvailabilitySlotCard.jsx';
 
 describe('AvailabilitySlotCard Component and Utils Tests', () => {
   it.each([
     ['aperitivo', ['charcuterie_board.jpg', 'aperitif_spritz.jpg', 'aperitivo-02-cheese.webp']],
-    ['breakfast', ['cake_coffee_terrace.jpg', 'breakfast_cappuccino.jpg', 'breakfast-01-croissants.webp']],
+    [
+      'breakfast',
+      ['cake_coffee_terrace.jpg', 'breakfast_cappuccino.jpg', 'breakfast-01-croissants.webp'],
+    ],
     ['lunch', ['lunch-01-polenta.webp', 'lunch-04.jpg', 'soup_view.jpg']],
     ['dinner', ['dinner-01.jpg', 'dinner-03-ravioli.webp', 'dinner-06-salmon.webp']],
   ])('uses the fixed first three photos for %s in order', (meal, filenames) => {
     const photos = filenames.map((_, index) => photoForSlot({ meal }, index));
-    expect(photos.map(photo => photo.split('/').pop())).toEqual(filenames);
-    expect(photos.every(photo => !photo.includes('/meal-gallery/'))).toBe(true);
+    expect(photos.map((photo) => photo.split('/').pop())).toEqual(filenames);
+    expect(photos.every((photo) => !photo.includes('/meal-gallery/'))).toBe(true);
   });
 
-  it('cycles through the original and new meal-specific photos without repeats', () => {
+  it('cycles through the original and new meal-specific photos without repeats and falls back cleanly', () => {
     const allPhotos = [];
-    for (const [meal, count] of Object.entries({ breakfast: 12, lunch: 7, aperitivo: 6, dinner: 8 })) {
+    for (const [meal, count] of Object.entries({
+      breakfast: 12,
+      lunch: 7,
+      aperitivo: 6,
+      dinner: 8,
+    })) {
       const photos = Array.from({ length: count }, (_, index) => photoForSlot({ meal }, index));
       expect(new Set(photos).size).toBe(count);
-      expect(photos.every(photo => !/hero_|fireplace_lounge/.test(photo))).toBe(true);
+      expect(photos.every((photo) => !/hero_|fireplace_lounge/.test(photo))).toBe(true);
       expect(photoForSlot({ meal }, count)).toBe(photos[0]);
       allPhotos.push(...photos);
     }
     expect(new Set(allPhotos).size).toBe(33);
+
+    expect(photoForSlot({}, 0)).toBe(allPhotos[0]);
+    expect(photoForSlot(null, 1)).toBe(allPhotos[1]);
+    expect(photoForSlot({ meal: 'unknown' }, 0)).toBe(allPhotos[0]);
   });
 
   describe('getTableAvailability', () => {
@@ -32,7 +47,10 @@ describe('AvailabilitySlotCard Component and Utils Tests', () => {
       const slot = { tables: null };
       const result = getTableAvailability(slot, 4);
       expect(result).toEqual({ label: 'Available for your group', tone: null });
-      expect(getTableAvailability(slot, 4, true)).toEqual({ label: 'Available for this group', tone: null });
+      expect(getTableAvailability(slot, 4, true)).toEqual({
+        label: 'Available for this group',
+        tone: null,
+      });
     });
 
     it('should return yellow tone with 1 table when exactly one table fits', () => {
@@ -48,7 +66,9 @@ describe('AvailabilitySlotCard Component and Utils Tests', () => {
     });
 
     it('should return green tone with 3 or more suitable tables', () => {
-      const slot = { tables: [{ freeSeats: 6 }, { freeSeats: 5 }, { freeSeats: 4 }, { freeSeats: 1 }] };
+      const slot = {
+        tables: [{ freeSeats: 6 }, { freeSeats: 5 }, { freeSeats: 4 }, { freeSeats: 1 }],
+      };
       const result = getTableAvailability(slot, 4);
       expect(result).toEqual({ label: '3 tables available', tone: 'green' });
     });
@@ -60,15 +80,17 @@ describe('AvailabilitySlotCard Component and Utils Tests', () => {
     });
 
     it('uses red rather than orange if even the combined seats are insufficient', () => {
-      expect(getTableAvailability({ tables: [{ freeSeats: 1 }, { freeSeats: 2 }] }, 4))
-        .toEqual({ label: 'No tables available', tone: 'red' });
+      expect(getTableAvailability({ tables: [{ freeSeats: 1 }, { freeSeats: 2 }] }, 4)).toEqual({
+        label: 'No tables available',
+        tone: 'red',
+      });
     });
   });
 
   describe('AvailabilitySlotCard Component', () => {
     const mockSlot = {
       startTime: '12:30',
-      tables: [{ freeSeats: 6 }]
+      tables: [{ freeSeats: 6 }],
     };
 
     it('should render slot start time and availability correctly', () => {
@@ -85,7 +107,46 @@ describe('AvailabilitySlotCard Component and Utils Tests', () => {
 
       expect(screen.getByText('12:30')).toBeInTheDocument();
       expect(screen.getByText('1 table available')).toBeInTheDocument();
-      expect(screen.getByText('1 table available').querySelector('.eh-status-dot--yellow')).toBeInTheDocument();
+      expect(
+        screen.getByText('1 table available').querySelector('.eh-status-dot--yellow')
+      ).toBeInTheDocument();
+    });
+
+    it('should render custom availabilityText or unavailableReason and disable card when unavailableReason is set', async () => {
+      const handleClick = vi.fn();
+      const user = userEvent.setup();
+
+      const { rerender } = render(
+        <AvailabilitySlotCard
+          slot={mockSlot}
+          index={0}
+          partySize={2}
+          selected={false}
+          disabled={false}
+          onClick={handleClick}
+          availabilityText="Custom status"
+        />
+      );
+      expect(screen.getByText('Custom status')).toBeInTheDocument();
+      expect(screen.getByText('Custom status').querySelector('.eh-status-dot')).toBeNull();
+
+      rerender(
+        <AvailabilitySlotCard
+          slot={mockSlot}
+          index={0}
+          partySize={2}
+          selected={false}
+          disabled={false}
+          onClick={handleClick}
+          unavailableReason="Cutoff reached"
+        />
+      );
+      const button = screen.getByRole('button');
+      expect(button).toBeDisabled();
+      expect(button).toHaveClass('eh-slot-tile--unavailable');
+      expect(screen.getByText('Cutoff reached')).toBeInTheDocument();
+      await user.click(button);
+      expect(handleClick).not.toHaveBeenCalled();
     });
 
     it('should render orange status for split seating', () => {
@@ -99,7 +160,9 @@ describe('AvailabilitySlotCard Component and Utils Tests', () => {
           onClick={() => {}}
         />
       );
-      expect(screen.getByText('Multiple-table seating available').querySelector('.eh-status-dot--orange')).toBeInTheDocument();
+      expect(
+        screen.getByText('Multiple-table seating available').querySelector('.eh-status-dot--orange')
+      ).toBeInTheDocument();
     });
 
     it('should render green status dot when 3 or more tables are available', () => {
@@ -107,7 +170,7 @@ describe('AvailabilitySlotCard Component and Utils Tests', () => {
         <AvailabilitySlotCard
           slot={{
             startTime: '13:30',
-            tables: [{ freeSeats: 5 }, { freeSeats: 5 }, { freeSeats: 5 }]
+            tables: [{ freeSeats: 5 }, { freeSeats: 5 }, { freeSeats: 5 }],
           }}
           index={0}
           partySize={2}
@@ -116,7 +179,9 @@ describe('AvailabilitySlotCard Component and Utils Tests', () => {
           onClick={() => {}}
         />
       );
-      expect(screen.getByText('3 tables available').querySelector('.eh-status-dot--green')).toBeInTheDocument();
+      expect(
+        screen.getByText('3 tables available').querySelector('.eh-status-dot--green')
+      ).toBeInTheDocument();
     });
 
     it('should correctly resolve photos for different meals and fallback when meal is unknown', () => {
@@ -207,7 +272,5 @@ describe('AvailabilitySlotCard Component and Utils Tests', () => {
       const result = getTableAvailability(slot, 2);
       expect(result).toEqual({ label: 'Available for your group', tone: null });
     });
-    
   });
- 
 });
