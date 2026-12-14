@@ -51,6 +51,12 @@ function createFakeHikeEnv(currentIso = '2026-12-04T09:00:00.000Z') {
       }
       return null;
     },
+    async completeOwnedHike(hikeId, hikerId, completedAt) {
+      const h = hikes.get(hikeId);
+      if (!h || h.hikerId !== hikerId || h.completedAt !== null) return null;
+      h.completedAt = completedAt;
+      return h;
+    },
     async listByHiker(hikerId) {
       return [...hikes.values()]
         .filter((h) => h.hikerId === hikerId)
@@ -132,6 +138,7 @@ describe('hikeService - Black-Box Tests', () => {
       returnDate: '2027-07-01',
       returnTime: '14:00',
       status: 'planned',
+      completedAt: null,
       passages: [{ name: 'Pian della Mussa' }],
     });
 
@@ -238,5 +245,23 @@ describe('hikeService - Black-Box Tests', () => {
         estimatedDurationMin: 240,
       },
     ]);
+  });
+
+  it('cancels an open hike once (MH-22) and returns the same state on a repeat call', async () => {
+    const saved = await service.registerHike(hikerA, makeHikePayload());
+
+    const first = await service.completeHike(hikerA, String(saved.id));
+    expect(first).toMatchObject({ id: saved.id, status: 'cancelled', completedAt: '2026-12-04T10:00' });
+
+    const again = await service.completeHike(hikerA, String(saved.id));
+    expect(again).toEqual(first);
+    await expect(service.getHike(hikerA, saved.id)).resolves.toMatchObject({ completedAt: '2026-12-04T10:00' });
+  });
+
+  it('never closes another hiker\'s hike and reads it as not found', async () => {
+    const saved = await service.registerHike(hikerA, makeHikePayload());
+
+    await expect(service.completeHike(hikerB, String(saved.id))).rejects.toBeInstanceOf(NotFoundError);
+    await expect(service.getHike(hikerA, saved.id)).resolves.toMatchObject({ status: 'planned', completedAt: null });
   });
 });

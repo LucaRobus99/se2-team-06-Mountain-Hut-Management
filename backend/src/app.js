@@ -116,7 +116,7 @@ export function createApp({ db, timeZone = config.hutTimeZone, now = () => new D
   // MH-20: planned-hike registrations (hiker accounts).
   app.use('/api/hikes', createHikeRouter(hikeService, requireAuth));
   // MH-07: staff-only search, availability and bookings on someone's behalf.
-  app.use('/api/staff', createStaffRouter({ bookingService, slotService, requireAuth }));
+  app.use('/api/staff', createStaffRouter({ bookingService, slotService, hikeService, requireAuth }));
 
   // Error handling (must stay last)
   app.use(notFoundHandler);

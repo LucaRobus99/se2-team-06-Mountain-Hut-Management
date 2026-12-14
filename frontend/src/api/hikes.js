@@ -33,6 +33,15 @@ export function getHike(id, signal) {
   return request(`/api/hikes/${encodeURIComponent(id)}`, { signal });
 }
 
+/** MH-22: the server decides whether closure means cancellation or safe arrival. */
+export async function completeHike(id, signal) {
+  const result = await request(`/api/hikes/${encodeURIComponent(id)}/complete`, { method: 'PATCH', signal });
+  if (String(result?.id) !== String(id) || !['completed', 'cancelled'].includes(result.status)) {
+    throw new Error('The server did not confirm the hike status. Refresh your hikes before trying again.');
+  }
+  return result;
+}
+
 /** Read-only catalogue; an empty array is a valid response. */
 export async function listHikeCatalogue(signal) {
   const body = await request('/api/hikes/catalogue', { signal });

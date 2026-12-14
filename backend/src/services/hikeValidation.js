@@ -8,19 +8,23 @@ import {
   required,
   tooLong,
 } from '../utils/validation.js';
+import { isLocalDateTime } from '../utils/hutTime.js';
 
 /** hikes.destination is VARCHAR(100) in 01-schema.sql. */
 export const MAX_DESTINATION_LENGTH = 100;
 /** hikes.departure_location is VARCHAR(100) too. */
 export const MAX_DEPARTURE_LOCATION_LENGTH = 100;
 
-/** True when value matches YYYY-MM-DDTHH:MM with a valid calendar date/time pair. */
+/**
+ * True when value matches YYYY-MM-DDTHH:MM with a valid calendar date/time pair.
+ * The shape check is hutTime.isLocalDateTime (shared with the DAO and the
+ * status projection); user input is stricter and also needs a real date and
+ * time, so 2027-02-30T10:00 or 2027-07-01T24:00 are rejected here.
+ */
 export function isValidDeparture(value) {
-  if (typeof value !== 'string') return false;
-  const m = /^\d{4}-\d{2}-\d{2}T(\d{2}:\d{2})$/.exec(value);
-  if (!m) return false;
-  if (!isValidDate(value.slice(0, 10))) return false;
-  return isValidTime(m[1]);
+  if (!isLocalDateTime(value)) return false;
+  const [date, time] = value.split('T');
+  return isValidDate(date) && isValidTime(time);
 }
 
 /** Returns true when half-open intervals [aStart, aEnd) and [bStart, bEnd) overlap. */

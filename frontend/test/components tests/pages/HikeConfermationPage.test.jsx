@@ -3,10 +3,11 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import HikeConfirmationPage from '../../../src/pages/HikeConfirmationPage.jsx';
-import { getHike } from '../../../src/api/hikes.js';
+import { getHike, completeHike } from '../../../src/api/hikes.js';
 
 vi.mock('../../../src/api/hikes.js', () => ({
   getHike: vi.fn(),
+  completeHike: vi.fn(),
 }));
 
 vi.mock('../../../src/components/SavedHikeSummary.jsx', () => ({
@@ -22,21 +23,22 @@ describe('HikeConfirmationPage Component Tests', () => {
     id: 42,
     destination: 'Viso Mozzo',
     departureLocation: 'Edelweiss Hut',
-    departureDate: '2026-12-10',
+    departureDate: '2099-12-10',
     departureTime: '08:00',
-    returnDate: '2026-12-10',
+    returnDate: '2099-12-10',
     returnTime: '15:00',
     routeDescription: 'North ridge path.',
     passages: [],
+    status: 'planned',
   };
 
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  function renderPage(hikeId = '42') {
+  function renderPage(hikeId = '42', registered = false) {
     return render(
-      <MemoryRouter initialEntries={[`/my-hikes/confirmation/${hikeId}`]}>
+      <MemoryRouter initialEntries={[{ pathname: `/my-hikes/confirmation/${hikeId}`, state: { registered } }]}>
         <Routes>
           <Route path="/my-hikes/confirmation/:hikeId" element={<HikeConfirmationPage />} />
         </Routes>
@@ -47,7 +49,7 @@ describe('HikeConfirmationPage Component Tests', () => {
   it('shows loading state and then renders confirmed hike details and navigation links', async () => {
     getHike.mockResolvedValueOnce(sampleHike);
 
-    renderPage('42');
+    renderPage('42', true);
 
     expect(screen.getByRole('status')).toHaveTextContent('Loading your hike details…');
 
@@ -110,7 +112,18 @@ describe('HikeConfirmationPage Component Tests', () => {
     await user.click(screen.getByRole('button', { name: /try again/i }));
 
     expect(
-      await screen.findByRole('heading', { level: 1, name: /your hike is registered!/i })
+      await screen.findByRole('heading', { level: 1, name: /hike details/i })
     ).toBeInTheDocument();
+  });
+  it('shows the saved details without a registration success banner and can cancel a planned hike', async () => {
+    getHike.mockResolvedValueOnce(sampleHike);
+    completeHike.mockResolvedValueOnce({ id: 42, status: 'cancelled', completedAt: '2026-12-04T12:00:00Z' });
+    const user = userEvent.setup();
+    renderPage();
+    expect(await screen.findByRole('heading', { name: 'Hike details' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cancel hike' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm cancellation' }));
+    expect(await screen.findByText('Hike cancelled')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cancel hike' })).not.toBeInTheDocument();
   });
 });

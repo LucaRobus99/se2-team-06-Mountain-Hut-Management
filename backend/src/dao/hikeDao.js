@@ -1,4 +1,5 @@
 import { createExecutorOf } from './executor.js';
+import { isLocalDateTime } from '../utils/hutTime.js';
 
 /** Column list without aliases — PGlite may lowercase quoted identifiers. */
 const HIKE_COLUMNS = [
@@ -38,9 +39,6 @@ const STAFF_HIKER_COLUMNS = [
   'u.phone AS hiker_phone',
   'u.emergency_contact AS hiker_emergency_contact',
 ].join(', ');
-
-/** Hut-local wall clock in the stored hike format, e.g. '2026-12-11T13:14'. */
-const LOCAL_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 
 /** Staff row: the hike plus the linked hiker's identity and contact. */
 function toStaffRow(row) {
@@ -113,6 +111,38 @@ export function createHikeDao(db) {
     },
 
     /**
+     * MH-22: the one-time open → closed transition, for the hike's owner.
+     * Sets completed_at only when the hike exists, belongs to `hikerId` and is
+     * still open, in one statement: concurrent calls cannot both succeed (a
+     * second UPDATE re-checks `completed_at IS NULL` after the first commits)
+     * and a closed hike is never rewritten (completed / cancelled are final).
+     * `completedAt` is the hut-local 'YYYY-MM-DDTHH:MM' wall clock from the
+     * server (hutTime.localDateTimeInZone), never request input. Only
+     * completed_at is written, so ownership and planned times are preserved.
+     * Returns the updated hike, or null when nothing changed (missing, foreign
+     * or already closed): the caller tells those apart with findById.
+     * Throws a TypeError for any other `completedAt`: a UTC ISO string would
+     * be stored and make projectHikeStatus return undefined for good.
+     */
+    async completeOwnedHike(...args) {
+      const { db: exec, args: a } = executorOf(args);
+      const [hikeId, hikerId, completedAt] = a;
+      if (!isLocalDateTime(completedAt)) {
+        throw new TypeError('completeOwnedHike expects a hut-local YYYY-MM-DDTHH:MM string.');
+      }
+      const { rows } = await exec.query(
+        // SET targets cannot be qualified with the relation name in Postgres.
+        `UPDATE hikes AS h SET completed_at = $3
+         WHERE h.id = $1
+           AND h.hiker_id = $2
+           AND h.completed_at IS NULL
+         RETURNING ${HIKE_COLUMNS}`,
+        [hikeId, hikerId, completedAt]
+      );
+      return toRow(rows[0]);
+    },
+
+    /**
      * MH-21: hikes in progress for staff monitoring, across all hikers.
      * Active = planned departure reached (departure_at <= nowLocal, issue #53)
      * and not completed or cancelled (completed_at IS NULL, MH-22).
@@ -123,11 +153,14 @@ export function createHikeDao(db) {
      * Throws a TypeError for any other `nowLocal`: the comparison is on text,
      * so undefined (→ empty list) or a Date (→ UTC, not hut time) would
      * otherwise return a wrong list without any error.
+     * Invariant with services/hikeStatus.js: a hike is returned here exactly
+     * when projectHikeStatus(hike, nowLocal) is in ON_TRAIL_STATUSES. Change
+     * both together.
      */
     async listActiveForStaff(...args) {
       const { db: exec, args: a } = executorOf(args);
       const [nowLocal] = a;
-      if (typeof nowLocal !== 'string' || !LOCAL_DATE_TIME.test(nowLocal)) {
+      if (!isLocalDateTime(nowLocal)) {
         throw new TypeError('listActiveForStaff expects a hut-local YYYY-MM-DDTHH:MM string.');
       }
       const { rows } = await exec.query(

@@ -80,6 +80,13 @@ export function todayInZone(timeZone, now = new Date()) {
   return localDateTimeInZone(timeZone, now).slice(0, 10);
 }
 
+const LOCAL_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+
+/** Whether `value` is a hut-local 'YYYY-MM-DDTHH:MM' string (the stored hike format). */
+export function isLocalDateTime(value) {
+  return typeof value === 'string' && LOCAL_DATE_TIME.test(value);
+}
+
 /**
  * The current hut wall clock as 'YYYY-MM-DDTHH:MM', the format hikes store.
  * Seconds are dropped: at 07:30:45 a hike departing 07:30 has started.
