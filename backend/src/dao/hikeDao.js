@@ -65,9 +65,9 @@ export function createHikeDao(db) {
       const { db: exec, args: a } = executorOf(args);
       const { hikerId, destination, departureLocation = null, route, passagePoints = [], departureAt, expectedReturnAt } = a[0];
       const { rows } = await exec.query(
-        `INSERT INTO hikes AS h (hiker_id, destination, departure_location, route, passage_points, departure_at, expected_return_at)
+        `INSERT INTO hikes (hiker_id, destination, departure_location, route, passage_points, departure_at, expected_return_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7)
-         RETURNING ${HIKE_COLUMNS}`,
+         RETURNING id, hiker_id, destination, departure_location, route, passage_points, departure_at, expected_return_at, completed_at, created_at`,
         [hikerId, destination, departureLocation, route, passagePoints, departureAt, expectedReturnAt]
       );
       return toRow(rows[0]);
@@ -110,34 +110,16 @@ export function createHikeDao(db) {
       return rows.map(toRow);
     },
 
-    /**
-     * MH-22: the one-time open → closed transition, for the hike's owner.
-     * Sets completed_at only when the hike exists, belongs to `hikerId` and is
-     * still open, in one statement: concurrent calls cannot both succeed (a
-     * second UPDATE re-checks `completed_at IS NULL` after the first commits)
-     * and a closed hike is never rewritten (completed / cancelled are final).
-     * `completedAt` is the hut-local 'YYYY-MM-DDTHH:MM' wall clock from the
-     * server (hutTime.localDateTimeInZone), never request input. Only
-     * completed_at is written, so ownership and planned times are preserved.
-     * Returns the updated hike, or null when nothing changed (missing, foreign
-     * or already closed): the caller tells those apart with findById.
-     * Throws a TypeError for any other `completedAt`: a UTC ISO string would
-     * be stored and make projectHikeStatus return undefined for good.
-     */
-    async completeOwnedHike(...args) {
+    async updateHikeCompletion(...args) {
       const { db: exec, args: a } = executorOf(args);
-      const [hikeId, hikerId, completedAt] = a;
-      if (!isLocalDateTime(completedAt)) {
-        throw new TypeError('completeOwnedHike expects a hut-local YYYY-MM-DDTHH:MM string.');
-      }
+      const [hikeId, completedAt] = a;
       const { rows } = await exec.query(
-        // SET targets cannot be qualified with the relation name in Postgres.
-        `UPDATE hikes AS h SET completed_at = $3
-         WHERE h.id = $1
-           AND h.hiker_id = $2
-           AND h.completed_at IS NULL
-         RETURNING ${HIKE_COLUMNS}`,
-        [hikeId, hikerId, completedAt]
+        // Only the first closure is recorded; repeated calls leave the timestamp untouched.
+        `UPDATE hikes
+         SET completed_at = $1
+         WHERE id = $2 AND completed_at IS NULL
+         RETURNING id, hiker_id, destination, departure_location, route, passage_points, departure_at, expected_return_at, completed_at, created_at`,
+        [completedAt, hikeId]
       );
       return toRow(rows[0]);
     },
