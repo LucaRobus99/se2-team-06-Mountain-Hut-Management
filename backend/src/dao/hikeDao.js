@@ -67,7 +67,7 @@ export function createHikeDao(db) {
       const { rows } = await exec.query(
         `INSERT INTO hikes (hiker_id, destination, departure_location, route, passage_points, departure_at, expected_return_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7)
-         RETURNING id, hiker_id, destination, departure_location, route, passage_points, departure_at, expected_return_at, completed_at, created_at`,
+         RETURNING *`,
         [hikerId, destination, departureLocation, route, passagePoints, departureAt, expectedReturnAt]
       );
       return toRow(rows[0]);
@@ -118,7 +118,7 @@ export function createHikeDao(db) {
         `UPDATE hikes
          SET completed_at = $1
          WHERE id = $2 AND completed_at IS NULL
-         RETURNING id, hiker_id, destination, departure_location, route, passage_points, departure_at, expected_return_at, completed_at, created_at`,
+         RETURNING *`,
         [completedAt, hikeId]
       );
       return toRow(rows[0]);
