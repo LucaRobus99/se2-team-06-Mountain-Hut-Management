@@ -426,3 +426,27 @@
 .staff-user-account > svg { width:16px; height:16px; flex:none; color:#b7cbbb; }
 .staff-user-account:hover,.staff-user-account.active { color:#fff; background:#355443; border-color:#54705e; }
 .staff-user-account:focus-visible { outline:2px solid #d5e6d9; outline-offset:2px; }
+
+/* Staff navigation on short viewports: keep all actions reachable without a bright scrollbar. */
+.staff-sidebar { scrollbar-width:thin; scrollbar-color:#799382 #233c30; }
+@media (max-width:760px) {
+  .staff-sidebar { width:min(264px, calc(100vw - 24px)); }
+}
+@media (max-height:780px) {
+  .staff-sidebar { padding-top:18px; padding-bottom:14px; }
+  .staff-sidebar-brand { padding-bottom:17px; margin-bottom:9px; }
+  .staff-brand-caption { margin-top:10px; }
+  .staff-navigation-label { margin-top:14px; margin-bottom:7px; }
+  .staff-navigation { gap:4px; }
+  .staff-navigation-link { padding-block:11px; }
+  .staff-sidebar-bottom { padding-top:12px; }
+  .staff-user-account { padding-block:8px; margin-bottom:6px; }
+  .staff-logout { padding-block:9px; }
+}
+@media (max-height:560px) {
+  .staff-sidebar { padding-top:12px; padding-bottom:10px; }
+  .staff-sidebar-brand { padding-bottom:12px; margin-bottom:5px; }
+  .staff-navigation-label { margin-top:8px; }
+  .staff-navigation-link { padding-block:8px; }
+  .staff-sidebar-bottom { padding-top:8px; }
+}

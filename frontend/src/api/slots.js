@@ -32,6 +32,10 @@ export async function listStaffSlots(date) {
   return request(`/api/slots?${new URLSearchParams({ date })}`);
 }
 
+export function listStaffOccupancy(date) {
+  return request(`/api/staff/occupancy?${new URLSearchParams({ date })}`, { cache: 'no-store' });
+}
+
 export function listSlotCatalog() {
   return request('/api/slots/catalog');
 }

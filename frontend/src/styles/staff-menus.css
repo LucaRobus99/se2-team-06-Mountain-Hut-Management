@@ -93,6 +93,20 @@
 .staff-menu-picker-list { margin-top:16px; }
 .staff-slot-menu-summary { border-top:1px solid #dce5d8; margin-top:14px; padding-top:12px; }
 .staff-slot-menu-summary p { margin:5px 0; font-size:.85rem; }
+/* A small book icon identifies the menu without adding a colored footer. */
+.staff-slot-menu-content { display:flex; align-items:center; gap:10px; min-height:40px; min-width:0; }
+.staff-slot-menu-icon { display:grid; place-items:center; width:36px; height:36px; flex:0 0 36px; border-radius:7px; background:#eeebe4; color:#76634c; }
+.staff-slot-menu-icon svg { width:20px; height:20px; }
+.staff-slot-menu-content.is-empty .staff-slot-menu-icon { background:#efefeb; color:#727870; }
+.staff-slot-menu-copy { display:grid; gap:3px; min-width:0; text-align:left; }
+.staff-slot-menu-copy > .staff-menu-kicker { color:#68736b; font-size:.73rem; font-weight:500; letter-spacing:0; }
+.staff-slot-menu-names { display:grid; gap:4px; min-width:0; text-align:left; }
+.staff-slot-menu-tile {
+  color:#283a2e; font-size:.9rem; font-weight:650; line-height:1.35; overflow-wrap:anywhere;
+}
+.staff-slot-menu-copy > p { display:block; margin:0; text-align:left; color:#626963; font-size:.85rem; line-height:1.35; overflow-wrap:anywhere; }
+.staff-slot-menu-copy > p.staff-field-error { color:#a3443b; }
+.staff-slot-menu-summary > .staff-menu-link { margin-top:8px; }
 .staff-menu-daily-wrapper { display:grid; gap:25px; }
 .staff-menu-daily-wrapper[hidden] { display:none; }
 .staff-assignment-panel .staff-menu-editor-host { margin-top:22px; }
@@ -366,13 +380,9 @@
 .staff-menu-target { min-width:0; scroll-margin-top:20px; }
 .staff-slot-operation-detail[hidden] { display:none !important; }
 
-/* Stack menu names without changing the horizontal table-capacity chips. */
-.staff-daily-scroll .staff-slot-menu-summary { display:flex; flex-direction:column; align-items:stretch; gap:0; }
-.staff-daily-scroll .staff-slot-menu-summary > .staff-slot-tables { flex-direction:column; align-items:flex-start; gap:6px; margin:4px 0 12px; }
-.staff-daily-scroll .staff-slot-menu-summary > .staff-slot-tables > span { max-width:100%; overflow-wrap:anywhere; }
-.staff-daily-scroll .staff-slot-menu-summary > p { margin:4px 0 12px; }
+/* Restore the inset divider and keep the original action beneath the menu. */
+.staff-daily-scroll .staff-slot-menu-summary { display:flex; flex-direction:column; align-items:stretch; gap:12px; padding-top:12px; }
 .staff-shell .staff-daily-scroll .staff-slot-menu-summary > .staff-slot-menu-action { margin-top:auto; flex-shrink:0; min-height:40px; }
-.staff-daily-scroll .staff-slot-menu-summary > .staff-menu-kicker { display:block; }
 
 .staff-shell .staff-assignment-panel .staff-choice-card.is-selected { background:#e9f1e5; border-color:#a9bea7; }
 .staff-assignment-panel { container-type:inline-size; min-width:0; }
@@ -401,3 +411,28 @@
 .staff-drawer-theme .staff-assignment-panel .staff-menu-actions { flex-wrap:wrap; }
 .staff-drawer-theme .staff-assignment-panel .staff-choice-heading strong { min-width:0; overflow-wrap:anywhere; }
 .staff-drawer-theme .staff-assignment-return { margin-bottom:16px; }
+
+/* Management drawer only: white surfaces and a distinct preview action. */
+.staff-menu-drawer.is-management .offcanvas-body { background:#fff; }
+.staff-menu-drawer.is-management .staff-shell .staff-assignment-panel .staff-assignment-selected { background:#fff; border-color:#d6e0d4; }
+.staff-menu-drawer.is-management .staff-shell .staff-assignment-panel .staff-menu-stacked { background:#f7faf7; border-color:#d6e0d4; }
+.staff-menu-drawer.is-management .staff-shell .staff-assignment-panel .staff-choice-card { background:#fff; border-color:#d6e0d4; }
+.staff-menu-drawer.is-management .staff-shell .staff-assignment-panel .staff-choice-card.is-selected { background:#f7faf7; border-color:#a9bea7; }
+.staff-menu-drawer.is-management .staff-shell .staff-assignment-panel .staff-menu-preview-button { background:#304d3c; border-color:#304d3c; color:#fff; }
+.staff-menu-drawer.is-management .staff-shell .staff-assignment-panel .staff-menu-preview-button:hover { background:#263e30; border-color:#263e30; color:#fff; }
+.staff-menu-drawer.is-management .staff-shell .staff-assignment-panel .staff-menu-preview-button:focus-visible { outline:2px solid #304d3c; outline-offset:3px; }
+.staff-menu-drawer.is-management .staff-shell .staff-menu-stacked .staff-menu-action:not(.staff-menu-preview-button):not(.staff-menu-action-delete) { background:#fff; }
+.staff-menu-drawer.is-management .staff-shell .staff-assignment-browse { display:flex; align-items:center; justify-content:space-between; justify-self:stretch; width:100%; gap:14px; padding:12px 15px; background:#fff; color:#304d3c; border:1px solid #d6e0d4; border-radius:9px; text-align:left; font-weight:650; }
+.staff-menu-drawer.is-management .staff-assignment-browse::after { content:''; width:9px; height:9px; border-right:2px solid currentColor; border-bottom:2px solid currentColor; transform:rotate(45deg); flex:none; margin:0 3px 4px; }
+.staff-menu-drawer.is-management .staff-shell .staff-assignment-browse[aria-expanded=true] { background:#f2f5ef; border-color:#b6c8b3; }
+.staff-menu-drawer.is-management .staff-assignment-browse[aria-expanded=true]::after { transform:rotate(-135deg); margin:4px 3px 0; }
+.staff-menu-drawer.is-management .staff-shell .staff-assignment-browse:hover { background:#f2f5ef; border-color:#a9bea7; }
+.staff-menu-drawer.is-management .staff-shell .staff-assignment-browse:focus-visible { outline:2px solid #304d3c; outline-offset:3px; }
+.staff-menu-drawer.is-management .staff-drawer-preview { background:#f1f4f0; }
+.staff-menu-drawer.is-management .staff-menu-paper { background:#fff; }
+
+/* Warm service metadata on the white management drawer only. */
+.staff-menu-drawer.is-management .staff-shell .staff-assignment-panel .staff-assignment-service-label { color:#775028; }
+
+/* A preview is an action, not an external navigation link. */
+.staff-menu-drawer.is-management .staff-menu-preview-button svg { display:none; }
