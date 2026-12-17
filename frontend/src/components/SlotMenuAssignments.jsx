@@ -156,9 +156,17 @@ export function SlotMenuSummary({ slot, onOpen, revision, disabled = false }) {
   const [retry, setRetry] = useState(0);
   useEffect(()=>{let active=true;setError('');setState(null);listSlotMenus(slot.id).then(v=>{if(active)setState(v);}).catch(e=>{if(active){setState(null);setError(e.message);}});return()=>{active=false;};},[slot.id,revision,retry]);
   return <div className="staff-slot-menu-summary">
-    <small className="staff-menu-kicker">{state ? `MENUS · ${state.menus.length}` : 'MENUS'}</small>
-    {error ? <><p className="staff-field-error">{error}</p><button type="button" className="staff-menu-link" onClick={()=>setRetry(n=>n+1)}>Retry menus</button></> : !state ? <p>Loading menus…</p> : state.menus.length ?
-      <div className="staff-slot-tables">{state.menus.map(m=><span key={m.id}>{m.name}{m.variant ? " · Customized" : ""}</span>)}</div> : <p className="staff-muted">No menu yet</p>}
+    <div className={`staff-slot-menu-content${state && !state.menus.length ? ' is-empty' : ''}`}>
+      <span className="staff-slot-menu-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" focusable="false"><path d="M12 5v16M3 4c4-1 7 0 9 2 2-2 5-3 9-2v15c-4-1-7 0-9 2-2-2-5-3-9-2Z"/></svg>
+      </span>
+      <div className="staff-slot-menu-copy">
+        <small className="staff-menu-kicker">{state?.menus.length > 1 ? `Menus · ${state.menus.length}` : 'Menu'}</small>
+        {error ? <p className="staff-field-error">{error}</p> : !state ? <p>Loading menus…</p> : state.menus.length ?
+          <div className="staff-slot-menu-names">{state.menus.map(m=><span className="staff-slot-menu-tile" key={m.id}>{m.name}{m.variant ? " · Customized" : ""}</span>)}</div> : <p className="staff-muted">No menu yet</p>}
+      </div>
+    </div>
+    {error && <button type="button" className="staff-menu-link" onClick={()=>setRetry(n=>n+1)}>Retry menus</button>}
     {onOpen && !error && <button type="button" className={`staff-slot-menu-action ${state && !state.editable ? 'is-readonly' : ''}`} onClick={()=>onOpen(slot)} disabled={disabled || !state}>{state && !state.editable ? 'View menus · Read only' : state?.menus.length ? 'Manage menus →' : '+ Add menus'}</button>}
   </div>;
 }

@@ -512,6 +512,20 @@ describe('SlotMenuAssignments & SlotMenuSummary - Component Tests', () => {
   });
 
   describe('SlotMenuSummary', () => {
+    it('groups the menu label and name beside the decorative book icon', async () => {
+      menusApi.listSlotMenus.mockResolvedValueOnce({
+        editable: true,
+        menus: [{ id: 1, name: 'Continental' }],
+      });
+      render(<SlotMenuSummary slot={sampleSlot} />);
+      const menu = await screen.findByText('Continental');
+      expect(menu).toHaveClass('staff-slot-menu-tile');
+      const content = screen.getByText('Menu').closest('.staff-slot-menu-content');
+      expect(content).toContainElement(menu);
+      expect(content.querySelector('.staff-slot-menu-icon')).toHaveAttribute('aria-hidden', 'true');
+      expect(screen.queryByText('Menus · 1')).not.toBeInTheDocument();
+    });
+
     it('renders loading, menu list with modified badge, and action button states', async () => {
       const user = userEvent.setup();
       const onOpen = vi.fn();
@@ -529,7 +543,7 @@ describe('SlotMenuAssignments & SlotMenuSummary - Component Tests', () => {
       expect(screen.getByText('Loading menus…')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: '+ Add menus' })).toBeDisabled();
 
-      expect(await screen.findByText('MENUS · 2')).toBeInTheDocument();
+      expect(await screen.findByText('Menus · 2')).toBeInTheDocument();
       expect(screen.getByText(/Polenta/)).toBeInTheDocument();
       expect(screen.getByText(/· Customized/)).toBeInTheDocument();
       expect(screen.getByText('Salad')).toBeInTheDocument();

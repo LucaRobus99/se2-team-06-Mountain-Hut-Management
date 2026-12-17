@@ -1,196 +1,172 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import userEvent from '@testing-library/user-event';
 import StaffDashboardPage from '../../../src/pages/StaffDashboardPage.jsx';
 import { listSlotMenus } from '../../../src/api/menus.js';
-import { listStaffSlots } from '../../../src/api/slots.js';
+import { listStaffSlots, listStaffOccupancy } from '../../../src/api/slots.js';
 
 vi.mock('../../../src/api/slots.js', () => ({
   listStaffSlots: vi.fn(),
-  mealLabel: vi.fn((meal) => (meal ? meal[0].toUpperCase() + meal.slice(1) : '')),
+  listStaffOccupancy: vi.fn(),
+  mealLabel: vi.fn(meal => ({ breakfast: 'Breakfast', lunch: 'Lunch', aperitivo: 'Aperitif', dinner: 'Dinner' })[meal] || meal),
   todayInHut: vi.fn(() => '2026-11-15'),
 }));
+vi.mock('../../../src/api/menus.js', () => ({ listSlotMenus: vi.fn() }));
 
-vi.mock('../../../src/api/menus.js', () => ({
-  listSlotMenus: vi.fn(async () => ({ menus: [], editable: true })),
-}));
+const slot = (id, meal, startTime, endTime, seats, freeSeats, status = 'available') => ({
+  id, meal, startTime, endTime, status,
+  tables: [{ tableId: id, tableIdentifier: `T${id}`, seats, freeSeats }],
+});
+const sample = () => [
+  slot(1, 'lunch', '12:00', '13:00', 24, 6),
+  slot(2, 'lunch', '13:00', '14:00', 24, 0),
+  slot(3, 'dinner', '19:00', '20:00', 32, 32),
+  slot(4, 'aperitivo', '17:00', '18:00', 20, 14),
+];
+function renderPage() { return render(<MemoryRouter><StaffDashboardPage /></MemoryRouter>); }
+function stats(label) {
+  const element = screen.getByText(label, { selector: '.staff-stat span' }).closest('.staff-stat');
+  return element.querySelector('strong');
+}
+function dailyTableCount() { return screen.getByText('Tables booked across slots').parentElement.querySelector('strong'); }
+function byTime(time) { return screen.findByRole('heading', { name: time, level: 3 }); }
 
 describe('StaffDashboardPage Component Integration Tests', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    listSlotMenus.mockReset().mockResolvedValue({ menus: [], editable: true });
+    listStaffSlots.mockReset();
+    listStaffOccupancy.mockReset();
+    listSlotMenus.mockReset();
+    listStaffSlots.mockResolvedValue({ slots: sample() });
+    listStaffOccupancy.mockRejectedValue(Object.assign(new Error('Not found'), { status: 404 }));
+    listSlotMenus.mockResolvedValue({ menus: [{ id: 7, name: 'Mountain lunch' }], editable: true });
   });
 
-  it('shows loading indicator and dash placeholders before slots resolve', async () => {
+  it('shows loading and five dash placeholders before slots resolve', async () => {
     let resolveSlots;
-    listStaffSlots.mockReturnValueOnce(
-      new Promise((resolve) => {
-        resolveSlots = resolve;
-      })
-    );
-
-    render(
-      <MemoryRouter>
-        <StaffDashboardPage />
-      </MemoryRouter>
-    );
-
+    listStaffSlots.mockReturnValueOnce(new Promise(resolve => { resolveSlots = resolve; }));
+    renderPage();
     expect(screen.getByText(/loading slots…/i)).toBeInTheDocument();
-    expect(screen.getAllByText('—')).toHaveLength(3);
-
+    expect(screen.getAllByText('—')).toHaveLength(5);
     resolveSlots({ slots: [] });
     expect(await screen.findByText(/no slots configured/i)).toBeInTheDocument();
+    expect(stats('Booked seats')).toHaveTextContent('0');
+    expect(screen.getByRole('link', { name: /create a slot/i })).toHaveAttribute('href', '/staff/slots');
   });
 
-  it('should render page headings, stats overview, and slots schedule list', async () => {
-    listSlotMenus.mockResolvedValueOnce({ menus: [{ id: 7, name: 'Mountain lunch' }], editable: true });
-    listStaffSlots.mockResolvedValueOnce({
-      slots: [
-        {
-          id: 1,
-          meal: 'lunch',
-          status: 'available',
-          startTime: '12:00',
-          endTime: '13:00',
-          tables: [{ tableId: 10, tableIdentifier: 'T1', seats: 4 }],
-        },
-      ],
-    });
-
-    render(
-      <MemoryRouter>
-        <StaffDashboardPage />
-      </MemoryRouter>
-    );
-
+  it('renders the existing overview, total and per-slot counts including full and empty slots', async () => {
+    renderPage();
     expect(screen.getByRole('heading', { level: 1, name: /overview/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /manage slots/i })).toHaveAttribute('href', '/staff/slots');
-
-    expect(screen.getByText(/scheduled slots/i)).toBeInTheDocument();
-    expect(screen.getByText(/available slots/i)).toBeInTheDocument();
-    expect(screen.getByText(/configured seats/i)).toBeInTheDocument();
-
-    expect(
-      await screen.findByText((_, el) => el.tagName === 'H3' && el.textContent === '12:00 – 13:00')
-    ).toBeInTheDocument();
-    expect(screen.getByText('Lunch')).toBeInTheDocument();
-    expect(await screen.findByText('Mountain lunch')).toBeInTheDocument();
+    const card = (await byTime('12:00 – 13:00')).closest('article');
+    expect(stats('Scheduled slots')).toHaveTextContent('4');
+    expect(stats('Configured seats')).toHaveTextContent('100');
+    expect(stats('Booked seats')).toHaveTextContent('48');
+    expect(stats('Remaining seats')).toHaveTextContent('52');
+    expect(stats('Daily occupancy')).toHaveTextContent('48%');
+    expect(dailyTableCount()).toHaveTextContent('3/4');
+    expect(screen.getByRole('progressbar', { name: 'Daily occupancy percentage' })).toHaveAttribute('value', '48');
+    expect(within(card).getByText('18/24')).toBeInTheDocument();
+    expect(within(card).getByText('1/1 tables booked')).toBeInTheDocument();
+    expect(within(card).getByText('18', { selector: 'strong' })).toBeInTheDocument();
+    expect(within(card).getByText('6', { selector: 'strong' })).toBeInTheDocument();
+    expect(within(card).getByRole('progressbar')).toHaveAttribute('value', '75');
+    expect(screen.getByText('Full')).toBeInTheDocument();
+    expect(screen.getByText('0 of 32 seats booked')).toBeInTheDocument();
+    expect(await within(card).findByText('Mountain lunch')).toBeInTheDocument();
     expect(listSlotMenus).toHaveBeenCalledWith(1);
-
-    const statusBadge = screen.getByText('Available', { selector: '.staff-status' });
-    expect(statusBadge).toBeInTheDocument();
   });
 
-  it('should display empty schedule message when no slots are configured', async () => {
-    listStaffSlots.mockResolvedValueOnce({ slots: [] });
-
-    render(
-      <MemoryRouter>
-        <StaffDashboardPage />
-      </MemoryRouter>
-    );
-
-    expect(await screen.findByText(/no slots configured/i)).toBeInTheDocument();
-    const createSlotLink = screen.getByRole('link', { name: /create a slot/i });
-    expect(createSlotLink).toBeInTheDocument();
-    expect(createSlotLink).toHaveAttribute('href', '/staff/slots');
-  });
-
-  it('should display error message when fetching slots fails', async () => {
-    listStaffSlots.mockRejectedValueOnce(new Error('Failed to load slots database'));
-
-    render(
-      <MemoryRouter>
-        <StaffDashboardPage />
-      </MemoryRouter>
-    );
-
-    const errorAlert = await screen.findByRole('alert');
-    expect(errorAlert).toHaveTextContent(/failed to load slots database/i);
-  });
-
-  it('computes stats accurately for mixed available and off slots and handles missing slots array', async () => {
-    listStaffSlots.mockResolvedValueOnce({
-      slots: [
-        {
-          id: 1,
-          meal: 'lunch',
-          status: 'available',
-          startTime: '12:00',
-          endTime: '13:00',
-          tables: [
-            { tableId: 10, tableIdentifier: 'T1', seats: 4 },
-            { tableId: 11, tableIdentifier: 'T2', seats: 2 },
-          ],
-        },
-        {
-          id: 2,
-          meal: 'dinner',
-          status: 'off',
-          startTime: '19:00',
-          endTime: '20:30',
-          tables: [{ tableId: 12, tableIdentifier: 'T3', seats: 6 }],
-        },
-      ],
-    });
-
-    render(
-      <MemoryRouter>
-        <StaffDashboardPage />
-      </MemoryRouter>
-    );
-
-    expect(
-      await screen.findByText((_, el) => el.tagName === 'H3' && el.textContent === '12:00 – 13:00')
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText((_, el) => el.tagName === 'H3' && el.textContent === '19:00 – 20:30')
-    ).toBeInTheDocument();
-
-    expect(screen.getByText('Off', { selector: '.staff-status' })).toBeInTheDocument();
-    expect(screen.getByText(/1 tables · 6 seats/i)).toBeInTheDocument();
-
-    const statValues = screen.getAllByText(/^(2|1|6)$/).map((el) => el.textContent);
-    expect(statValues).toEqual(['2', '1', '6']);
-  });
-
-  it('re-fetches schedule when the selected date changes and handles empty payload', async () => {
+  it('keeps daily totals when filtering and switches to the table with expandable details', async () => {
     const user = userEvent.setup();
-    listStaffSlots
-      .mockResolvedValueOnce({
-        slots: [
-          {
-            id: 1,
-            meal: 'breakfast',
-            status: 'available',
-            startTime: '08:00',
-            endTime: '09:30',
-            tables: [{ tableId: 1, tableIdentifier: 'T1', seats: 4 }],
-          },
-        ],
-      })
-      .mockResolvedValueOnce({});
+    renderPage();
+    await byTime('12:00 – 13:00');
+    await user.click(screen.getByRole('button', { name: 'Lunch', exact: true }));
+    expect(screen.getAllByRole('article')).toHaveLength(2);
+    expect(stats('Booked seats')).toHaveTextContent('48');
+    expect(stats('Daily occupancy')).toHaveTextContent('48%');
+    await user.click(screen.getByRole('button', { name: 'Table', exact: true }));
+    const table = screen.getByRole('table');
+    expect(within(table).getAllByRole('row')).toHaveLength(3);
+    expect(within(table).getByText('Full')).toBeInTheDocument();
+    await user.click(within(table).getByRole('button', { name: 'Show details for Lunch 12:00' }));
+    expect(await within(table).findByText('Mountain lunch')).toBeInTheDocument();
+    expect(within(table).getByText('T1')).toBeInTheDocument();
+    expect(within(table).getByText('18/24')).toBeInTheDocument();
+    await user.click(within(table).getByRole('button', { name: 'Hide details for Lunch 12:00' }));
+    expect(within(table).queryByText('T1')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Breakfast', exact: true }));
+    expect(screen.getByText('No matching slots')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Aperitif', exact: true }));
+    expect(within(screen.getByRole('table')).getByText('Aperitif')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cards', exact: true }));
+    expect(await byTime('17:00 – 18:00')).toBeInTheDocument();
+  });
 
-    render(
-      <MemoryRouter>
-        <StaffDashboardPage />
-      </MemoryRouter>
-    );
+  it('distinguishes free, partially booked and full tables and counts only tables with bookings', async () => {
+    listStaffSlots.mockResolvedValue({ slots: [{ ...slot(1, 'lunch', '12:00', '13:00', 24, 6), tables: [
+      { tableId: 1, tableIdentifier: 'T1', seats: 4, freeSeats: 4 },
+      { tableId: 2, tableIdentifier: 'T2', seats: 6, freeSeats: 3 },
+      { tableId: 3, tableIdentifier: 'T3', seats: 8, freeSeats: 0 },
+    ] }] });
+    renderPage();
+    const card = (await byTime('12:00 – 13:00')).closest('article');
+    expect(stats('Daily occupancy')).toHaveTextContent('61%');
+    expect(dailyTableCount()).toHaveTextContent('2/3');
+    expect(within(card).getByText('2/3 tables booked')).toBeInTheDocument();
+    expect(within(card).getByText('0/4').closest('.occupancy-table-chip')).toHaveClass('is-free');
+    expect(within(card).getByText('3/6').closest('.occupancy-table-chip')).toHaveClass('is-partial');
+    expect(within(card).getByText('8/8').closest('.occupancy-table-chip')).toHaveClass('is-full');
+  });
 
-    expect(
-      await screen.findByText((_, el) => el.tagName === 'H3' && el.textContent === '08:00 – 09:30')
-    ).toBeInTheDocument();
+  it('keeps unknown table occupancy distinct from zero bookings', async () => {
+    listStaffSlots.mockResolvedValue({ slots: [slot(1, 'lunch', '12:00', '13:00', 6, undefined)] });
+    renderPage();
+    const card = (await byTime('12:00 – 13:00')).closest('article');
+    expect(stats('Daily occupancy')).toHaveTextContent('—');
+    expect(dailyTableCount()).toHaveTextContent('—/1');
+    expect(within(card).getByText('—/6').closest('.occupancy-table-chip')).toHaveClass('is-unknown');
+  });
 
-    const dateButton = screen.getByRole('button', { name: /choose schedule date/i });
-    await user.click(dateButton);
+  it('marks an explicitly non-bookable slot without excluding its capacity', async () => {
+    listStaffSlots.mockResolvedValue({ slots: [slot(1, 'lunch', '12:00', '13:00', 6, 2, 'off')] });
+    renderPage();
+    expect(await screen.findByText('Not bookable')).toBeInTheDocument();
+    expect(stats('Configured seats')).toHaveTextContent('6');
+    expect(stats('Booked seats')).toHaveTextContent('4');
+  });
 
-    const differentDay = screen.getByRole('button', { name: '20 Nov 2026' });
-    expect(differentDay).toBeDefined();
-    await user.click(differentDay);
+  it('shows an error rather than false zero totals when the schedule request fails', async () => {
+    listStaffSlots.mockRejectedValue(new Error('Failed to load slots database'));
+    renderPage();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load slots database');
+    expect(screen.getAllByText('—')).toHaveLength(5);
+    expect(screen.queryByText('No slots configured')).not.toBeInTheDocument();
+  });
 
-    await waitFor(() => expect(listStaffSlots).toHaveBeenCalledTimes(2));
-    expect(listStaffSlots).toHaveBeenLastCalledWith('2026-11-20');
-    expect(await screen.findByText(/no slots configured/i)).toBeInTheDocument();
+  it('re-fetches on date change and retains the selected view and filter', async () => {
+    const user = userEvent.setup();
+    listStaffSlots.mockResolvedValueOnce({ slots: sample() }).mockResolvedValueOnce({ slots: [] });
+    renderPage();
+    await byTime('12:00 – 13:00');
+    await user.click(screen.getByRole('button', { name: 'Lunch', exact: true }));
+    await user.click(screen.getByRole('button', { name: 'Table', exact: true }));
+    await user.click(screen.getByRole('button', { name: /choose schedule date/i }));
+    await user.click(screen.getByRole('button', { name: '20 Nov 2026' }));
+    await waitFor(() => expect(listStaffSlots).toHaveBeenLastCalledWith('2026-11-20'));
+    expect(await screen.findByText('No slots configured')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Table', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Lunch', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('refreshes booked and remaining values on focus without changing the date', async () => {
+    listStaffSlots.mockResolvedValueOnce({ slots: sample() }).mockResolvedValue({ slots: [slot(1, 'lunch', '12:00', '13:00', 24, 12)] });
+    renderPage();
+    await byTime('12:00 – 13:00');
+    fireEvent(window, new Event('focus'));
+    await waitFor(() => expect(stats('Booked seats')).toHaveTextContent('12'));
+    expect(stats('Remaining seats')).toHaveTextContent('12');
+    expect(listStaffSlots).toHaveBeenLastCalledWith('2026-11-15');
   });
 });
