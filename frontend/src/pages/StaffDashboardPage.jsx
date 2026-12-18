@@ -5,6 +5,7 @@ import { mealLabel, todayInHut } from '../api/slots.js';
 import { listStaffOverview } from '../api/occupancy.js';
 import { SlotMenuSummary } from '../components/SlotMenuAssignments.jsx';
 import StaffDatePicker from '../components/StaffDatePicker.jsx';
+import { hutNowKey } from '../utils/bookingList.js';
 import '../styles/staff-menus.css';
 import '../styles/staff-occupancy.css';
 
@@ -44,6 +45,12 @@ function occupancyTone(percent) {
 
 function slotStatus(slot) {
   if (slot.status !== 'available') return 'Not bookable';
+  // No capacity was ever set up, so 0 remaining seats does not mean sold out.
+  if (slot.configuredSeats === 0) return 'No tables';
+  // Nobody can book once the slot has started. The periodic refresh keeps this current.
+  const now = hutNowKey();
+  if (`${slot.date}T${slot.endTime}` <= now) return 'Ended';
+  if (`${slot.date}T${slot.startTime}` <= now) return 'In progress';
   if (slot.bookedSeats === null) return 'Unknown';
   if (slot.remainingSeats === 0) return 'Full';
   return 'Available';
@@ -59,7 +66,7 @@ function OccupancyIndicator({ slot, compact = false }) {
         <strong>{label}</strong>
       </div>
       {percent !== null && <progress aria-label={`Occupancy for ${mealLabel(slot.meal)} ${slot.startTime}`} max={100} value={percent} style={{ '--occupancy-fill': occupancyTone(percent) }} />}
-      {!compact && <small>{percent === null ? 'Occupancy unavailable' : `${slot.bookedSeats} of ${slot.configuredSeats} seats booked`}</small>}
+      {!compact && <small>{slot.configuredSeats === 0 ? 'No seats to book' : percent === null ? 'Occupancy unavailable' : `${slot.bookedSeats} of ${slot.configuredSeats} seats booked`}</small>}
     </div>
   );
 }

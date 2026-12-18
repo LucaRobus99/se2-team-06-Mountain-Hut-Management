@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, within, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import userEvent from '@testing-library/user-event';
@@ -15,7 +15,7 @@ vi.mock('../../../src/api/slots.js', () => ({
 vi.mock('../../../src/api/menus.js', () => ({ listSlotMenus: vi.fn() }));
 
 const slot = (id, meal, startTime, endTime, seats, freeSeats, status = 'available') => ({
-  id, meal, startTime, endTime, status,
+  id, date: '2026-11-15', meal, startTime, endTime, status,
   tables: [{ tableId: id, tableIdentifier: `T${id}`, seats, freeSeats }],
 });
 const sample = () => [
@@ -34,6 +34,9 @@ function byTime(time) { return screen.findByRole('heading', { name: time, level:
 
 describe('StaffDashboardPage Component Integration Tests', () => {
   beforeEach(() => {
+    // 08:00 at the hut, before every sample slot. Only Date is faked; timers stay real.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-15T07:00:00Z'));
     vi.clearAllMocks();
     listStaffSlots.mockReset();
     listStaffOccupancy.mockReset();
@@ -42,6 +45,8 @@ describe('StaffDashboardPage Component Integration Tests', () => {
     listStaffOccupancy.mockRejectedValue(Object.assign(new Error('Not found'), { status: 404 }));
     listSlotMenus.mockResolvedValue({ menus: [{ id: 7, name: 'Mountain lunch' }], editable: true });
   });
+
+  afterEach(() => { vi.useRealTimers(); });
 
   it('shows loading and five dash placeholders before slots resolve', async () => {
     let resolveSlots;
@@ -135,6 +140,43 @@ describe('StaffDashboardPage Component Integration Tests', () => {
     expect(await screen.findByText('Not bookable')).toBeInTheDocument();
     expect(stats('Configured seats')).toHaveTextContent('6');
     expect(stats('Booked seats')).toHaveTextContent('4');
+  });
+
+  it('labels a slot without tables as "No tables", not as full or unavailable', async () => {
+    const user = userEvent.setup();
+    listStaffSlots.mockResolvedValue({ slots: [{ ...slot(1, 'lunch', '12:00', '13:00', 6, 6), tables: [] }] });
+    renderPage();
+    expect(await screen.findByText('No tables')).toHaveClass('staff-status--off');
+    expect(screen.getByText('No seats to book')).toBeInTheDocument();
+    expect(screen.queryByText('Full')).not.toBeInTheDocument();
+    expect(screen.queryByText('Occupancy unavailable')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Table', exact: true }));
+    expect(within(screen.getByRole('table')).getByText('No tables')).toBeInTheDocument();
+  });
+
+  // Hut time is UTC+1 in November.
+  it.each([
+    ['one minute before the start', '2026-11-15T10:59:00Z', 'Available'],
+    ['at the start', '2026-11-15T11:00:00Z', 'In progress'],
+    ['one minute before the end', '2026-11-15T11:59:00Z', 'In progress'],
+    ['at the end', '2026-11-15T12:00:00Z', 'Ended'],
+    ['on a later day', '2026-11-16T07:00:00Z', 'Ended'],
+  ])('shows the status of a 12:00-13:00 slot %s and keeps its seat counts', async (_when, time, status) => {
+    vi.setSystemTime(new Date(time));
+    listStaffSlots.mockResolvedValue({ slots: [slot(1, 'lunch', '12:00', '13:00', 24, 6)] });
+    renderPage();
+    const card = (await byTime('12:00 – 13:00')).closest('article');
+    expect(card.querySelector('.staff-status')).toHaveTextContent(status);
+    expect(within(card).getByText('18 of 24 seats booked')).toBeInTheDocument();
+  });
+
+  it('shows "Ended" instead of "Full" for a past slot that was full', async () => {
+    vi.setSystemTime(new Date('2026-11-16T07:00:00Z'));
+    listStaffSlots.mockResolvedValue({ slots: [slot(1, 'lunch', '12:00', '13:00', 24, 0)] });
+    renderPage();
+    expect(await screen.findByText('Ended')).toBeInTheDocument();
+    expect(screen.queryByText('Full')).not.toBeInTheDocument();
+    expect(screen.getByText('24 of 24 seats booked')).toBeInTheDocument();
   });
 
   it('shows an error rather than false zero totals when the schedule request fails', async () => {
