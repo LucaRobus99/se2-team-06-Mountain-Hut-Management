@@ -10,8 +10,10 @@ const HUT_NAME = 'Edelweiss Hut';
 /**
  * MH-20: planned-hike registrations, one hiker at a time.
  *
- * The DAO is ownership-agnostic: a hike that does not exist or belongs to
- * another hiker always reads as a plain 404, never as "exists but not yours".
+ * DAO reads are ownership-agnostic, so the service checks the owner: a hike
+ * that does not exist or belongs to another hiker always reads as a plain
+ * 404, never as "exists but not yours". The MH-22 completion write
+ * (hikeDao.completeOwnedHike) enforces the owner itself, in SQL.
  * `id`, `hikerId`, `status`, `completedAt` and `createdAt` are never taken
  * from the request body — ownership comes from the session, timestamps come
  * from the DB default / injected clock.
@@ -62,8 +64,9 @@ export function createHikeService({ hikeDao, predefinedHikeDao, db, timeZone, no
       departureTime: hike.departureAt.split('T')[1],
       returnDate: hike.expectedReturnAt.split('T')[0],
       returnTime: hike.expectedReturnAt.split('T')[1],
-      completedAt: hike.completedAt,
       status: projectStatus(hike, nowLocal),
+      // MH-22: stored hut-local closure time; null while the hike is open.
+      completedAt: hike.completedAt ?? null,
       passages,
     };
   }
@@ -145,16 +148,21 @@ export function createHikeService({ hikeDao, predefinedHikeDao, db, timeZone, no
       }
 
       const nowLocal = clock();
+      // One guarded write decides the race; read only to explain a no-op.
+      const completed = await hikeDao.completeOwnedHike(hikeId, user.id, nowLocal);
+      if (completed) return toResponse(completed, nowLocal);
+
       const found = await hikeDao.findById(hikeId);
       if (!found || found.hikerId !== user.id) {
         throw new NotFoundError('Hike not found.');
       }
-      if (found.completedAt != null) {
-        return toResponse(found, nowLocal);
+      // The write skipped an owned hike that is still open: the SQL guard and
+      // the checks above disagree. Never report that as a successful closure.
+      if (found.completedAt == null) {
+        throw new ConflictError('Hike could not be closed.', 'HIKE_NOT_CLOSED');
       }
-
-      const completed = await hikeDao.updateHikeCompletion(hikeId, nowLocal);
-      return toResponse(completed, nowLocal);
+      // Already closed: final state, returned unchanged (idempotent).
+      return toResponse(found, nowLocal);
     },
 
     /** MH-20-04: read-only catalogue of predefined hikes; no CRUD by design. */
