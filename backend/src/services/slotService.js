@@ -578,45 +578,14 @@ export function createSlotService({ slotDao, db, timeZone, now = () => new Date(
       assertStaff(user);
       const { date } = validateListSlotsQuery(query);
       const dateToUse = date ?? todayInZone(timeZone, now());
+      const occupancy = await slotDao.listOccupancyByDateRange(dateToUse, dateToUse);
+      const slots = occupancy.map(({ slotId, capacity, ...slot }) => ({
+        id: slotId,
+        ...slot,
+        configuredSeats: capacity,
+      }));
 
-      // Ottieni tutti gli slot per la data specificata
-      const slots = await slotDao.listByDate(dateToUse);
-
-      // Ottieni le informazioni di occupazione per ogni slot
-      const occupancyData = await slotDao.getOccupancyForDate(dateToUse);
-
-      // Mappa i dati di occupazione per ogni slot
-      const slotsWithOccupancy = slots.map((slot) => {
-        const slotOccupancy = occupancyData.find((o) => o.slotId === slot.id);
-        const tables = slotOccupancy?.tables || [];
-
-        // Calcola il totale dei posti, prenotati e disponibili
-        const configuredSeats = tables.reduce((sum, table) => sum + table.seats, 0);
-        const bookedSeats = tables.reduce((sum, table) => sum + (table.booked || 0), 0);
-        const remainingSeats = configuredSeats - bookedSeats;
-
-        return {
-          id: slot.id,
-          date: slot.date,
-          startTime: slot.start_time,
-          endTime: slot.end_time,
-          meal: slot.meal,
-          status: slot.status,
-          configuredSeats,
-          bookedSeats,
-          remainingSeats,
-          tables: tables.map((table) => (
-            {
-              tableId: table.tableId,
-              tableLabel: table.tableLabel,
-              seats: table.seats,
-              booked: table.booked || 0,
-            }
-          )),
-        };
-      });
-
-      return { date: dateToUse, slots: slotsWithOccupancy };
+      return { date: dateToUse, slots };
     },
 
     /**
