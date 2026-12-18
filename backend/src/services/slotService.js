@@ -573,6 +573,21 @@ export function createSlotService({ slotDao, db, timeZone, now = () => new Date(
       return { date, meal, slots: result };
     },
 
+    /** MH-12: occupancy monitoring for staff. */
+    async listOccupancy(user, query) {
+      assertStaff(user);
+      const { date } = validateListSlotsQuery(query);
+      const dateToUse = date ?? todayInZone(timeZone, now());
+      const occupancy = await slotDao.listOccupancyByDateRange(dateToUse, dateToUse);
+      const slots = occupancy.map(({ slotId, capacity, ...slot }) => ({
+        id: slotId,
+        ...slot,
+        configuredSeats: capacity,
+      }));
+
+      return { date: dateToUse, slots };
+    },
+
     /**
      * MH-07: staff availability (`{ staff: true }`) includes slots that start
      * within the hikers' two-hour cut-off, but never slots that already started.
