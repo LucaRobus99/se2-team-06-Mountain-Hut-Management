@@ -1,8 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import SlotMenuAssignments, { SlotMenuSummary } from '../../../src/components/SlotMenuAssignments.jsx';
 import * as menusApi from '../../../src/api/menus.js';
+
+let latestValidateInput = null;
 
 vi.mock('../../../src/api/menus.js', () => ({
   listMenus: vi.fn(),
@@ -17,36 +19,39 @@ vi.mock('../../../src/api/slots.js', () => ({
 }));
 
 vi.mock('../../../src/components/StaffMenuEditor.jsx', () => ({
-  StaffMenuEditor: ({ initial, onSave, onCancel }) => (
-    <div data-testid="mock-editor">
-      <span>{initial ? `Editing:${initial.name}` : 'Creating:new'}</span>
-      <button
-        type="button"
-        onClick={() =>
-          onSave({
-            name: initial ? `${initial.name} Edited` : 'Custom Hut Menu',
-            content: initial ? initial.content : '<p>Polenta</p>',
-          })
-        }
-      >
-        Save Editor
-      </button>
-      <button
-        type="button"
-        onClick={() =>
-          onSave({
-            name: initial ? initial.name : 'Equivalent Menu',
-            content: '<p>**Same text**</p>',
-          })
-        }
-      >
-        Save Equivalent Content
-      </button>
-      <button type="button" onClick={() => onCancel()}>
-        Cancel Editor
-      </button>
-    </div>
-  ),
+  StaffMenuEditor: ({ initial, validateInput, onSave, onCancel }) => {
+    latestValidateInput = validateInput;
+    return (
+      <div data-testid="mock-editor">
+        <span>{initial ? `Editing:${initial.name}` : 'Creating:new'}</span>
+        <button
+          type="button"
+          onClick={() =>
+            onSave({
+              name: initial ? `${initial.name} Edited` : 'Custom Hut Menu',
+              content: initial ? initial.content : '<p>Polenta</p>',
+            })
+          }
+        >
+          Save Editor
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            onSave({
+              name: initial ? initial.name : 'Equivalent Menu',
+              content: '<p>**Same text**</p>',
+            })
+          }
+        >
+          Save Equivalent Content
+        </button>
+        <button type="button" onClick={() => onCancel()}>
+          Cancel Editor
+        </button>
+      </div>
+    );
+  },
 }));
 
 vi.mock('../../../src/components/MenuDrawer.jsx', () => ({
@@ -87,6 +92,7 @@ const sampleLibrary = [
 describe('SlotMenuAssignments & SlotMenuSummary - Component Tests', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    latestValidateInput = null;
     Object.defineProperty(window, 'matchMedia', {
       writable: true,
       value: vi.fn().mockImplementation((query) => ({
@@ -103,7 +109,7 @@ describe('SlotMenuAssignments & SlotMenuSummary - Component Tests', () => {
   });
 
   describe('SlotMenuAssignments', () => {
-    it('opens a management drawer, returns from preview and edit, and closes without changing the slot', async () => {
+    it('opens a management drawer, returns from preview and edit, toggles browse, and closes without changing the slot', async () => {
       const user = userEvent.setup();
       const onClose = vi.fn();
       menusApi.listMenus.mockResolvedValue(sampleLibrary);
@@ -129,10 +135,60 @@ describe('SlotMenuAssignments & SlotMenuSummary - Component Tests', () => {
       await user.click(screen.getByRole('button', { name: 'Browse available menus' }));
       expect(screen.getByLabelText('Search compatible menus')).toBeInTheDocument();
       expect(screen.getAllByRole('button', { name: '+ Add' }).every((button) => button.disabled)).toBe(true);
+      await user.click(screen.getByRole('button', { name: 'Hide available menus' }));
+      expect(screen.queryByLabelText('Search compatible menus')).not.toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: 'Close Drawer' }));
       expect(onClose).toHaveBeenCalledTimes(1);
       expect(menusApi.updateSlotMenu).not.toHaveBeenCalled();
       expect(menusApi.deleteSlotMenu).not.toHaveBeenCalled();
+    });
+
+    it('rejects duplicate menu names assigned to the same slot in validateEditor', async () => {
+      menusApi.listMenus.mockResolvedValue(sampleLibrary);
+      menusApi.listSlotMenus.mockResolvedValue({
+        meal: 'lunch',
+        editable: true,
+        menus: [
+          { id: 55, sourceMenuId: 1, name: 'Alpine Stew', content: '<p>Stew</p>' },
+          { id: 56, sourceMenuId: 2, name: 'Cheese Fondue', content: '<p>Fondue</p>' },
+        ],
+      });
+
+      render(<SlotMenuAssignments slot={sampleSlot} />);
+      await waitFor(() => expect(screen.getAllByRole('button', { name: 'Edit' })).toHaveLength(2));
+
+      const [firstEditBtn] = screen.getAllByRole('button', { name: 'Edit' });
+      fireEvent.click(firstEditBtn);
+      expect(screen.getByTestId('mock-editor')).toBeInTheDocument();
+
+      expect(typeof latestValidateInput).toBe('function');
+      expect(() =>
+        latestValidateInput({ name: 'Cheese Fondue', content: '<p>Duplicate name</p>' })
+      ).toThrow(/already assigned to this slot/i);
+    });
+
+    it('rejects duplicate reusable template names when saveAsTemplate is true', async () => {
+      menusApi.listMenus.mockResolvedValue(sampleLibrary);
+      menusApi.listSlotMenus.mockResolvedValue({
+        meal: 'lunch',
+        editable: true,
+        menus: [{ id: 56, sourceMenuId: 2, name: 'Cheese Fondue', content: '<p>Fondue</p>' }],
+      });
+
+      render(<SlotMenuAssignments slot={sampleSlot} />);
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument());
+
+      fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+      expect(screen.getByTestId('mock-editor')).toBeInTheDocument();
+
+      expect(typeof latestValidateInput).toBe('function');
+      expect(() =>
+        latestValidateInput({
+          name: 'Alpine Stew',
+          content: '<p>Template name</p>',
+          saveAsTemplate: true,
+        })
+      ).toThrow(/reusable menu with this name already exists/i);
     });
 
     it('confirms discarding an unassigned selection when closing the management drawer', async () => {

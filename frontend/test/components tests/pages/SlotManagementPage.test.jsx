@@ -11,6 +11,7 @@ import {
   deleteCatalogTable,
   todayInHut,
 } from '../../../src/api/slots.js';
+import { addSlotMenu } from '../../../src/api/menus.js';
 
 vi.mock('../../../src/api/menus.js', () => ({
   listMenus: vi.fn(async () => []),
@@ -49,6 +50,7 @@ describe('SlotManagementPage Component Integration Tests', () => {
     createStaffSlot.mockReset();
     createCatalogTable.mockReset();
     deleteCatalogTable.mockReset();
+    vi.mocked(addSlotMenu).mockResolvedValue({});
     vi.mocked(todayInHut).mockReturnValue('2026-11-15');
     listStaffSlots.mockResolvedValue({ slots: [] });
     listSlotCatalog.mockResolvedValue({
@@ -171,7 +173,7 @@ describe('SlotManagementPage Component Integration Tests', () => {
     expect(screen.getByText(/No tables assigned/i)).toBeInTheDocument();
   });
 
-  it('should show validation errors when creating a table with empty identifier or a slot in the past', async () => {
+  it('should show validation errors when creating a table with empty identifier, duplicate name, or a slot in the past', async () => {
     const user = userEvent.setup();
     render(<MemoryRouter><SlotManagementPage /></MemoryRouter>);
     await user.click(screen.getByRole('button', { name: /create a new slot/i }));
@@ -182,6 +184,13 @@ describe('SlotManagementPage Component Integration Tests', () => {
     await user.click(screen.getByRole('button', { name: /^create table$/i }));
     expect(await screen.findByText(/enter a table identifier/i)).toBeInTheDocument();
     expect(createCatalogTable).not.toHaveBeenCalled();
+
+    await user.type(screen.getByLabelText('Table identifier'), 'T1');
+    await user.type(screen.getByLabelText('Fixed seats'), '4');
+    expect(screen.getByRole('button', { name: /^create table$/i })).toBeDisabled();
+    expect(
+      screen.getByText(/A table with this identifier already exists\. Select it from the catalog\./i)
+    ).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /close new table form/i }));
 
@@ -219,6 +228,8 @@ describe('SlotManagementPage Component Integration Tests', () => {
     expect(checkbox).toBeChecked();
 
     await user.click(screen.getByRole('button', { name: /next step/i }));
+    await user.click(screen.getByRole('button', { name: /back/i }));
+    await user.click(screen.getByRole('button', { name: /next step/i }));
     await user.click(screen.getByRole('button', { name: /review without menus/i }));
     await user.click(await screen.findByRole('button', { name: /confirm slot/i }));
 
@@ -230,6 +241,9 @@ describe('SlotManagementPage Component Integration Tests', () => {
     expect(createStaffSlot).toHaveBeenCalledWith(
       expect.objectContaining({ tables: [{ tableIdentifier: 'T1', seats: 2 }] })
     );
+
+    await user.click(screen.getByRole('button', { name: /dismiss confirmation/i }));
+    expect(screen.queryByText(/slot created successfully/i)).not.toBeInTheDocument();
   });
 
   it('should support copy tables mode from an existing slot', async () => {
@@ -316,7 +330,7 @@ describe('SlotManagementPage Component Integration Tests', () => {
     await user.click(screen.getByRole('button', { name: /finish removing tables/i }));
   });
 
-  it('should handle API creation errors gracefully', async () => {
+  it('should handle API creation errors and step-2 field errors gracefully', async () => {
     createStaffSlot.mockRejectedValueOnce(new Error('Server error during slot creation'));
 
     const user = userEvent.setup();
@@ -333,9 +347,19 @@ describe('SlotManagementPage Component Integration Tests', () => {
     await waitFor(() => {
       expect(screen.getByText(/server error during slot creation/i)).toBeInTheDocument();
     });
+
+    const tableErr = new Error('Invalid tables');
+    tableErr.details = [{ field: 'tables', message: 'Invalid table configuration' }];
+    createStaffSlot.mockRejectedValueOnce(tableErr);
+
+    await user.click(screen.getByRole('button', { name: /next step/i }));
+    await user.click(screen.getByRole('button', { name: /next step/i }));
+    await user.click(screen.getByRole('button', { name: /review without menus/i }));
+    await user.click(await screen.findByRole('button', { name: /confirm slot/i }));
+    expect(await screen.findByText('Invalid table configuration')).toBeInTheDocument();
   });
 
-  it('handles schedule load errors and catalog load errors', async () => {
+  it('handles schedule load errors, empty schedule dates, and catalog load errors', async () => {
     listStaffSlots.mockRejectedValueOnce(new Error('Failed to load slots'));
     listSlotCatalog.mockRejectedValueOnce(new Error('Catalog unavailable'));
 
@@ -457,3 +481,4 @@ describe('SlotManagementPage Component Integration Tests', () => {
     expect(await screen.findByText(/Cannot remove · used by an existing slot/i)).toBeInTheDocument();
   });
 });
+

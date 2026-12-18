@@ -36,6 +36,18 @@ vi.mock('../../../src/components/EditBookingForm.jsx', () => ({
       >
         Save Form Update
       </button>
+      <button
+        type="button"
+        onClick={() =>
+          onSaved({
+            ...booking,
+            partySize: 5,
+            confirmationEmail: { status: 'failed' },
+          })
+        }
+      >
+        Save Form Update Email Failed
+      </button>
     </div>
   ),
 }));
@@ -118,7 +130,7 @@ describe('MyBookingsPage Component Integration Tests', () => {
     );
     expect(screen.getByText('Seated together')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /close booking #101/i }));
+    await user.click(screen.getByRole('button', { name: /back to your bookings/i }));
     expect(screen.queryByRole('link', { name: /view full details/i })).not.toBeInTheDocument();
   });
 
@@ -173,14 +185,14 @@ describe('MyBookingsPage Component Integration Tests', () => {
     expect(screen.getByText('You have no cancelled bookings.')).toBeInTheDocument();
   });
 
-  it('handles cancellation modal, keep action, cancellation error, and confirmed cancellation', async () => {
+  it('handles cancellation modal, keep action, cancellation error, alreadyCancelled, and confirmed cancellation', async () => {
     getMyBookings.mockResolvedValueOnce(mockBookingsList);
     cancelBooking
       .mockRejectedValueOnce(new Error('Cancel failed'))
       .mockResolvedValueOnce({
         ...mockBookingsList[0],
         status: 'cancelled',
-        cancellationEmail: { status: 'failed' },
+        alreadyCancelled: true,
       });
 
     const user = userEvent.setup();
@@ -210,25 +222,22 @@ describe('MyBookingsPage Component Integration Tests', () => {
 
     await waitFor(() => {
       expect(cancelBooking).toHaveBeenCalledWith(101);
-      expect(
-        screen.getByText(
-          /booking cancelled successfully, but the cancellation email could not be sent\. reference #101\./i
-        )
-      ).toBeInTheDocument();
+      expect(screen.getByText(/this booking was already cancelled\./i)).toBeInTheDocument();
     });
     expect(
       screen.getByText(/this reservation is cancelled and remains in your history\./i)
     ).toBeInTheDocument();
   });
 
-  it('supports editing an upcoming booking and handles 48-hour cutoff or edit load errors', async () => {
+  it('supports editing an upcoming booking, reload fallback, edit load error, and 48-hour cutoff', async () => {
     getMyBookings
       .mockResolvedValueOnce(mockBookingsList)
       .mockResolvedValueOnce([
         { ...mockBookingsList[0], partySize: 3 },
         mockBookingsList[1],
         mockBookingsList[2],
-      ]);
+      ])
+      .mockRejectedValueOnce(new Error('Refresh failed'));
 
     const user = userEvent.setup();
 
@@ -246,13 +255,22 @@ describe('MyBookingsPage Component Integration Tests', () => {
     expect(screen.queryByTestId('edit-booking-form')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /change booking/i }));
-    await user.click(await screen.findByRole('button', { name: /save form update/i }));
+    await user.click(await screen.findByRole('button', { name: /save form update$/i }));
 
     expect(
       await screen.findByText(/booking updated successfully\. confirmation email sent\./i)
     ).toBeInTheDocument();
 
-    // Booking #101 is already selected, so click Change booking directly to test 48-hour cutoff
+    await user.click(screen.getByRole('button', { name: /change booking/i }));
+    await user.click(await screen.findByRole('button', { name: /save form update email failed/i }));
+    expect(
+      await screen.findByText(/booking updated successfully, but the confirmation email could not be sent\./i)
+    ).toBeInTheDocument();
+
+    getBooking.mockRejectedValueOnce(new Error('Could not load booking details'));
+    await user.click(screen.getByRole('button', { name: /change booking/i }));
+    expect(await screen.findByText('Could not load booking details')).toBeInTheDocument();
+
     getBooking.mockResolvedValueOnce({
       ...mockBookingsList[0],
       slot: { date: '2026-11-20', startTime: '12:00', endTime: '13:30', meal: 'lunch' },

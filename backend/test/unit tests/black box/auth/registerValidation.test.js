@@ -1,15 +1,24 @@
 import { describe, it, expect } from 'vitest';
-import { validateRegistration, validatedRegistration } from '../../../../src/auth/registerValidation.js';
+import {
+  validateRegistration,
+  validatedRegistration,
+} from '../../../../src/auth/registerValidation.js';
 
 describe('registerValidation - Black-Box Tests', () => {
+  const baseValidBody = {
+    name: 'Mario Rossi',
+    email: 'mario.rossi@example.com',
+    phone: '+39 333 1234567',
+    password: 'StrongPassword123!',
+  };
 
   describe('validateRegistration', () => {
-
-    it('should return an error if body is missing, null, not an object, or an array', () => {
+    it('returns a single body error when payload is missing, null, primitive, or an array', () => {
       const results = [
         validateRegistration(null),
         validateRegistration(undefined),
         validateRegistration('not-an-object'),
+        validateRegistration(42),
         validateRegistration([1, 2, 3]),
       ];
 
@@ -19,123 +28,134 @@ describe('registerValidation - Black-Box Tests', () => {
       }
     });
 
-    it('should pass validation successfully with valid registration data', () => {
-      const validBody = {
-        name: 'Mario Rossi',
-        email: 'mario.rossi@example.com',
-        phone: '+39 333 1234567',
-        password: 'StrongPassword123!',
-        notes: 'Vegetarian meals preferred',
-        emergencyContact: 'Jane Doe (+393339999999)',
-      };
+    it('accepts valid registration data with or without optional fields', () => {
+      expect(validateRegistration(baseValidBody)).toHaveLength(0);
 
-      const errors = validateRegistration(validBody);
-      expect(errors).toHaveLength(0);
+      expect(
+        validateRegistration({
+          ...baseValidBody,
+          notes: 'Vegetarian meals preferred',
+          emergencyContact: 'Jane Doe (+393339999999)',
+        })
+      ).toHaveLength(0);
     });
 
-    it('should detect required or missing fields (name, email, phone, password)', () => {
-      const incompleteBody = {
-        notes: 'Just notes',
-      };
+    it('rejects missing or whitespace-only required fields', () => {
+      const missingErrors = validateRegistration({ notes: 'Just notes' });
+      const missingFields = missingErrors.map((e) => e.field);
+      expect(missingFields).toContain('name');
+      expect(missingFields).toContain('email');
+      expect(missingFields).toContain('phone');
+      expect(missingFields).toContain('password');
 
-      const errors = validateRegistration(incompleteBody);
-      const fieldsInError = errors.map(e => e.field);
-
-      expect(fieldsInError).toContain('name');
-      expect(fieldsInError).toContain('email');
-      expect(fieldsInError).toContain('phone');
-      expect(fieldsInError).toContain('password');
-    });
-
-    it('should flag unknown fields that are not allowed', () => {
-      const bodyWithUnknown = {
-        name: 'Mario Rossi',
-        email: 'mario@example.com',
-        phone: '+393331234567',
+      const whitespaceErrors = validateRegistration({
+        name: '   ',
+        email: '  ',
+        phone: '\t ',
         password: 'Password123!',
-        role: 'admin', // Malicious attempt to inject role
+      });
+      expect(whitespaceErrors.map((e) => e.field)).toEqual(
+        expect.arrayContaining(['name', 'email', 'phone'])
+      );
+    });
+
+    it('rejects unknown fields such as role or unexpected keys', () => {
+      const errors = validateRegistration({
+        ...baseValidBody,
+        role: 'admin',
         unauthorizedKey: true,
-      };
+      });
+      const unknownErrors = errors.filter((e) => e.rule === 'unknown');
 
-      const errors = validateRegistration(bodyWithUnknown);
-      const unknownErrors = errors.filter(e => e.rule === 'unknown');
-      
       expect(unknownErrors).toHaveLength(2);
-      expect(unknownErrors.map(e => e.field)).toContain('role');
-      expect(unknownErrors.map(e => e.field)).toContain('unauthorizedKey');
+      expect(unknownErrors.map((e) => e.field)).toEqual(
+        expect.arrayContaining(['role', 'unauthorizedKey'])
+      );
     });
 
-    it('should validate email format correctness', () => {
-      const body = {
-        name: 'Mario Rossi',
-        email: 'invalid-email-format',
-        phone: '+393331234567',
-        password: 'Password123!',
-      };
+    it('validates email format, phone format, and password length boundaries', () => {
+      expect(
+        validateRegistration({ ...baseValidBody, email: 'invalid-email-format' }).some(
+          (e) => e.field === 'email'
+        )
+      ).toBe(true);
 
-      const errors = validateRegistration(body);
-      const emailError = errors.find(e => e.field === 'email');
-      expect(emailError).toBeDefined();
+      expect(
+        validateRegistration({ ...baseValidBody, phone: '123' }).some(
+          (e) => e.field === 'phone'
+        )
+      ).toBe(true);
+
+      expect(
+        validateRegistration({ ...baseValidBody, password: 'short' }).some(
+          (e) => e.field === 'password'
+        )
+      ).toBe(true);
+
+      expect(
+        validateRegistration({ ...baseValidBody, password: 'a'.repeat(129) }).some(
+          (e) => e.field === 'password'
+        )
+      ).toBe(true);
     });
 
-    it('should validate phone number format and minimum digits', () => {
-      const body = {
-        name: 'Mario Rossi',
-        email: 'mario@example.com',
-        phone: '123', // Too short (< 6 digits)
-        password: 'Password123!',
-      };
+    it('enforces maximum lengths on required and optional fields', () => {
+      expect(
+        validateRegistration({ ...baseValidBody, name: 'x'.repeat(101) }).some(
+          (e) => e.field === 'name'
+        )
+      ).toBe(true);
 
-      const errors = validateRegistration(body);
-      const phoneError = errors.find(e => e.field === 'phone');
-      expect(phoneError).toBeDefined();
+      expect(
+        validateRegistration({ ...baseValidBody, notes: 'n'.repeat(1001) }).some(
+          (e) => e.field === 'notes'
+        )
+      ).toBe(true);
+
+      expect(
+        validateRegistration({ ...baseValidBody, emergencyContact: 'c'.repeat(201) }).some(
+          (e) => e.field === 'emergencyContact'
+        )
+      ).toBe(true);
     });
-
-    it('should validate password length constraints (between 8 and 128 chars)', () => {
-      const bodyShortPass = {
-        name: 'Mario Rossi',
-        email: 'mario@example.com',
-        phone: '+393331234567',
-        password: 'short', // < 8 chars
-      };
-
-      const errors = validateRegistration(bodyShortPass);
-      const passError = errors.find(e => e.field === 'password');
-      expect(passError).toBeDefined();
-    });
-
   });
 
   describe('validatedRegistration (Sanitization and Wrapper)', () => {
-
-    it('should sanitize, trim, and normalize data when valid input is provided', () => {
-      const input = {
+    it('trims strings, lowercases email, and normalizes absent optional fields to null', () => {
+      const sanitized = validatedRegistration({
         name: '  Mario Rossi  ',
         email: '  MARIO.ROSSI@EXAMPLE.COM ',
         phone: ' +393331234567 ',
         password: 'Password123!',
-        notes: '  Some notes  ',
-        emergencyContact: ' Jane Doe ',
-      };
-
-      const sanitized = validatedRegistration(input);
+      });
 
       expect(sanitized).toEqual({
         name: 'Mario Rossi',
         email: 'mario.rossi@example.com',
         phone: '+393331234567',
         password: 'Password123!',
-        notes: 'Some notes',
-        emergencyContact: 'Jane Doe',
+        notes: null,
+        emergencyContact: null,
       });
     });
 
-    it('should throw an error if validatedRegistration receives invalid data', () => {
-      const invalidInput = { name: '' }; // Missing required fields
+    it('preserves trimmed optional values when provided', () => {
+      const sanitized = validatedRegistration({
+        name: '  Mario Rossi  ',
+        email: '  MARIO.ROSSI@EXAMPLE.COM ',
+        phone: ' +393331234567 ',
+        password: 'Password123!',
+        notes: '  Some notes  ',
+        emergencyContact: ' Jane Doe ',
+      });
 
-      expect(() => validatedRegistration(invalidInput)).toThrow();
+      expect(sanitized.notes).toBe('Some notes');
+      expect(sanitized.emergencyContact).toBe('Jane Doe');
     });
 
+    it('throws when given invalid registration data', () => {
+      expect(() => validatedRegistration({ name: '' })).toThrow();
+      expect(() => validatedRegistration(null)).toThrow();
+    });
   });
-
 });
