@@ -2,7 +2,7 @@
 
 You only need **Docker** and the two files in this folder: `compose.yaml` and `.env.example`.
 No source code, Node.js or build step is required: the images are downloaded from
-Docker Hub ([jenissevereau](https://hub.docker.com/u/jenissevereau)).
+Docker Hub ([lucarobustelli](https://hub.docker.com/u/lucarobustelli)).
 
 ## Prerequisites
 - Docker Desktop (Windows/macOS) or Docker Engine with the Compose plugin (Linux).
