@@ -1,9 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { setupSlotService, mockStaff, mockHiker } from '../../../helpers/slotServiceTestUtils.js';
+import { createSlotService } from '../../../../src/services/slotService.js';
 import {
   ValidationError,
   NotFoundError,
   ConflictError,
+  ForbiddenError,
   UnprocessableEntityError,
 } from '../../../../src/errors/AppError.js';
 
@@ -13,6 +15,9 @@ describe('slotService - Black-Box Tests', () => {
 
   beforeEach(() => {
     ({ slotDao, slotService } = setupSlotService());
+    if (!slotDao.listOccupancyByDateRange) {
+      slotDao.listOccupancyByDateRange = vi.fn();
+    }
   });
 
   describe('listAvailableSlots', () => {
@@ -188,9 +193,10 @@ describe('slotService - Black-Box Tests', () => {
     });
   });
 
-  describe('Staff Slot Management (getSlot, listSlots, createSlot)', () => {
-    it('should throw ForbiddenError if a non-staff user tries to retrieve a slot', async () => {
+  describe('Staff Slot Management (getSlot, listSlots, listOccupancy, createSlot)', () => {
+    it('should throw ForbiddenError if a non-staff user tries to retrieve a slot or occupancy', async () => {
       await expect(slotService.getSlot(mockHiker, 101)).rejects.toThrow();
+      await expect(slotService.listOccupancy(mockHiker, {})).rejects.toThrow(ForbiddenError);
     });
 
     it('should successfully retrieve slot details for staff', async () => {
@@ -226,6 +232,40 @@ describe('slotService - Black-Box Tests', () => {
       expect(res.meal).toBe('lunch');
       expect(res.slots).toHaveLength(1);
       expect(res.slots[0].id).toBe(10);
+    });
+
+    it('should list occupancy for staff defaulting to today or using the requested date', async () => {
+      slotDao.listOccupancyByDateRange.mockResolvedValueOnce([
+        {
+          slotId: 12,
+          capacity: 24,
+          start_time: '12:00',
+          end_time: '13:30',
+          meal: 'lunch',
+          bookedSeats: 10,
+        },
+      ]);
+
+      const defaultRes = await slotService.listOccupancy(mockStaff, {});
+      expect(slotDao.listOccupancyByDateRange).toHaveBeenCalledWith('2026-08-14', '2026-08-14');
+      expect(defaultRes).toEqual({
+        date: '2026-08-14',
+        slots: [
+          {
+            id: 12,
+            start_time: '12:00',
+            end_time: '13:30',
+            meal: 'lunch',
+            bookedSeats: 10,
+            configuredSeats: 24,
+          },
+        ],
+      });
+
+      slotDao.listOccupancyByDateRange.mockResolvedValueOnce([]);
+      const datedRes = await slotService.listOccupancy(mockStaff, { date: '2026-08-20' });
+      expect(slotDao.listOccupancyByDateRange).toHaveBeenCalledWith('2026-08-20', '2026-08-20');
+      expect(datedRes).toEqual({ date: '2026-08-20', slots: [] });
     });
 
     it('should successfully create a new slot with tableLabel and create unknown catalog tables on the fly', async () => {
@@ -277,6 +317,52 @@ describe('slotService - Black-Box Tests', () => {
           date: '2026-08-14',
           startTime: '12:30',
           endTime: '13:30',
+          meal: 'lunch',
+          tables: [{ tableIdentifier: 'T1', seats: 4 }],
+        })
+      ).rejects.toThrow(ConflictError);
+    });
+
+    it('should create a slot without db.transaction and map DB overlap trigger errors to ConflictError', async () => {
+      const noTxService = createSlotService({
+        slotDao,
+        db: {},
+        timeZone: 'Europe/Rome',
+        now: () => new Date('2026-08-14T08:00:00Z'),
+      });
+
+      slotDao.findMealByType.mockResolvedValue({ id: 2, meal_type: 'lunch' });
+      slotDao.listByDate.mockResolvedValue([]);
+      slotDao.findTableByLabel.mockResolvedValue({ id: 1, seats: 4 });
+      slotDao.createSlot.mockResolvedValue(108);
+      slotDao.addTableToSlot.mockResolvedValue();
+      slotDao.findById.mockResolvedValue({
+        id: 108,
+        date: '2026-08-14',
+        start_time: '12:00',
+        end_time: '13:00',
+        status: 'available',
+        meal: 'lunch',
+      });
+      slotDao.getTablesWithFreeForSlot.mockResolvedValue([
+        { id: 1, label: 'T1', seats: 4, free: 4 },
+      ]);
+
+      const created = await noTxService.createSlot(mockStaff, {
+        date: '2026-08-14',
+        startTime: '12:00',
+        endTime: '13:00',
+        meal: 'lunch',
+        tables: [{ tableIdentifier: 'T1', seats: 4 }],
+      });
+      expect(created.id).toBe(108);
+
+      slotDao.createSlot.mockRejectedValueOnce(new Error('trigger: slot overlaps another slot'));
+      await expect(
+        noTxService.createSlot(mockStaff, {
+          date: '2026-08-14',
+          startTime: '13:30',
+          endTime: '14:30',
           meal: 'lunch',
           tables: [{ tableIdentifier: 'T1', seats: 4 }],
         })
@@ -434,7 +520,6 @@ describe('slotService - Black-Box Tests', () => {
 
   describe('Weekly copy (previewWeeklyCopy & copyWeeklySchedule)', () => {
     it('should validate week dates, Monday constraints, order, and past targets', async () => {
-      // 2026-08-17 is Monday; 2026-08-18 is Tuesday
       await expect(
         slotService.previewWeeklyCopy(mockStaff, {
           sourceWeekStart: '2026-08-18',
@@ -488,6 +573,7 @@ describe('slotService - Black-Box Tests', () => {
 
       const sourceSlots = [
         { id: 10, date: '2026-08-17', start_time: '12:00', end_time: '13:00', meal_id: 2, status: 'available' },
+        { id: 11, date: '2026-08-18', start_time: '18:00', end_time: '19:00', meal_id: 4, status: 'available' },
       ];
 
       slotDao.listByDateRange
@@ -498,7 +584,7 @@ describe('slotService - Black-Box Tests', () => {
         sourceWeekStart: '2026-08-17',
         targetWeekStart: '2026-08-24',
       });
-      expect(preview.sourceCount).toBe(1);
+      expect(preview.sourceCount).toBe(2);
       expect(preview.targetCount).toBe(0);
 
       slotDao.listByDateRange
@@ -531,7 +617,7 @@ describe('slotService - Black-Box Tests', () => {
         targetWeekStart: '2026-08-24',
         expectedRevision: preview.revision,
       });
-      expect(copied).toEqual({ targetWeekStart: '2026-08-24', copiedCount: 1 });
+      expect(copied).toEqual({ targetWeekStart: '2026-08-24', copiedCount: 2 });
       expect(slotDao.clearSlotsByDateRange).toHaveBeenCalledWith(slotDao, '2026-08-24', '2026-08-30');
     });
   });

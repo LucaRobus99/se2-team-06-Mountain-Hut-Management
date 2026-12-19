@@ -1,14 +1,22 @@
-import { describe, it, expect, vi, beforeAll } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import StaffTimePicker from '../../../src/components/StaffTimePicker.jsx';
 
-// Mock scrollIntoView for jsdom environment compatibility
 beforeAll(() => {
   Element.prototype.scrollIntoView = vi.fn();
 });
 
 describe('StaffTimePicker Component Tests', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    Object.defineProperty(window, 'innerHeight', {
+      value: 800,
+      writable: true,
+      configurable: true,
+    });
+  });
+
   it('should render trigger button with formatted time value and accessibility attributes correctly', () => {
     render(
       <>
@@ -158,7 +166,7 @@ describe('StaffTimePicker Component Tests', () => {
     render(
       <StaffTimePicker
         id="time-picker"
-        value=""
+        value="invalid"
         onChange={() => {}}
         label="Select time"
       />
@@ -167,7 +175,7 @@ describe('StaffTimePicker Component Tests', () => {
     expect(screen.getByText('12:00')).toBeInTheDocument();
   });
 
-  it('should close on Escape (restoring focus) or outside pointerdown when open', async () => {
+  it('should handle Escape, non-Escape keys, and inside vs outside pointerdown when open', async () => {
     const user = userEvent.setup();
 
     render(
@@ -184,6 +192,13 @@ describe('StaffTimePicker Component Tests', () => {
 
     const triggerButton = screen.getByRole('button', { name: /select time/i });
     await user.click(triggerButton);
+    const dialog = screen.getByRole('dialog', { name: /select time picker/i });
+    expect(dialog).toBeInTheDocument();
+
+    fireEvent.pointerDown(within(dialog).getByText('Hour'));
+    expect(screen.getByRole('dialog', { name: /select time picker/i })).toBeInTheDocument();
+
+    fireEvent.keyDown(document, { key: 'Enter' });
     expect(screen.getByRole('dialog', { name: /select time picker/i })).toBeInTheDocument();
 
     await user.keyboard('{Escape}');
@@ -197,7 +212,40 @@ describe('StaffTimePicker Component Tests', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('should open above when space below is smaller than desired height and smaller than space above', async () => {
+  it('should adjust scrollTop when list dimensions are available', async () => {
+    const user = userEvent.setup();
+
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function () {
+      return this.classList?.contains('staff-time-list') ? 200 : 32;
+    });
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function () {
+      return this.classList?.contains('staff-time-list') ? 200 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function () {
+      if (this.classList?.contains('staff-time-list')) {
+        return { top: 100, bottom: 300, left: 0, right: 80, width: 80, height: 200, x: 0, y: 100, toJSON: () => {} };
+      }
+      if (this.classList?.contains('is-selected')) {
+        return { top: 240, bottom: 272, left: 0, right: 80, width: 80, height: 32, x: 0, y: 240, toJSON: () => {} };
+      }
+      return { top: 50, bottom: 82, left: 0, right: 120, width: 120, height: 32, x: 0, y: 50, toJSON: () => {} };
+    });
+
+    render(
+      <StaffTimePicker
+        id="time-picker"
+        value="14:30"
+        onChange={() => {}}
+        label="Select time"
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: /select time/i }));
+    const hoursListbox = screen.getByRole('listbox', { name: /hours/i });
+    expect(hoursListbox.scrollTop).not.toBe(0);
+  });
+
+  it('should open above when space below is smaller than desired height and smaller than space above, and stay below otherwise', async () => {
     const user = userEvent.setup();
 
     Object.defineProperty(window, 'innerHeight', { value: 200, configurable: true });
@@ -213,7 +261,7 @@ describe('StaffTimePicker Component Tests', () => {
       toJSON: () => {},
     });
 
-    render(
+    const { rerender } = render(
       <StaffTimePicker
         id="time-picker"
         value="14:30"
@@ -227,6 +275,32 @@ describe('StaffTimePicker Component Tests', () => {
       'staff-time-panel--above'
     );
 
-    vi.restoreAllMocks();
+    await user.click(screen.getByRole('button', { name: /done/i }));
+    Object.defineProperty(window, 'innerHeight', { value: 250, configurable: true });
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+      top: 100,
+      bottom: 120,
+      left: 0,
+      right: 100,
+      width: 100,
+      height: 20,
+      x: 0,
+      y: 100,
+      toJSON: () => {},
+    });
+
+    rerender(
+      <StaffTimePicker
+        id="time-picker"
+        value="14:30"
+        onChange={() => {}}
+        label="Select time"
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: /select time/i }));
+    expect(screen.getByRole('dialog', { name: /select time picker/i })).not.toHaveClass(
+      'staff-time-panel--above'
+    );
   });
 });

@@ -43,7 +43,11 @@ vi.mock('react-bootstrap', () => {
     <Component data-testid="offcanvas-title">{children}</Component>
   );
 
-  Offcanvas.Body = ({ children }) => <div data-testid="offcanvas-body">{children}</div>;
+  Offcanvas.Body = ({ children, ref }) => (
+    <div ref={ref} data-testid="offcanvas-body">
+      {children}
+    </div>
+  );
 
   return { Offcanvas };
 });
@@ -120,6 +124,68 @@ describe('MenuDrawer & MenuPreviewDrawer - Component Tests', () => {
       await userEvent.setup().click(screen.getByRole('button', { name: 'Close' }));
       expect(onClose).toHaveBeenCalledTimes(1);
       expect(screen.getByText('Editor Form')).toBeInTheDocument();
+    });
+
+    it('supports management mode, resets scrollTop when title changes, and renders subtitle and publicMenu class', () => {
+      const onClose = vi.fn();
+      const { rerender } = render(
+        <MenuDrawer
+          title="First View"
+          subtitle={<span>Lunch · 12:00–14:00</span>}
+          eyebrow="Hut menus"
+          management
+          publicMenu
+          onClose={onClose}
+        >
+          <div>Management Content</div>
+        </MenuDrawer>
+      );
+
+      const offcanvas = screen.getByTestId('offcanvas');
+      expect(offcanvas).toHaveClass('is-management', 'eh-public-menu-drawer');
+      expect(screen.getByText('Hut menus')).toBeInTheDocument();
+      expect(screen.getByText('Lunch · 12:00–14:00')).toBeInTheDocument();
+
+      const body = screen.getByTestId('offcanvas-body');
+      body.scrollTop = 240;
+
+      rerender(
+        <MenuDrawer
+          title="Second View"
+          subtitle={<span>Lunch · 12:00–14:00</span>}
+          eyebrow="Hut menus"
+          management
+          publicMenu
+          onClose={onClose}
+        >
+          <div>Management Content</div>
+        </MenuDrawer>
+      );
+
+      expect(body.scrollTop).toBe(0);
+    });
+
+    it('hides close button and blocks onClose when busy or suspended', () => {
+      const onClose = vi.fn();
+      const { rerender } = render(
+        <MenuDrawer title="Saving..." onClose={onClose} busy>
+          <div>Saving</div>
+        </MenuDrawer>
+      );
+
+      expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
+      fireEvent.click(screen.getByTestId('trigger-hide'));
+      expect(onClose).not.toHaveBeenCalled();
+
+      rerender(
+        <MenuDrawer title="Suspended" onClose={onClose} suspended>
+          <div>Suspended</div>
+        </MenuDrawer>
+      );
+
+      expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
+      fireEvent.click(screen.getByTestId('trigger-hide'));
+      expect(onClose).not.toHaveBeenCalled();
     });
   });
 

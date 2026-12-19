@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../../../src/app.js';
 import { createTestDb } from '../helpers/dbHelper.js';
@@ -26,6 +26,10 @@ describe('StaffRoutes - Integration Tests', () => {
 
   describe('Authentication & Authorization checks', () => {
     it('should return 401 Unauthorized when accessing staff endpoints without logging in', async () => {
+      const hikesRes = await request(app).get('/api/staff/hikes');
+      expect(hikesRes.status).toBe(401);
+      expect(hikesRes.body.error.code).toBe('UNAUTHENTICATED');
+
       const response = await request(app).get('/api/staff/hikers?query=hanna');
       expect(response.status).toBe(401);
       expect(response.body.error.code).toBe('UNAUTHENTICATED');
@@ -46,7 +50,12 @@ describe('StaffRoutes - Integration Tests', () => {
         .post('/api/auth/login')
         .send({ email: 'hiker@hut.test', password: 'password' });
 
-      const getRes = await agent.get('/api/staff/availability?date=2026-11-15&meal=lunch&partySize=2');
+      const hikesRes = await agent.get('/api/staff/hikes');
+      expect(hikesRes.status).toBe(403);
+      expect(hikesRes.body.error.code).toBe('FORBIDDEN');
+
+      const getRes = await agent
+        .get('/api/staff/availability?date=2026-11-15&meal=lunch&partySize=2');
       expect(getRes.status).toBe(403);
       expect(getRes.body.error.code).toBe('FORBIDDEN');
 
@@ -81,11 +90,33 @@ describe('StaffRoutes - Integration Tests', () => {
     });
   });
 
-  describe('Staff endpoints (GET /hikers, GET /availability, GET /availability/:slotId/seating, POST /bookings)', () => {
+  describe('Staff endpoints (GET /hikes, GET /hikers, GET /availability, GET /availability/:slotId/seating, POST /bookings)', () => {
     beforeEach(async () => {
       await agent
         .post('/api/auth/login')
         .send({ email: 'employee@hut.test', password: 'password' });
+    });
+
+    it('should return active/overdue hikes on the trail for staff on GET /api/staff/hikes', async () => {
+      const response = await agent.get('/api/staff/hikes');
+      expect(response.status).toBe(200);
+      expect(Array.isArray(response.body.hikes ?? response.body)).toBe(true);
+    });
+
+    it('should forward unexpected errors on GET /api/staff/hikes to next(err)', async () => {
+      const originalQuery = db.query.bind(db);
+      const spy = vi.spyOn(db, 'query').mockImplementation((sql, params) => {
+        if (typeof sql === 'string' && /hikes/i.test(sql) && !/sessions/i.test(sql)) {
+          return Promise.reject(new Error('Simulated hike query failure'));
+        }
+        return originalQuery(sql, params);
+      });
+
+      const response = await agent.get('/api/staff/hikes');
+      expect(response.status).toBe(500);
+      expect(response.body).toHaveProperty('error');
+
+      spy.mockRestore();
     });
 
     it('should search hikers using query or q parameter and handle invalid query errors', async () => {
@@ -99,7 +130,7 @@ describe('StaffRoutes - Integration Tests', () => {
 
       const oneCharacter = await agent.get('/api/staff/hikers').query({ query: 'H' });
       expect(oneCharacter.status).toBe(200);
-      expect(oneCharacter.body.hikers.some(hiker => /hanna/i.test(hiker.name))).toBe(true);
+      expect(oneCharacter.body.hikers.some((hiker) => /hanna/i.test(hiker.name))).toBe(true);
 
       const invalidRes = await agent.get('/api/staff/hikers').query({ query: ' ' });
       expect([400, 422]).toContain(invalidRes.status);
@@ -131,9 +162,7 @@ describe('StaffRoutes - Integration Tests', () => {
     });
 
     it('should return seating info for a valid slotId and handle a non-existent slotId', async () => {
-      const okRes = await agent
-        .get('/api/staff/availability/3/seating')
-        .query({ partySize: 2 });
+      const okRes = await agent.get('/api/staff/availability/3/seating').query({ partySize: 2 });
       expect(okRes.status).toBe(200);
 
       const missingRes = await agent
@@ -177,24 +206,29 @@ describe('StaffRoutes - Integration Tests', () => {
 
     it('marks confirmed slots for the requested hiker only and stops marking them after cancellation', async () => {
       const created = await agent.post('/api/staff/bookings').send({
-        mode: 'existingHiker', slotId: 3, partySize: 2, hikerId: 3,
+        mode: 'existingHiker',
+        slotId: 3,
+        partySize: 2,
+        hikerId: 3,
       });
       expect(created.status).toBe(201);
       const query = { date: '2026-11-15', meal: 'lunch', partySize: 1 };
       const response = await agent.get('/api/staff/availability').query({ ...query, hikerId: 3 });
       expect(response.status).toBe(200);
       expect(response.headers['cache-control']).toBe('no-store');
-      expect(response.body.slots.find(slot => slot.id === 3)?.alreadyBooked).toBe(true);
-      expect(response.body.slots.find(slot => slot.id === 4)?.alreadyBooked).toBe(false);
+      expect(response.body.slots.find((slot) => slot.id === 3)?.alreadyBooked).toBe(true);
+      expect(response.body.slots.find((slot) => slot.id === 4)?.alreadyBooked).toBe(false);
       const generic = await agent.get('/api/staff/availability').query(query);
-      expect(generic.body.slots.find(slot => slot.id === 3)).not.toHaveProperty('alreadyBooked');
+      expect(generic.body.slots.find((slot) => slot.id === 3)).not.toHaveProperty('alreadyBooked');
       const invalid = await agent.get('/api/staff/availability').query({ ...query, hikerId: 'x' });
       expect(invalid.status).toBe(400);
       const staffId = await agent.get('/api/staff/availability').query({ ...query, hikerId: 1 });
       expect(staffId.status).toBe(404);
       await db.query("UPDATE bookings SET status = 'cancelled' WHERE id = $1", [created.body.id]);
-      const afterCancellation = await agent.get('/api/staff/availability').query({ ...query, hikerId: 3 });
-      expect(afterCancellation.body.slots.find(slot => slot.id === 3)?.alreadyBooked).toBe(false);
+      const afterCancellation = await agent
+        .get('/api/staff/availability')
+        .query({ ...query, hikerId: 3 });
+      expect(afterCancellation.body.slots.find((slot) => slot.id === 3)?.alreadyBooked).toBe(false);
     });
 
     it('should set Cache-Control: no-store when creating a newHiker booking with initialPassword', async () => {
