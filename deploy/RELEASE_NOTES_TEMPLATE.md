@@ -7,8 +7,8 @@ Download `compose.yaml`, `.env.example` and `README.md` from the assets below, c
 `.env.example` to `.env`, then run `docker compose pull && docker compose up -d`.
 
 Images:
-- `jenissevereau/mountain-hut-backend:RELEASE_VERSION`
-- `jenissevereau/mountain-hut-frontend:RELEASE_VERSION`
+- `lucarobustelli/mountain-hut-backend:RELEASE_VERSION`
+- `lucarobustelli/mountain-hut-frontend:RELEASE_VERSION`
 
 ### What's new
 <!-- Edit the release on GitHub to describe the changes. -->

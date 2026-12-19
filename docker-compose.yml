@@ -3,7 +3,7 @@
 #   docker compose down -v           → also deletes the database (fresh seed on next start)
 #
 # The Product Owner uses deploy/compose.yaml instead, which pulls the published
-# images from Docker Hub (jenissevereau/mountain-hut-*) and needs no source code.
+# images from Docker Hub (lucarobustelli/mountain-hut-*) and needs no source code.
 name: mountain-hut-dev
 
 services:
@@ -27,7 +27,7 @@ services:
 
   backend:
     build: ./backend
-    image: jenissevereau/mountain-hut-backend:dev
+    image: lucarobustelli/mountain-hut-backend:dev
     # Development secrets, Mailgun credentials and template names come from the
     # backend's own .env. Explicit `environment` below overrides the database URL
     # and cookie settings for the Docker network.
@@ -47,7 +47,7 @@ services:
 
   frontend:
     build: ./frontend
-    image: jenissevereau/mountain-hut-frontend:dev
+    image: lucarobustelli/mountain-hut-frontend:dev
     ports:
       - "${APP_PORT:-8081}:8080"
     depends_on:
