@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { setupSlotService, mockStaff, mockHiker } from '../../../helpers/slotServiceTestUtils.js';
 import { rejectionOf } from '../../../helpers/rejectionOf.js';
+import { createSlotService } from '../../../../src/services/slotService.js';
 import {
   ValidationError,
   ForbiddenError,
@@ -14,6 +15,9 @@ describe('slotService - White-Box Tests', () => {
 
   beforeEach(() => {
     ({ slotDao, slotService } = setupSlotService());
+    if (!slotDao.listOccupancyByDateRange) {
+      slotDao.listOccupancyByDateRange = vi.fn();
+    }
   });
 
   describe('Internal Query Validation Branches (validateSlotsQuery)', () => {
@@ -109,6 +113,7 @@ describe('slotService - White-Box Tests', () => {
   describe('Staff Authentication and Authorization (assertStaff)', () => {
     it('should throw ForbiddenError when a non-staff user attempts to execute staff-only operations', async () => {
       await expect(slotService.getSlot(mockHiker, 101)).rejects.toThrow(ForbiddenError);
+      await expect(slotService.listOccupancy(mockHiker, {})).rejects.toThrow(ForbiddenError);
       await expect(slotService.listCatalog(mockHiker)).rejects.toThrow(ForbiddenError);
       await expect(slotService.createCatalogTable(mockHiker, { tableIdentifier: 'T1', seats: 4 })).rejects.toThrow(ForbiddenError);
       await expect(slotService.deleteCatalogTable(mockHiker, 1)).rejects.toThrow(ForbiddenError);
@@ -129,6 +134,39 @@ describe('slotService - White-Box Tests', () => {
 
       const result = await slotService.getSlot(mockStaff, 101);
       expect(result.id).toBe(101);
+    });
+  });
+
+  describe('Occupancy Monitoring Branches (listOccupancy)', () => {
+    it('should fall back to todayInZone when query is undefined or date is nullish, and map rows', async () => {
+      slotDao.listOccupancyByDateRange.mockResolvedValueOnce([
+        { slotId: 7, capacity: 16, start_time: '18:00', end_time: '19:30', meal: 'dinner', status: 'available' },
+      ]);
+
+      const resUndefined = await slotService.listOccupancy(mockStaff);
+      expect(slotDao.listOccupancyByDateRange).toHaveBeenCalledWith('2026-08-14', '2026-08-14');
+      expect(resUndefined).toEqual({
+        date: '2026-08-14',
+        slots: [
+          {
+            id: 7,
+            start_time: '18:00',
+            end_time: '19:30',
+            meal: 'dinner',
+            status: 'available',
+            configuredSeats: 16,
+          },
+        ],
+      });
+
+      slotDao.listOccupancyByDateRange.mockResolvedValueOnce([]);
+      const resExplicit = await slotService.listOccupancy(mockStaff, { date: '2026-08-21' });
+      expect(slotDao.listOccupancyByDateRange).toHaveBeenCalledWith('2026-08-21', '2026-08-21');
+      expect(resExplicit).toEqual({ date: '2026-08-21', slots: [] });
+
+      await expect(slotService.listOccupancy(mockStaff, { date: '2026-13-40' })).rejects.toThrow(
+        ValidationError
+      );
     });
   });
 
@@ -280,6 +318,39 @@ describe('slotService - White-Box Tests', () => {
         })
       ).rejects.toBeInstanceOf(ValidationError);
     });
+
+    it('should execute doCreate directly when db has no transaction method', async () => {
+      const serviceWithoutTx = createSlotService({
+        slotDao,
+        db: null,
+        timeZone: 'Europe/Rome',
+        now: () => new Date('2026-08-14T08:00:00Z'),
+      });
+
+      slotDao.findMealByType.mockResolvedValue({ id: 2, meal_type: 'lunch' });
+      slotDao.listByDate.mockResolvedValue([]);
+      slotDao.findTableByLabel.mockResolvedValue({ id: 1, seats: 4 });
+      slotDao.createSlot.mockResolvedValue(202);
+      slotDao.addTableToSlot.mockResolvedValue();
+      slotDao.findById.mockResolvedValue({
+        id: 202,
+        date: '2026-08-14',
+        start_time: '12:00',
+        end_time: '13:00',
+        status: 'available',
+        meal: 'lunch',
+      });
+      slotDao.getTablesWithFreeForSlot.mockResolvedValue([]);
+
+      const created = await serviceWithoutTx.createSlot(mockStaff, {
+        date: '2026-08-14',
+        startTime: '12:00',
+        endTime: '13:00',
+        meal: 'lunch',
+        tables: [{ tableIdentifier: 'T1', seats: 4 }],
+      });
+      expect(created.id).toBe(202);
+    });
   });
 
   describe('Internal Table Validation Branches (validateCreateSlotBody)', () => {
@@ -353,6 +424,10 @@ describe('slotService - White-Box Tests', () => {
       slotDao.deleteTable.mockResolvedValueOnce(false);
       await expect(slotService.deleteCatalogTable(mockStaff, 99)).rejects.toThrow(NotFoundError);
 
+      const unexpectedError = new Error('deadlock detected');
+      slotDao.deleteTable.mockRejectedValueOnce(unexpectedError);
+      await expect(slotService.deleteCatalogTable(mockStaff, 1)).rejects.toBe(unexpectedError);
+
       slotDao.deleteTable.mockRejectedValueOnce(Object.assign(new Error('fk'), { code: '23503' }));
       await expect(slotService.deleteCatalogTable(mockStaff, 1)).rejects.toMatchObject({ code: 'TABLE_IN_USE' });
 
@@ -360,10 +435,13 @@ describe('slotService - White-Box Tests', () => {
       await expect(slotService.deleteCatalogTable(mockStaff, 1)).resolves.toBeUndefined();
     });
 
-    it('should cover weekly copy validation, conflicts, stale preview and copy execution', async () => {
+    it('should cover weekly copy validation, conflicts, stale preview, missing tableSets and copy execution', async () => {
       await expect(slotService.previewWeeklyCopy(mockStaff, {})).rejects.toThrow(ValidationError);
       await expect(
         slotService.previewWeeklyCopy(mockStaff, { sourceWeekStart: '2026-08-18', targetWeekStart: '2026-08-24' })
+      ).rejects.toThrow(ValidationError);
+      await expect(
+        slotService.previewWeeklyCopy(mockStaff, { sourceWeekStart: '2026-08-17', targetWeekStart: '2026-08-18' })
       ).rejects.toThrow(ValidationError);
       await expect(
         slotService.previewWeeklyCopy(mockStaff, { sourceWeekStart: '2026-08-17', targetWeekStart: '2026-08-14' })
@@ -387,6 +465,7 @@ describe('slotService - White-Box Tests', () => {
 
       const srcSlots = [
         { id: 10, date: '2026-08-17', start_time: '12:00', end_time: '13:00', meal_id: 2, status: 'available' },
+        { id: 11, date: '2026-08-18', start_time: '18:00', end_time: '19:00', meal_id: 4, status: 'available' },
       ];
       const tgtSlots = [
         { id: 20, date: '2026-08-24', start_time: '12:00', end_time: '13:00', meal_id: 2, status: 'available' },
@@ -402,9 +481,9 @@ describe('slotService - White-Box Tests', () => {
         sourceWeekStart: '2026-08-17',
         targetWeekStart: '2026-08-24',
       });
-      expect(preview.sourceCount).toBe(1);
+      expect(preview.sourceCount).toBe(2);
       expect(preview.targetCount).toBe(1);
-      expect(preview.sourceDays).toBe(1);
+      expect(preview.sourceDays).toBe(2);
 
       slotDao.listByDateRange.mockResolvedValueOnce(srcSlots).mockResolvedValueOnce(tgtSlots);
       await expect(
@@ -429,10 +508,11 @@ describe('slotService - White-Box Tests', () => {
         sourceWeekStart: '2026-08-17',
         targetWeekStart: '2026-08-24',
         expectedRevision: preview.revision,
-        expectedSourceSlotIds: [10],
+        expectedSourceSlotIds: [10, 11],
         expectedTargetSlotIds: [20],
       });
-      expect(copied).toEqual({ targetWeekStart: '2026-08-24', copiedCount: 1 });
+      expect(copied).toEqual({ targetWeekStart: '2026-08-24', copiedCount: 2 });
+      expect(slotDao.addTableToSlot).toHaveBeenCalledTimes(1);
       expect(slotDao.addTableToSlot).toHaveBeenCalledWith(slotDao, 30, 1, 4);
     });
   });

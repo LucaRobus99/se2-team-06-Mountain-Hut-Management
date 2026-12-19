@@ -40,9 +40,32 @@ vi.mock('../../../src/components/SlotConfirmModal.jsx', () => ({
     ) : null,
 }));
 
+async function selectTimeInPicker(user, triggerName, dialogName, hourText, minuteText) {
+  await user.click(screen.getByRole('button', { name: triggerName }));
+  const dialog = await screen.findByRole('dialog', { name: dialogName });
+  const hoursListbox = within(dialog).getByRole('listbox', { name: /hours/i });
+  const minutesListbox = within(dialog).getByRole('listbox', { name: /minutes/i });
+  await user.click(within(hoursListbox).getByRole('option', { name: hourText }));
+  await user.click(within(minutesListbox).getByRole('option', { name: minuteText }));
+  await user.click(within(dialog).getByRole('button', { name: 'Done' }));
+}
+
+
 describe('SlotManagementPage Component Integration Tests', () => {
   beforeAll(() => {
     Element.prototype.scrollIntoView = vi.fn();
+    if (!window.matchMedia) {
+      window.matchMedia = vi.fn().mockImplementation((query) => ({
+        matches: false,
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      }));
+    }
   });
 
   beforeEach(() => {
@@ -138,7 +161,8 @@ describe('SlotManagementPage Component Integration Tests', () => {
     expect(screen.queryByText('3 tables included')).not.toBeInTheDocument();
   });
 
-  it('should render page headings and load daily schedule slots including off status', async () => {
+  it('should render page headings, load daily schedule slots including off status, and open menu drawer', async () => {
+    const user = userEvent.setup();
     listStaffSlots.mockResolvedValueOnce({
       slots: [
         {
@@ -161,7 +185,7 @@ describe('SlotManagementPage Component Integration Tests', () => {
     });
 
     render(<MemoryRouter><SlotManagementPage /></MemoryRouter>);
-    await userEvent.setup().click(screen.getByRole('button', { name: /create a new slot/i }));
+    await user.click(screen.getByRole('button', { name: /create a new slot/i }));
 
     expect(screen.getByRole('heading', { level: 1, name: /slot management/i })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: /daily schedule/i })).toBeInTheDocument();
@@ -171,6 +195,12 @@ describe('SlotManagementPage Component Integration Tests', () => {
     expect(screen.getByText('T1: 4')).toBeInTheDocument();
     expect(screen.getByText('Off')).toBeInTheDocument();
     expect(screen.getByText(/No tables assigned/i)).toBeInTheDocument();
+
+    const menuButtons = screen.getAllByRole('button', { name: /\+ add menus/i });
+    await user.click(menuButtons[0]);
+    const closeBtn = await screen.findByRole('button', { name: /close/i });
+    await user.click(closeBtn);
+    await waitFor(() => expect(screen.queryByRole('button', { name: /close/i })).not.toBeInTheDocument());
   });
 
   it('should show validation errors when creating a table with empty identifier, duplicate name, or a slot in the past', async () => {
@@ -297,6 +327,31 @@ describe('SlotManagementPage Component Integration Tests', () => {
     });
   });
 
+  it('exercises slot-date, slot-meal, slot-start, and slot-end change handlers in step 1', async () => {
+    const user = userEvent.setup();
+    render(<MemoryRouter><SlotManagementPage /></MemoryRouter>);
+    await user.click(screen.getByRole('button', { name: /create a new slot/i }));
+
+    await user.click(await screen.findByRole('button', { name: /meal type/i }));
+    await user.click(screen.getByRole('option', { name: /dinner/i }));
+
+    await selectTimeInPicker(user, /start time/i, /start time picker/i, '18', '30');
+    await selectTimeInPicker(user, /end time/i, /end time picker/i, '20', '00');
+
+    await user.click(screen.getByRole('button', { name: /choose service date/i }));
+    const dateDialog = await screen.findByRole('dialog');
+    const tomorrowBtn =
+      within(dateDialog).queryByRole('button', { name: /tomorrow/i }) ||
+      within(dateDialog)
+        .getAllByRole('button')
+        .find((btn) => /^\d+$/.test(btn.textContent?.trim() || '') && Number(btn.textContent) > 15);
+    if (tomorrowBtn) {
+      await user.click(tomorrowBtn);
+    }
+
+    await waitFor(() => expect(screen.getByRole('button', { name: /next step/i })).toBeEnabled());
+  });
+
   it('reuses an existing service time, creates a table, and removes an unused table', async () => {
     const user = userEvent.setup();
     createCatalogTable.mockResolvedValueOnce({ tableId: 9, tableIdentifier: 'Terrace', seats: 6 });
@@ -359,22 +414,58 @@ describe('SlotManagementPage Component Integration Tests', () => {
     expect(await screen.findByText('Invalid table configuration')).toBeInTheDocument();
   });
 
-  it('handles schedule load errors, empty schedule dates, and catalog load errors', async () => {
-    listStaffSlots.mockRejectedValueOnce(new Error('Failed to load slots'));
-    listSlotCatalog.mockRejectedValueOnce(new Error('Catalog unavailable'));
+  it('handles schedule load errors and service check errors', async () => {
+    listStaffSlots.mockRejectedValue(new Error('Failed to load slots'));
 
     const user = userEvent.setup();
     render(<MemoryRouter><SlotManagementPage /></MemoryRouter>);
     await user.click(screen.getByRole('button', { name: /create a new slot/i }));
 
     expect(await screen.findByText('Failed to load slots')).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByRole('button', { name: /next step/i })).toBeEnabled());
-    await user.click(screen.getByRole('button', { name: /next step/i }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /next step/i })).toBeDisabled();
+    });
+    expect(screen.getByText(/select another date/i)).toBeInTheDocument();
+  });
+
+  it('handles catalog load errors in step 2', async () => {
+    listStaffSlots.mockResolvedValue({ slots: [] });
+    listSlotCatalog.mockRejectedValueOnce(new Error('Catalog unavailable'));
+
+    const user = userEvent.setup();
+    render(<MemoryRouter><SlotManagementPage /></MemoryRouter>);
+    await user.click(screen.getByRole('button', { name: /create a new slot/i }));
+
+    const nextBtn = await screen.findByRole('button', { name: /next step/i });
+    await waitFor(() => expect(nextBtn).toBeEnabled());
+    await user.click(nextBtn);
+
     expect(await screen.findByText('Catalog unavailable')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /next step/i })).toBeDisabled();
   });
 
-  it('opens and cancels the confirmation modal cleanly', async () => {
+  it('handles submit-time schedule verification error in step 1', async () => {
+    let callCount = 0;
+    listStaffSlots.mockImplementation(async () => {
+      callCount += 1;
+      if (callCount === 3) {
+        throw new Error('Schedule check timeout');
+      }
+      return { slots: [] };
+    });
+
+    const user = userEvent.setup();
+    render(<MemoryRouter><SlotManagementPage /></MemoryRouter>);
+    await user.click(screen.getByRole('button', { name: /create a new slot/i }));
+
+    const nextBtn = await screen.findByRole('button', { name: /next step/i });
+    await waitFor(() => expect(nextBtn).toBeEnabled());
+    await user.click(nextBtn);
+    expect(await screen.findByText('Schedule check timeout')).toBeInTheDocument();
+    await waitFor(() => expect(nextBtn).toBeEnabled());
+  });
+
+  it('opens and cancels the confirmation modal cleanly, and handles step-3 close', async () => {
     const user = userEvent.setup();
     render(<MemoryRouter><SlotManagementPage /></MemoryRouter>);
     await user.click(screen.getByRole('button', { name: /create a new slot/i }));
@@ -383,6 +474,13 @@ describe('SlotManagementPage Component Integration Tests', () => {
     await user.click(screen.getByRole('button', { name: /next step/i }));
     await user.click(await screen.findByRole('checkbox', { name: /T1 2 seats/i }));
     await user.click(screen.getByRole('button', { name: /next step/i }));
+
+    const backFromStep3 = screen.queryByRole('button', { name: /back to tables/i });
+    if (backFromStep3) {
+      await user.click(backFromStep3);
+      await user.click(screen.getByRole('button', { name: /next step/i }));
+    }
+
     await user.click(screen.getByRole('button', { name: /review without menus/i }));
     expect(await screen.findByRole('dialog', { name: /confirm slot creation/i })).toBeInTheDocument();
 
@@ -466,7 +564,6 @@ describe('SlotManagementPage Component Integration Tests', () => {
 
     expect(screen.getByRole('button', { name: /next step/i })).toBeDisabled();
     listStaffSlots.mockResolvedValue({ slots: [] });
-    // The service check runs live; reconnecting re-reads the schedule.
     act(() => { window.dispatchEvent(new Event('online')); });
     await waitFor(() => expect(screen.getByRole('button', { name: /next step/i })).toBeEnabled());
     await user.click(screen.getByRole('button', { name: /next step/i }));
@@ -481,4 +578,3 @@ describe('SlotManagementPage Component Integration Tests', () => {
     expect(await screen.findByText(/Cannot remove · used by an existing slot/i)).toBeInTheDocument();
   });
 });
-
