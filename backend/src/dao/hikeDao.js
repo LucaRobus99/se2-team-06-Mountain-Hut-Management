@@ -142,7 +142,7 @@ export function createHikeDao(db) {
       return toRow(rows[0]);
     },
 
-    /**
+    /**ciao
      * MH-21: hikes in progress for staff monitoring, across all hikers.
      * Active = planned departure reached (departure_at <= nowLocal, issue #53)
      * and not completed or cancelled (completed_at IS NULL, MH-22).

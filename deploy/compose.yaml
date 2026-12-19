@@ -4,7 +4,7 @@
 #   2. docker compose pull && docker compose up -d
 #   3. Open http://localhost:8081  (or the APP_PORT you chose)
 #
-# Images: https://hub.docker.com/u/jenissevereau
+# Images: https://hub.docker.com/u/lucarobustelli
 # The compose file attached to each GitHub Release already pins that release's
 # version. With this copy, set MOUNTAIN_HUT_VERSION in .env (e.g. v1.0.0).
 name: mountain-hut
@@ -27,7 +27,7 @@ services:
     restart: unless-stopped
 
   backend:
-    image: jenissevereau/mountain-hut-backend:${MOUNTAIN_HUT_VERSION:-latest}
+    image: lucarobustelli/mountain-hut-backend:${MOUNTAIN_HUT_VERSION:-latest}
     # Mailgun credentials, sender and template names come from the same .env
     # used for the compose variables, so nothing has to be duplicated here.
     env_file:
@@ -46,7 +46,7 @@ services:
     restart: unless-stopped
 
   frontend:
-    image: jenissevereau/mountain-hut-frontend:${MOUNTAIN_HUT_VERSION:-latest}
+    image: lucarobustelli/mountain-hut-frontend:${MOUNTAIN_HUT_VERSION:-latest}
     ports:
       - "${APP_PORT:-8081}:8080"
     depends_on:

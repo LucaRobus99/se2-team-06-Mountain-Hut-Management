@@ -1,0 +1,93 @@
+# Publishes the backend and/or frontend Docker images to Docker Hub.
+#
+# **Automatico**: push su main → pubblica :latest di backend e frontend (se modificati).
+# **Manuale**: Actions → "Publish Docker images" → Run workflow, con:
+#   - "component": which image(s) to build & push (both | backend | frontend)
+#   - "version":   tag to apply to the pushed image(s) (default: latest)
+#
+# Required repo secrets (Settings -> Secrets and variables -> Actions):
+#   DOCKERHUB_USERNAME  Docker Hub account that owns the images (lucarobustelli)
+#   DOCKERHUB_TOKEN     a read/write access token for that account
+#
+# Usage:
+#   - **Automatico**: push su main → pubblica :latest di backend e frontend (se modificati).
+#   - **Manuale**: Actions → "Publish Docker images" → Run workflow, con:
+#       - "component": which image(s) to build & push (both | backend | frontend)
+#       - "version":   tag to apply to the pushed image(s) (default: latest)
+#
+# To publish a versioned release image, run with version = e.g. "v1.1.0"
+# (the compose files in deploy/ pin MOUNTAIN_HUT_VERSION to that tag).
+
+name: Publish Docker images
+
+on:
+  workflow_dispatch:
+    inputs:
+      component:
+        description: "Which image to publish"
+        required: true
+        default: "both"
+        type: choice
+        options:
+          - both
+          - backend
+          - frontend
+      version:
+        description: "Tag for the image(s) (default: latest)"
+        required: true
+        default: "latest"
+        type: string
+  push:
+    branches: [main]
+    paths:
+      - 'backend/**'
+      - 'frontend/**'
+
+permissions:
+  contents: read
+
+env:
+  DOCKERHUB: lucarobustelli
+
+jobs:
+  backend:
+    if: ${{ inputs.component == 'both' || inputs.component == 'backend' || github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: docker.io
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: ./backend
+          file: ./backend/Dockerfile
+          push: true
+          platforms: linux/amd64
+          tags: |
+            ${{ env.DOCKERHUB }}/mountain-hut-backend:${{ github.event_name == 'push' && 'latest' || inputs.version }}
+
+  frontend:
+    if: ${{ inputs.component == 'both' || inputs.component == 'frontend' || github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: docker.io
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: ./frontend
+          file: ./frontend/Dockerfile
+          push: true
+          platforms: linux/amd64
+          tags: |
+            ${{ env.DOCKERHUB }}/mountain-hut-frontend:${{ github.event_name == 'push' && 'latest' || inputs.version }}

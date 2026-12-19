@@ -93,5 +93,13 @@ export function createStaffRouter({ bookingService, slotService, hikeService, re
       res.status(201).json(await slotService.copyWeeklySchedule(req.user, req.body));
     } catch (err) { next(err); }
   });
+
+  /** MH-12: occupancy monitoring for staff. */
+  router.get('/occupancy', staffOnly, async (req, res, next) => {
+    try {
+      res.set('Cache-Control', 'no-store').json(await slotService.listOccupancy(req.user, req.query));
+    } catch (err) { next(err); }
+  });
+
   return router;
 }

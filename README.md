@@ -59,13 +59,13 @@ docker compose up --build
 
 Open **http://localhost:8081**. This builds the backend and frontend images and starts PostgreSQL, the backend and nginx (which serves the frontend and forwards `/api`). `docker compose down -v` also deletes the database.
 
-The Product Owner runs the **published** images from Docker Hub (`jenissevereau/mountain-hut-backend`, `jenissevereau/mountain-hut-frontend`) with [`deploy/compose.yaml`](deploy/compose.yaml) only; see [`deploy/README.md`](deploy/README.md). Images are built and pushed by [`.github/workflows/release.yml`](.github/workflows/release.yml) when a `v*` or `sprint-*` tag is pushed. If the SQL scripts changed since the previous release, the generated release notes tell the PO to run `docker compose down -v` (demo data is lost).
+The Product Owner runs the **published** images from Docker Hub (`lucarobustelli/mountain-hut-backend`, `lucarobustelli/mountain-hut-frontend`) with [`deploy/compose.yaml`](deploy/compose.yaml) only; see [`deploy/README.md`](deploy/README.md). Images are built and pushed by [`.github/workflows/release.yml`](.github/workflows/release.yml) when a `v*` or `sprint-*` tag is pushed. If the SQL scripts changed since the previous release, the generated release notes tell the PO to run `docker compose down -v` (demo data is lost).
 
 ## Build and push the images to Docker Hub
 
 ### Manual way
 
-Requires Docker with `buildx` (included in Docker Desktop) and an account with push rights on the `jenissevereau` namespace. Run from the repository root and set the version once:
+Requires Docker with `buildx` (included in Docker Desktop) and an account with push rights on the `lucarobustelli` namespace. Run from the repository root and set the version once:
 
 ```bash
 export VERSION=v1.0.0
@@ -86,22 +86,22 @@ export VERSION=v1.0.0
 3. Build and push the backend:
 
    ```bash
-   docker buildx build --platform linux/amd64,linux/arm64 -t jenissevereau/mountain-hut-backend:$VERSION -t jenissevereau/mountain-hut-backend:latest --push ./backend
+   docker buildx build --platform linux/amd64,linux/arm64 -t lucarobustelli/mountain-hut-backend:$VERSION -t lucarobustelli/mountain-hut-backend:latest --push ./backend
    ```
 
 4. Build and push the frontend:
 
    ```bash
-   docker buildx build --platform linux/amd64,linux/arm64 -t jenissevereau/mountain-hut-frontend:$VERSION -t jenissevereau/mountain-hut-frontend:latest --push ./frontend
+   docker buildx build --platform linux/amd64,linux/arm64 -t lucarobustelli/mountain-hut-frontend:$VERSION -t lucarobustelli/mountain-hut-frontend:latest --push ./frontend
    ```
 
 5. Check that both platforms were published:
 
    ```bash
-   docker buildx imagetools inspect jenissevereau/mountain-hut-frontend:$VERSION
+   docker buildx imagetools inspect lucarobustelli/mountain-hut-frontend:$VERSION
    ```
    ```bash
-   docker buildx imagetools inspect jenissevereau/mountain-hut-backend:$VERSION
+   docker buildx imagetools inspect lucarobustelli/mountain-hut-backend:$VERSION
    ```
 
 Note : A manual push does not run the tests or create the GitHub Release. Run the tests first (see [Tests and build](#tests-and-build)), and tell the Product Owner which version to use, including whether `docker compose down -v` is needed because the SQL scripts changed.
