@@ -26,7 +26,7 @@ export default function PartyRequirementsFields({ requirements, onChange, showEr
         <span className="eh-party-optional">Optional</span>
       </div>
       <p className="eh-party-explanation">
-        Add any allergies or special diets, including how many guests are affected.
+        Describe dietary needs and the number of guests affected.
       </p>
 
       {requirements.length === 0 && (
@@ -37,11 +37,14 @@ export default function PartyRequirementsFields({ requirements, onChange, showEr
         {requirements.map((entry, index) => {
           const descriptionId = `eh-diet-description-${entry.id}`;
           const allergyId = `eh-diet-allergy-${entry.id}`;
-          const invalidDescription = showErrors && !entry.description.trim();
+          const description = entry.description.trim();
+          const descriptionError = !description ? 'Enter a description or remove this entry.'
+            : description.length > MAX_REQUIREMENT_DESCRIPTION_LENGTH ? `Use ${MAX_REQUIREMENT_DESCRIPTION_LENGTH} characters or fewer.` : '';
+          const invalidDescription = showErrors && Boolean(descriptionError);
           return (
             <div className="eh-party-entry" key={entry.id}>
               <div className="eh-party-entry-heading">
-                <h3>Requirement {index + 1}</h3>
+                <h3 className="eh-diet-label">Requirement {index + 1}</h3>
                 <button type="button" className="eh-party-remove" disabled={disabled}
                   onClick={() => removeRequirement(entry.id)} aria-label={`Remove requirement ${index + 1}`}>
                   Remove
@@ -54,16 +57,12 @@ export default function PartyRequirementsFields({ requirements, onChange, showEr
                 onChange={(event) => updateRequirement(entry.id, { description: event.target.value })}
                 placeholder="e.g. 1 vegan guest with a peanut allergy"
                 aria-invalid={invalidDescription}
-                aria-describedby={`${descriptionId}-hint${invalidDescription ? ` ${descriptionId}-error` : ''}`} />
-              <span id={`${descriptionId}-hint`} className="eh-party-field-hint">
-                Include the number of people affected and their dietary needs.
-              </span>
-              {invalidDescription && <span id={`${descriptionId}-error`} className="eh-party-error" role="alert">Enter a description or remove this entry.</span>}
+                aria-describedby={invalidDescription ? `${descriptionId}-error` : undefined} />
+              {invalidDescription && <span id={`${descriptionId}-error`} className="eh-party-error" role="alert">{descriptionError}</span>}
               <label className="eh-party-allergy" htmlFor={allergyId}>
                 <input type="checkbox" id={allergyId} checked={entry.allergies} disabled={disabled}
-                  aria-describedby={`${allergyId}-hint`}
                   onChange={(event) => updateRequirement(entry.id, { allergies: event.target.checked })} />
-                <strong>Contains an allergy</strong><small id={`${allergyId}-hint`}>Check this if any guest in this entry has an allergy. <br></br> Special care is needed during preparation.</small>
+                <strong>Contains an allergy</strong>
               </label>
             </div>
           );
@@ -73,7 +72,6 @@ export default function PartyRequirementsFields({ requirements, onChange, showEr
       <button type="button" className="eh-party-add" onClick={addRequirement} disabled={disabled}>
         <span aria-hidden="true">＋</span> Add dietary requirement
       </button>
-      <p className="eh-party-privacy">Only share information needed to prepare your party’s meals safely.</p>
     </section>
   );
 }

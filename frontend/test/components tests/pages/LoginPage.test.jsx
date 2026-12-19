@@ -220,7 +220,7 @@ describe('LoginPage Component Integration Tests', () => {
       </MemoryRouter>
     );
 
-    expect(screen.getByText(/to book a table, please log in or create an account/i)).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(/log in or register/i);
 
     await user.type(screen.getByLabelText(/email/i), 'warden@hut.test');
     await user.type(screen.getByLabelText(/^password$/i), 'secret');
@@ -260,7 +260,7 @@ describe('LoginPage Component Integration Tests', () => {
       </MemoryRouter>
     );
 
-    expect(screen.getByText(/to book a table, please log in or create an account/i)).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(/log in or register/i);
 
     await user.click(screen.getByRole('link', { name: /create an account/i }));
     expect(await screen.findByText('Register Page')).toBeInTheDocument();

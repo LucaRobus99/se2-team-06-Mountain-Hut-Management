@@ -190,6 +190,50 @@ describe('useViewportPopover & fitViewportPopover - White-Box Tests', () => {
     expect(panel.style.left).toBe('-108px');
   });
 
+  it('keeps an upward calendar below the sticky public navbar', () => {
+    const shell = document.createElement('div');
+    shell.className = 'app-shell';
+    const header = document.createElement('header');
+    header.className = 'eh-navbar';
+    header.style.position = 'sticky';
+    const anchor = document.createElement('button');
+    const panel = document.createElement('div');
+    shell.append(header, anchor, panel);
+    document.body.append(shell);
+    try {
+      Object.defineProperty(window, 'innerHeight', { writable: true, configurable: true, value: 500 });
+      setBox(header, { width: 1024, height: 85, top: 0 });
+      setBox(anchor, { width: 200, height: 40, top: 350, left: 20 });
+      setBox(panel, { width: 220, height: 240, top: 103, left: 20 });
+      fitViewportPopover(anchor, panel, 'above');
+      expect(panel.style.maxHeight).toBe('250px');
+      expect(panel.style.bottom).toBe('calc(100% + 7px)');
+    } finally { shell.remove(); }
+  });
+
+  it('uses the visible area when neither side has enough room at high zoom', () => {
+    const shell = document.createElement('div');
+    shell.className = 'app-shell';
+    const header = document.createElement('header');
+    header.className = 'eh-navbar';
+    header.style.position = 'sticky';
+    const anchor = document.createElement('button');
+    const panel = document.createElement('div');
+    shell.append(header, anchor, panel);
+    document.body.append(shell);
+    try {
+      Object.defineProperty(window, 'innerHeight', { writable: true, configurable: true, value: 300 });
+      setBox(header, { width: 1024, height: 80, top: 0 });
+      setBox(anchor, { width: 200, height: 40, top: 160, left: 20 });
+      setBox(panel, { width: 200, height: 204, top: 160, left: 20 });
+      fitViewportPopover(anchor, panel);
+      expect(panel.style.maxHeight).toBe('204px');
+      expect(panel.style.top).toBe('-72px');
+      expect(panel.style.bottom).toBe('auto');
+      expect(panel.style.overflowY).toBe('auto');
+    } finally { shell.remove(); }
+  });
+
   it('schedules repositioning on external scroll/resize, ignores internal panel scroll, and restores styles on cleanup', () => {
     let capturedAnchor;
     let capturedPanel;

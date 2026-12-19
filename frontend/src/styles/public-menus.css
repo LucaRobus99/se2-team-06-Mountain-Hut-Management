@@ -17,8 +17,6 @@
 .pm-results { display:grid; gap:1.2rem; margin-top:clamp(1.6rem,3vw,2.6rem); }
 .pm-service-heading { display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap; }
 .pm-service-heading h2 { font-size:clamp(1.5rem,2.5vw,2rem); margin:0; }
-.pm-all-slots { border:1px solid #c9d5c7; border-radius:2rem; padding:.55rem 1rem; background:#fffefa; color:#304d3c; font-weight:600; }
-.pm-all-slots[aria-pressed=true] { background:#304d3c; color:white; }
 .eh-menu-page .pm-service-cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr)); gap:1rem; }
 .eh-menu-page .pm-service-cards .eh-slot-tile { max-width:none; width:100%; min-width:0; min-height:0; height:auto; }
 .eh-menu-page .pm-service-cards .eh-slot-tile-body { width:100%; min-height:0; padding:1.15rem 1.3rem; }

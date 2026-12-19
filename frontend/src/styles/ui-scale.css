@@ -172,3 +172,12 @@
   background:#e2e8e1; color:#53665a; border-color:#c5d0c4;
   opacity:1; cursor:not-allowed; box-shadow:none; transform:none;
 }
+
+/* Local validation is secondary to labels; overall form/API errors retain
+   their existing size and contrast. */
+:is(.staff-shell, .staff-menu-editor-host, .app-shell, .modal) :is(.staff-field-error, .eh-field-error, .eh-party-error, .eh-hike-field-error, .invalid-feedback) {
+  font-size: .85rem;
+  font-weight: 600;
+  line-height: 1.35;
+  margin-block: .25rem .1rem;
+}

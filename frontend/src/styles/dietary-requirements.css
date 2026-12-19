@@ -17,9 +17,9 @@
   overflow-wrap: anywhere;
 }
 .eh-diet-card.is-allergy {
-  border-color: #e8baaa;
-  border-left: 3px solid #b4442f;
-  background: #fcf0e9;
+  border-color: #dfc99e;
+  border-left: 3px solid #a47736;
+  background: #f9f1df;
 }
 .eh-diet-label {
   color: #242424;
@@ -27,7 +27,7 @@
   letter-spacing: .055em;
   text-transform: uppercase;
 }
-.eh-diet-card.is-allergy .eh-diet-label { color: #963a2b; }
+.eh-diet-card.is-allergy .eh-diet-label { color: #78531d; }
 .eh-diet-description {
   color: #242424;
   font: 700 1rem/1.5 Georgia, 'Palatino Linotype', serif;
@@ -43,24 +43,26 @@
   color: #242424;
 }
 .eh-confirmation-dietary-heading { margin-bottom: 1rem; }
-.eh-party-requirements .eh-party-optional { color: #765034; background: #efe6d9; }
 .eh-party-requirements .eh-party-entry,
 .eh-edit-requirement {
-  background: #f4eee5;
+  background: #f6f3ed;
   border-color: #e0d4c3;
 }
 .eh-party-entry:has(input:checked),
 .eh-edit-requirement:has(input:checked) {
-  background: #fcf0e9;
-  border-color: #e8baaa;
+  background: #f9f1df;
+  border-color: #dfc99e;
 }
-.eh-party-entry h3,
+.eh-party-entry .eh-diet-label { color: #344e40; font-size: .78rem; }
+.eh-party-entry:has(input:checked) { box-shadow: inset 3px 0 #a47736; }
+.eh-party-entry:has(input:checked) .eh-diet-label { color: #78531d; }
 .eh-party-entry .eh-party-label,
 .eh-edit-requirement .eh-edit-requirement-head label { color: #242424; }
 .eh-party-allergy input,
-.eh-edit-allergy input { accent-color: #b4442f; }
+.eh-edit-allergy input { accent-color: #91662b; }
 .eh-party-allergy:has(input:checked) strong,
-.eh-edit-allergy.is-checked { color: #963a2b; }
+.eh-edit-allergy.is-checked { color: #78531d; }
+.eh-edit-allergy.is-checked { background: transparent; border-color: transparent; }
 @media (max-width: 480px) {
   .eh-diet-card { padding: .75rem .85rem; }
 }

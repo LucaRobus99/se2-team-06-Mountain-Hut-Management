@@ -153,7 +153,7 @@ describe('RegisterPage Component Integration Tests', () => {
     await user.click(submitBtn);
 
     expect(await screen.findByText(/use 100 characters or fewer/i)).toBeInTheDocument();
-    expect(screen.getByText(/enter a valid number with at least 6 digits/i)).toBeInTheDocument();
+    expect(screen.getByText(/valid phone: 6\+ digits/i)).toBeInTheDocument();
     expect(screen.getByText(/enter a valid email address/i)).toBeInTheDocument();
     expect(screen.getByText(/use 128 characters or fewer/i)).toBeInTheDocument();
     expect(screen.getByText(/passwords do not match/i)).toBeInTheDocument();
@@ -220,7 +220,7 @@ describe('RegisterPage Component Integration Tests', () => {
       </MemoryRouter>
     );
 
-    expect(screen.getByText('Complete registration to continue')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Complete registration to continue');
 
     await user.type(screen.getByLabelText(/full name/i), 'Mario Rossi');
     await user.type(screen.getByLabelText(/mobile number/i), '+393334445566');

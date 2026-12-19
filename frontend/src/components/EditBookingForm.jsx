@@ -162,7 +162,6 @@ export default function EditBookingForm({ booking, onCancel, onSaved }) {
     <form className="eh-edit-panel eh-edit-booking-form" onSubmit={save} aria-label="Change booking">
       <p className="eh-edit-eyebrow">BOOKING #{booking.id}</p>
       <div className="eh-edit-title-row"><h3>Change booking</h3><span className="eh-edit-status">Confirmed</span></div>
-      <p className="eh-edit-subtitle">Choose a new date, meal or guest count. Available times appear below.</p>
       <div className="eh-edit-current">
         <strong>Current booking</strong>
         <span>{readableBookingDate(booking.slot.date)} · {readableMeal(booking.slot.meal)} · {timeLabel(booking.slot)} · {booking.partySize} {booking.partySize === 1 ? 'guest' : 'guests'}</span>
@@ -218,7 +217,6 @@ export default function EditBookingForm({ booking, onCancel, onSaved }) {
       ))}
       <button type="button" className="eh-edit-add" disabled={saving} onClick={addRequirement}>+ Add dietary requirement</button>
       {requirementsError && invalidRequirementIndex < 0 && <p className="eh-edit-error" role="alert">{requirementsError}</p>}
-      <p className="eh-edit-policy eh-edit-cutoff-note">Changes are allowed up to 48 hours before both the original and new meal.</p>
       {!canEdit && <p role="alert" className="eh-edit-error">This booking can no longer be modified.</p>}
       {saveError && <p role="alert" className="eh-edit-error">{saveError}</p>}
       {canEdit && !saving && !checking && !available.error && !requirementsError && !selectedOption && choices.length > 0 &&
