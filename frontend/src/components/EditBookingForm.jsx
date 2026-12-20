@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AlpineDatePicker, AlpineMealSelect } from './AlpineBookingFields.jsx';
 import AvailabilitySlotCard from './AvailabilitySlotCard.jsx';
 import SlotMenuButton from './SlotMenuButton.jsx';
 import SlotAvailabilityState from './SlotAvailabilityState.jsx';
+import PartyRequirementsFields from './PartyRequirementsFields.jsx';
 import SplitSeatingModal from './SplitSeatingModal.jsx';
 import ConfirmBookingChangesModal from './ConfirmBookingChangesModal.jsx';
 import { getModificationSlots, updateBooking, bookingErrorMessage } from '../api/booking.js';
@@ -24,7 +25,6 @@ export default function EditBookingForm({ booking, onCancel, onSaved }) {
   const [guests, setGuests] = useState(String(booking.partySize));
   const [selectedSlotId, setSelectedSlotId] = useState(booking.slot.id);
   const [requirements, setRequirements] = useState(() => (booking.requirements || []).map((r, id) => ({ ...r, id: id + 1 })));
-  const nextRequirementId = useRef(requirements.length);
   const [available, setAvailable] = useState({ key: '', slots: [], loading: true, error: '' });
   const [saving, setSaving] = useState(false);
   // MH-06: the change is sent only after the hiker confirms it in a dialog.
@@ -83,24 +83,16 @@ export default function EditBookingForm({ booking, onCancel, onSaved }) {
     setSelectedSlotId(null);
   }
 
-  function addRequirement() {
-    setSaveError('');
-    setRequirements(list => [...list, { id: ++nextRequirementId.current, description: '', allergies: false }]);
-  }
-  function changeRequirement(id, patch) {
-    setSaveError('');
-    setRequirements(list => list.map(r => r.id === id ? { ...r, ...patch } : r));
-  }
-  function removeRequirement(id) { setSaveError(''); setRequirements(list => list.filter(r => r.id !== id)); }
-
   const selectedOption = choices.find(slot => slot.id === selectedSlotId);
   const requirementsError = validatePartyRequirements(requirements);
-  const invalidRequirementIndex = requirements.findIndex(entry => Boolean(validatePartyRequirements([entry])));
   const changes = selectedOption && validGuests && !requirementsError
     ? buildBookingChanges(booking, { slotId: selectedOption.id, partySize: numberGuests, requirements }) : {};
   const hasChanges = Object.keys(changes).length > 0;
   const currentUnavailable = currentOption && !choices.some(slot => slot.current);
   const checking = available.loading || !freshResults;
+  const slotSelectionError = !checking && !available.error && choices.length > 0 && !selectedOption && canEdit && !saving && !pendingSplit
+    ? (currentUnavailable ? 'Your original time is unavailable for this selection. Choose another available slot.' : 'Select an available time slot.')
+    : '';
   const canSave = canEdit && !saving && !checking && !available.error && Boolean(selectedOption) &&
     validGuests && !requirementsError && hasChanges;
   const splitKey = slot => `${queryKey}|${slot.id}`;
@@ -175,13 +167,15 @@ export default function EditBookingForm({ booking, onCancel, onSaved }) {
           <AlpineMealSelect id="edit-meal" value={meal} onChange={value => changeSearch(setMeal, value)} required disabled={saving} />
         </div>
         <div className="eh-edit-field"><label htmlFor="edit-guests">Guests</label>
-          <input id="edit-guests" value={guests} type="number" min="1" step="1" onChange={event => changeSearch(setGuests, event.target.value)} disabled={saving} required />
+          <input id="edit-guests" value={guests} type="number" min="1" step="1" onChange={event => changeSearch(setGuests, event.target.value)} disabled={saving} required
+            aria-invalid={!validGuests || undefined} aria-describedby={!validGuests ? 'edit-guests-error' : undefined} />
+          {!validGuests && <p id="edit-guests-error" className="eh-field-error" role="alert">Enter a positive whole number of guests.</p>}
         </div>
       </div>
 
       <section className="eh-edit-times" aria-label="Available meal slots">
-        <SlotAvailabilityState checking={checking} error={available.error} empty={!choices.length}
-          onRetry={date && meal && validGuests && !saving ? () => setRefresh(value => value + 1) : undefined} />
+        {validGuests && <SlotAvailabilityState checking={checking} error={available.error} empty={!choices.length}
+          onRetry={date && meal && !saving ? () => setRefresh(value => value + 1) : undefined} />}
         {!checking && choices.length > 0 &&
           <div className="eh-slot-cards eh-edit-slot-cards">
             {choices.map((slot, index) => (
@@ -193,39 +187,19 @@ export default function EditBookingForm({ booking, onCancel, onSaved }) {
               </div>
             ))}
           </div>}
-        {!checking && !available.error && choices.length > 0 && currentUnavailable &&
-          <p className="eh-slot-search-pending" role="status">Your original time is unavailable for this selection. Choose another available slot.</p>}
+        {slotSelectionError && <p id="edit-slot-selection-error" className="eh-field-error eh-slot-selection-error" role="status">{slotSelectionError}</p>}
       </section>
 
-      <div className="eh-edit-requirements-title"><h4>Dietary requirements</h4><span>Optional</span></div>
-      {requirements.length === 0 && <p className="eh-edit-no-requirements">Let us know about any allergies or dietary needs.</p>}
-      {requirements.map((requirement, index) => (
-        <div className="eh-edit-requirement" key={requirement.id}>
-          <div className="eh-edit-requirement-head">
-            <label htmlFor={`edit-requirement-${requirement.id}`}>Requirement {index + 1}</label>
-            <button className="eh-edit-remove" type="button" disabled={saving} onClick={() => removeRequirement(requirement.id)} aria-label={`Remove requirement ${index + 1}`}>Remove</button>
-          </div>
-          <textarea id={`edit-requirement-${requirement.id}`} value={requirement.description} maxLength={500}
-            rows={2} placeholder="e.g. 2 vegetarian guests" disabled={saving}
-            aria-invalid={invalidRequirementIndex === index || undefined}
-            aria-describedby={invalidRequirementIndex === index ? `edit-requirement-${requirement.id}-error` : undefined}
-            onChange={event => changeRequirement(requirement.id, { description: event.target.value })} />
-          {invalidRequirementIndex === index && <p id={`edit-requirement-${requirement.id}-error`} className="eh-edit-inline-error" role="alert">{requirementsError}</p>}
-          <label className={`eh-edit-allergy${requirement.allergies ? ' is-checked' : ''}`}><input type="checkbox" checked={Boolean(requirement.allergies)} disabled={saving}
-            onChange={event => changeRequirement(requirement.id, { allergies: event.target.checked })} /> <span>Contains an allergy</span></label>
-        </div>
-      ))}
-      <button type="button" className="eh-edit-add" disabled={saving} onClick={addRequirement}>+ Add dietary requirement</button>
-      {requirementsError && invalidRequirementIndex < 0 && <p className="eh-edit-error" role="alert">{requirementsError}</p>}
+      <PartyRequirementsFields requirements={requirements}
+        onChange={next => { setSaveError(''); setRequirements(next); }}
+        idPrefix="edit-diet" headingLevel={4} showErrors disabled={saving} />
       {!canEdit && <p role="alert" className="eh-edit-error">This booking can no longer be modified.</p>}
       {saveError && <p role="alert" className="eh-edit-error">{saveError}</p>}
-      {canEdit && !saving && !checking && !available.error && !requirementsError && !selectedOption && choices.length > 0 &&
-        <p className="eh-edit-error" role="status">Select an available time slot to continue.</p>}
       <div className="eh-edit-actions">
         {canEdit && !saving && !checking && !available.error && !requirementsError && selectedOption && !hasChanges &&
           <span className="eh-edit-no-changes" role="status">No changes to save yet.</span>}
         <button className="eh-edit-cancel" type="button" onClick={onCancel} disabled={saving}>Discard changes</button>
-        <button className="eh-button eh-button--green" type="submit" disabled={!canSave}>{saving ? 'Saving…' : 'Save changes'} <span aria-hidden="true">→</span></button>
+        <button className="eh-button eh-button--green" type="submit" disabled={!canSave} aria-describedby={slotSelectionError ? "edit-slot-selection-error" : undefined}>{saving ? 'Saving…' : 'Save changes'} <span aria-hidden="true">→</span></button>
       </div>
       <SplitSeatingModal show={Boolean(pendingSplit)} seating={pendingSplit?.slot}
         onCancel={() => setPendingSplit(null)} onContinue={acceptSplit} busy={saving} />

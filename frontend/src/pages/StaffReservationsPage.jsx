@@ -5,6 +5,7 @@ import AvailabilitySlotCard from '../components/AvailabilitySlotCard.jsx';
 import SlotAvailabilityState from '../components/SlotAvailabilityState.jsx';
 import SplitSeatingModal from '../components/SplitSeatingModal.jsx';
 import DietaryRequirementsSummary from '../components/DietaryRequirementsSummary.jsx';
+import PartyRequirementsFields from '../components/PartyRequirementsFields.jsx';
 import { searchStaffHikers, getStaffAvailability, getStaffSeating, createStaffBooking } from '../api/booking.js';
 import { validatePartyRequirements } from '../utils/partyRequirements.js';
 import { readableBookingDate, readableMeal } from '../utils/bookingList.js';
@@ -34,9 +35,9 @@ function validateContact(contact, mode) {
   return errors;
 }
 
-function Section({ number, title, description, children, className = '' }) {
+function Section({ number, title, description, children, className = '', optional = false }) {
   return <section className={`staff-panel sr-section ${className}`}>
-    <div className="sr-section-heading"><span className="sr-number">{number}</span><div><h2>{title}</h2><p>{description}</p></div></div>
+    <div className="sr-section-heading"><span className="sr-number">{number}</span><div>{optional ? <div className="eh-party-requirements-heading"><h2>{title}</h2><span className="eh-party-optional">Optional</span></div> : <h2>{title}</h2>}<p>{description}</p></div></div>
     {children}
   </section>;
 }
@@ -96,13 +97,13 @@ export default function StaffReservationsPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [receipt, setReceipt] = useState(null);
-  const nextId = useRef(0);
   const seatRequest = useRef(0);
   const lookupRequest = useRef(0);
   const lookupTimer = useRef(null);
   const submitting = useRef(false);
   const partySize = Number(guests);
-  const validSearch = Boolean(date && date >= today() && meal && guests && Number.isSafeInteger(partySize) && partySize > 0);
+  const validGuests = Boolean(guests && Number.isSafeInteger(partySize) && partySize > 0);
+  const validSearch = Boolean(date && date >= today() && meal && validGuests);
   const hikerId = mode === 'existingHiker' ? hiker?.id : undefined;
   const key = `${date}|${meal}|${guests}|${hikerId ?? ''}|${refresh}`;
   const checking = validSearch && availability.key !== key;
@@ -113,14 +114,13 @@ export default function StaffReservationsPage() {
   const contactProps = field => ({ field, value: contact[field], onChange: updateContact, error: contactErrors[field] });
   const availableSlots = slots.filter(slot => !slot.alreadyBooked);
   const selectedIsAvailable = selection && availableSlots.some(slot => String(slot.id) === String(selection.slot.id));
+  const slotSelectionError = validSearch && !checking && !checkingSeating && !pendingSplit && !selectedIsAvailable && !availability.error && slots.length && !saving
+    ? (availableSlots.length ? 'Select an available time slot.' : 'This hiker already has a booking for every available time. Choose another date or meal.')
+    : '';
   const missing = [
     ...(!guestReady ? (mode === 'existingHiker' ? ['Select a registered hiker.'] : Object.values(contactErrors)) : []),
     ...(!date || date < today() ? ['Choose a valid service date.'] : []),
     ...(!meal ? ['Choose a meal.'] : []),
-    ...(!guests || !Number.isSafeInteger(partySize) || partySize <= 0 ? ['Enter a positive whole number of guests.'] : []),
-    ...(validSearch && !checking && !checkingSeating && !pendingSplit && !selectedIsAvailable && !availability.error ? [availableSlots.length ? 'Select an available time slot.' : slots.length ? 'This hiker already has a booking for every available time. Choose another date or meal.' : 'No time slots are available. Change the reservation details.'] : []),
-    ...(validSearch && !checking && availability.error ? ['Availability could not be checked. Change the reservation details or retry.'] : []),
-    ...(requirementsError ? [requirementsError] : []),
   ];
   const canSubmit = Boolean(guestReady && validSearch && selectedIsAvailable && !checking && !availability.error && !checkingSeating && !pendingSplit && !saving && !requirementsError);
 
@@ -254,34 +254,31 @@ export default function StaffReservationsPage() {
             <p className="sr-help">{mode === 'guest' ? 'A temporary guest cannot log in to the website. Collect an email address if the guest wants a booking confirmation by email.' : 'A temporary password is generated automatically. Share it privately with the guest, who must change it at first login.'}</p>
           </>}
         </Section>
-        <Section number="02" title="Reservation details" description="Ask the guest for their preferred date, meal and party size. Available times update automatically.">
+        <Section number="02" title="Reservation details" description="Choose the date, meal and number of guests.">
           <div className="sr-search-fields eh-edit-search-fields">
             <div className="eh-edit-field"><label htmlFor="sr-date">Date</label><AlpineDatePicker id="sr-date" value={date} minDate={today()} onChange={v => changeSearch(setDate, v, date)} required /></div>
             <div className="eh-edit-field"><label htmlFor="sr-meal">Meal</label><AlpineMealSelect id="sr-meal" value={meal} onChange={v => changeSearch(setMeal, v, meal)} required /></div>
-            <div className="eh-edit-field"><label htmlFor="sr-guests">Guests</label><input id="sr-guests" type="number" min="1" step="1" value={guests} onChange={e => changeSearch(setGuests, e.target.value, guests)} required /></div>
+            <div className="eh-edit-field"><label htmlFor="sr-guests">Guests</label><input id="sr-guests" type="number" min="1" step="1" value={guests} onChange={e => changeSearch(setGuests, e.target.value, guests)} required aria-invalid={!validGuests || undefined} aria-describedby={!validGuests ? "sr-guests-error" : undefined} />{!validGuests && <p id="sr-guests-error" className="eh-field-error" role="alert">Enter a positive whole number of guests.</p>}</div>
             <button className="eh-button eh-button--green sr-find" type="button" disabled={!validSearch || checking} onClick={findAvailability}>{checking ? 'Searching…' : 'Find availability'} <span aria-hidden="true">↗</span></button>
           </div>
           <section className="eh-edit-times sr-times" aria-label="Available meal slots">
-            <SlotAvailabilityState checking={checking} error={!validSearch ? 'Enter a valid date, meal and guest count.' : availability.error}
-              empty={!slots.length} onRetry={validSearch && !saving ? findAvailability : undefined} />
+            {validSearch && <SlotAvailabilityState checking={checking} error={availability.error}
+              empty={!slots.length} onRetry={!saving ? findAvailability : undefined} />}
             {!!slots.length && <div className="eh-slot-cards eh-edit-slot-cards sr-slots">{slots.map((slot, index) => <AvailabilitySlotCard key={slot.id} slot={slot} index={index} partySize={partySize} staff selected={Boolean(selectedIsAvailable && selection.slot.id === slot.id)} disabled={checkingSeating || saving} unavailableReason={slot.alreadyBooked ? 'Already booked by this hiker' : ''} onClick={() => selectSlot(slot)} />)}</div>}
             {checkingSeating && <p className="sr-help" role="status">Checking seating…</p>}
+            {slotSelectionError && <p id="sr-slot-selection-error" className="eh-field-error eh-slot-selection-error" role="status">{slotSelectionError}</p>}
           </section>
           <p className="sr-help sr-time-policy">Availability updates automatically. Staff may reserve up to the start of the selected time slot.</p>
         </Section>
-        <Section number="03" title="Dietary requirements" description="Optional · Ask the guest about dietary needs and allergies for the group." className="sr-dietary-section">
-          {!requirements.length && <p className="eh-edit-no-requirements">No dietary requirements added.</p>}
-          {requirements.map((item, index) => <div className="eh-edit-requirement" key={item.id}>
-            <div className="eh-edit-requirement-head"><label htmlFor={`sr-requirement-${item.id}`}>Requirement {index + 1}</label><button type="button" className="eh-edit-remove" aria-label={`Remove requirement ${index + 1}`} onClick={() => { setError(''); setRequirements(list => list.filter(r => r.id !== item.id)); }}>Remove</button></div>
-            <textarea id={`sr-requirement-${item.id}`} rows={2} maxLength={500} placeholder="e.g. 2 vegetarian guests" value={item.description} onChange={e => { setError(''); setRequirements(list => list.map(r => r.id === item.id ? { ...r, description: e.target.value } : r)); }} />
-            <label className={`eh-edit-allergy${item.allergies ? ' is-checked' : ''}`}><input type="checkbox" checked={item.allergies} onChange={e => { setError(''); setRequirements(list => list.map(r => r.id === item.id ? { ...r, allergies: e.target.checked } : r)); }} /> <span>Contains an allergy</span></label>
-          </div>)}
-          <button className="eh-edit-add" type="button" onClick={() => { setError(''); setRequirements(list => [...list, { id: ++nextId.current, description: '', allergies: false }]); }}>+ Add dietary requirement</button>
+        <Section number="03" title="Dietary requirements & allergies" description="Describe dietary needs and the number of guests affected." className="sr-dietary-section" optional>
+          <PartyRequirementsFields requirements={requirements}
+            onChange={next => { setError(''); setRequirements(next); }}
+            idPrefix="sr-diet" withHeading={false} headingLevel={3} showErrors disabled={saving} />
         </Section>
         <div className="staff-panel sr-submit-panel">
           {error && <p className="eh-edit-error" role="alert">{error}</p>}
           {missing.length > 0 && <div id="sr-validation" className="sr-missing-fields" role="status"><strong>Complete the reservation</strong><ul>{missing.map(message => <li key={message}>{message}</li>)}</ul></div>}
-          <div className="sr-submit-row"><div><strong>{mode === 'existingHiker' ? hiker?.name || 'Select a guest' : contact.name || 'Enter guest details'}</strong>{selectedIsAvailable ? <p>{`${readableBookingDate(date)} · ${readableMeal(meal)} · ${selection.slot.startTime}–${selection.slot.endTime} · ${partySize} guests`}</p> : (checking || checkingSeating) && <p>Checking availability…</p>}</div><button type="submit" className="eh-button eh-button--green" disabled={!canSubmit} aria-describedby={missing.length ? "sr-validation" : undefined}>{saving ? 'Confirming…' : 'Confirm reservation'} →</button></div>
+          <div className="sr-submit-row"><div><strong>{mode === 'existingHiker' ? hiker?.name || 'Select a guest' : contact.name || 'Enter guest details'}</strong>{selectedIsAvailable ? <p>{`${readableBookingDate(date)} · ${readableMeal(meal)} · ${selection.slot.startTime}–${selection.slot.endTime} · ${partySize} guests`}</p> : null}</div><button type="submit" className="eh-button eh-button--green" disabled={!canSubmit} aria-describedby={[missing.length ? "sr-validation" : "", slotSelectionError ? "sr-slot-selection-error" : ""].filter(Boolean).join(" ") || undefined}>{saving ? 'Confirming…' : 'Confirm reservation'} →</button></div>
         </div>
       </fieldset>
       <SplitSeatingModal staff show={Boolean(pendingSplit)} seating={pendingSplit?.seating} onCancel={() => setPendingSplit(null)} onContinue={() => { setSelection(pendingSplit); setPendingSplit(null); }} />

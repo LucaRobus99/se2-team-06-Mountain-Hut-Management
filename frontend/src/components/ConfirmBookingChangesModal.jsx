@@ -42,7 +42,7 @@ export default function ConfirmBookingChangesModal({ show, booking, next, onCanc
           </div>}
         </dl>
         {next.split && <p className="eh-split-note">You will be seated across multiple tables.</p>}
-        <p className="eh-split-note">Seats are checked again when you save, as availability may change. You will receive an email with the updated booking.</p>
+        <p className="eh-split-note">You will receive an email with the updated booking.</p>
       </Modal.Body>
       <Modal.Footer>
         <button type="button" className="eh-button eh-button--outline" onClick={onCancel} disabled={busy}>Keep editing</button>

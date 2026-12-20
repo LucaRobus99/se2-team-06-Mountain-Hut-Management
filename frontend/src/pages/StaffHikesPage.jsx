@@ -64,7 +64,7 @@ function StaffHikeDetails({ hike, onClose, stale }) {
       <section className={`staff-hike-details${hike.status === 'overdue' ? ' is-overdue' : ''}`} aria-label={`Hike route and return details for ${hike.hikerName}`}>
         <div className="staff-hike-detail-status"><HikeStatus hike={hike}/><p>{hike.status === 'overdue' ? 'The expected return time has passed.' : 'The hiker is within the planned return time.'}</p>{stale && <p role="status">Last available information. The latest status could not be verified.</p>}</div>
         <HikeContacts hike={hike}/>
-        <SavedHikeSummary hike={hike} includeReturn />
+        <SavedHikeSummary hike={hike} />
       </section>
     </Offcanvas.Body>
   </Offcanvas>;
@@ -131,7 +131,7 @@ export default function StaffHikesPage() {
       {[[ 'all', 'Active hikes', 'route' ], ['active', 'On schedule', 'clock'], ['overdue', 'Overdue', 'info']].map(([key, label, icon]) => <div key={key} className={`staff-stat staff-hike-stat${key === 'overdue' && counts.overdue ? ' is-overdue' : ''}`}><HikeIcon name={icon}/><span>{label}</span><strong>{hasData ? counts[key] : '—'}</strong></div>)}
     </div>
     <section className="staff-panel staff-hike-list-panel" aria-labelledby="staff-active-hikes-heading">
-      <div className="staff-panel-heading"><div><h2 id="staff-active-hikes-heading">Active hikes</h2><p>Ordered by expected return time, earliest first.</p></div>{lastUpdated && <small className="staff-hike-updated">Last updated {new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Rome' }).format(lastUpdated)} · hut time</small>}</div>
+      <div className="staff-panel-heading"><div><h2 id="staff-active-hikes-heading">Active hikes</h2><p>Ordered by expected return time, earliest first.</p></div>{lastUpdated && <small className="staff-hike-updated">Last updated {new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Rome' }).format(lastUpdated)}</small>}</div>
       {error && <><HikeError message={error} retry={() => setRevision(n => n + 1)}/>{hasData && <p className="staff-hike-stale" role="status">Showing the last available list. Hike statuses may have changed.</p>}</>}
       {notice && <p className="staff-hike-notice" role="status">{notice}</p>}
       {loading ? <p className="staff-muted" role="status">Loading active hikes…</p> : hasData && <>

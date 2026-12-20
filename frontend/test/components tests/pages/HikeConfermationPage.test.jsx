@@ -61,6 +61,10 @@ describe('HikeConfirmationPage Component Tests', () => {
     ).toBeInTheDocument();
     expect(screen.getByText(/edelweiss hut · hike #42/i)).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'Viso Mozzo' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cancel hike' })).not.toBeInTheDocument();
+    const saved = screen.getByText('Registration saved.', { selector: 'strong' }).closest('p');
+    expect(saved).toHaveTextContent('The hut has your planned route and expected return.');
+    expect(saved.nextElementSibling).toHaveTextContent('Registration does not confirm trail conditions or safety.');
 
     expect(screen.getByRole('link', { name: /← back to my hikes/i })).toHaveAttribute(
       'href',
@@ -146,19 +150,33 @@ describe('HikeConfirmationPage Component Tests', () => {
     ).toBeInTheDocument();
   });
 
-  it('shows the saved details without a registration success banner and can cancel a planned hike', async () => {
+  it('shows planned details without offering cancellation outside My Hikes', async () => {
     getHike.mockResolvedValueOnce(sampleHike);
-    completeHike.mockResolvedValueOnce({
-      id: 42,
-      status: 'cancelled',
-      completedAt: '2026-12-04T12:00:00Z',
-    });
-    const user = userEvent.setup();
     renderPage();
     expect(await screen.findByRole('heading', { name: 'Hike details' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Cancel hike' }));
-    await user.click(screen.getByRole('button', { name: 'Confirm cancellation' }));
-    expect(await screen.findByText('Hike cancelled')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Cancel hike' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Registration saved.', { selector: 'strong' })).not.toBeInTheDocument();
+    expect(completeHike).not.toHaveBeenCalled();
+  });
+
+  it('shows the cancelled status and keeps the itinerary available without lifecycle actions', async () => {
+    getHike.mockResolvedValueOnce({ ...sampleHike, status: 'cancelled', completedAt: '2026-12-04T12:00:00Z' });
+    renderPage();
+    expect(await screen.findByText('Hike cancelled')).toBeInTheDocument();
+    expect(screen.getByText('Cancelled', { selector: '.eh-hike-lifecycle-badge' })).toHaveClass('is-cancelled');
+    expect(screen.getByText('North ridge path.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cancel hike' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Confirm safe arrival' })).not.toBeInTheDocument();
+  });
+
+  it('continues to permit safe arrival from the active hike detail page', async () => {
+    getHike.mockResolvedValueOnce({ ...sampleHike, status: 'active' });
+    completeHike.mockResolvedValueOnce({ id: 42, status: 'completed', completedAt: '2026-12-04T12:00:00Z' });
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Confirm safe arrival' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm arrival' }));
+    expect(await screen.findByText('Safe arrival recorded')).toBeInTheDocument();
+    expect(completeHike).toHaveBeenCalledExactlyOnceWith(42, expect.any(AbortSignal));
   });
 });

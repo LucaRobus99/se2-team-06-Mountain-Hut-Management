@@ -25,9 +25,7 @@
 .eh-meal-menu-state.is-error { border-color:#d6a49c; color:#983d32; }
 .eh-meal-menu-state.is-error h3 { color:inherit; }
 .eh-meal-menu-state .eh-button { margin-top:1rem; }
-.eh-meal-reservation-section { margin:.3rem 0 1rem; padding:0 0 .35rem; border:0; }
-.eh-meal-reservation-section h4 { margin:0 0 .5rem; font:700 1.16rem Georgia,serif; color:#242424; }
-.eh-meal-reservation-section .eh-meal-menu-link { padding:.35rem 0 .45rem; }
+.eh-manage-details .eh-meal-reservation-row { margin:.95rem 0 .85rem; border-top:0; }
 .eh-edit-slot-cards .eh-meal-slot-card:only-child { max-width:300px; }
 .eh-edit-slot-cards .eh-meal-slot-card > .eh-slot-tile { max-width:none; box-shadow:none; }
 .eh-edit-slot-cards .eh-meal-slot-footer { padding:.45rem .8rem; }

@@ -115,7 +115,10 @@ describe('MH-07 staff reservations', { timeout: 20_000 }, () => {
     expect(screen.queryByText(/Choose one of the available slots/i)).not.toBeInTheDocument();
     expect(card).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByRole('button', { name: /confirm reservation/i })).toBeDisabled();
-    expect(screen.getByText('Select an available time slot.')).toBeInTheDocument();
+    const guidance = screen.getByText('Select an available time slot.');
+    expect(guidance).toHaveClass('eh-field-error');
+    expect(guidance.closest('[aria-label="Available meal slots"]')).not.toBeNull();
+    expect(screen.getByRole('button', { name: /confirm reservation/i })).toHaveAttribute('aria-describedby', guidance.id);
 
     // Cancel split seating modal leaves slot unselected
     await user.click(card);
@@ -127,6 +130,7 @@ describe('MH-07 staff reservations', { timeout: 20_000 }, () => {
     await user.click(card);
     await user.click(screen.getByRole('button', { name: 'Continue with split seating' }));
     await waitFor(() => expect(card).toHaveAttribute('aria-pressed', 'true'));
+    expect(screen.queryByText('Select an available time slot.')).not.toBeInTheDocument();
     const seatingCallsAfterConfirm = getStaffSeating.mock.calls.length;
     await user.click(card);
     expect(getStaffSeating).toHaveBeenCalledTimes(seatingCallsAfterConfirm);
@@ -154,6 +158,7 @@ describe('MH-07 staff reservations', { timeout: 20_000 }, () => {
     expect((await screen.findByText('No tables available for this search.')).parentElement).toHaveClass(
       'eh-empty-results'
     );
+    expect(screen.queryByText(/No time slots are available\. Change the reservation details/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /confirm reservation/i })).toBeDisabled();
   });
 
@@ -185,12 +190,15 @@ describe('MH-07 staff reservations', { timeout: 20_000 }, () => {
     await user.click(await screen.findByRole('button', { name: /12:00/ }));
 
     await user.click(screen.getByRole('button', { name: /add dietary requirement/i }));
-    await user.type(screen.getByLabelText('Requirement 1'), 'Peanut allergy');
+    expect(screen.getByText('Enter a description or remove this entry.')).toBeInTheDocument();
+    expect(screen.queryByText(/Please describe dietary requirement 1/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /confirm reservation/i })).toBeDisabled();
+    await user.type(screen.getByLabelText('Requirement 1 Description'), 'Peanut allergy');
     await user.click(screen.getByRole('checkbox', { name: 'Contains an allergy' }));
 
     await user.click(screen.getByRole('button', { name: /add dietary requirement/i }));
     await user.click(screen.getByRole('button', { name: 'Remove requirement 2' }));
-    expect(screen.queryByLabelText('Requirement 2')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Requirement 2 Description')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /confirm reservation/i }));
     await waitFor(() =>

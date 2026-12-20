@@ -63,6 +63,7 @@ describe('MH-21 staff hike monitoring', () => {
     render(<StaffHikesPage />);
 
     const cards = await screen.findAllByRole('button', { name: /view hike #/i });
+    expect(screen.getByText(/last updated/i)).not.toHaveTextContent('hut time');
     expect(cards[0]).toHaveAccessibleName(/Anna Rossi/);
     expect(cards[1]).toHaveAccessibleName(/Marco Bianchi/);
 
@@ -80,7 +81,7 @@ describe('MH-21 staff hike monitoring', () => {
     expect(await screen.findByText('No matching hikes')).toBeInTheDocument();
   });
 
-  it('shows ordered route details, return location and overdue status in a side drawer with contact details', async () => {
+  it('shows ordered route details ending at the destination, return time and overdue status in a side drawer with contact details', async () => {
     listStaffActiveHikes.mockResolvedValue([hike]);
     const user = userEvent.setup();
     render(<StaffHikesPage />);
@@ -104,7 +105,11 @@ describe('MH-21 staff hike monitoring', () => {
     expect(within(dialog).getByText('Follow the alpine trail.')).toBeInTheDocument();
     expect(within(dialog).getByText('Colle del Viso')).toBeInTheDocument();
     expect(within(dialog).getByText('Lago Grande')).toBeInTheDocument();
-    expect(within(dialog).getByText('Return location')).toBeInTheDocument();
+    expect(within(dialog).queryByText('Return location')).not.toBeInTheDocument();
+    expect(within(dialog).getByText('Expected return')).toBeInTheDocument();
+    const destination = dialog.querySelector('.eh-hike-recap-trail').lastElementChild;
+    expect(destination).toHaveTextContent('Lago Chiaretto');
+    expect(destination.querySelector('.eh-hike-recap-marker--endpoint')).toHaveTextContent('4');
     expect(
       within(dialog).queryByRole('button', { name: /complete|check.in|cancel hike/i })
     ).not.toBeInTheDocument();

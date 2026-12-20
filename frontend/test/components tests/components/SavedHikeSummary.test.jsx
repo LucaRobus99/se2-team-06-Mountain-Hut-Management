@@ -46,6 +46,28 @@ describe('SavedHikeSummary Component Tests', () => {
     expect(points).toHaveLength(2);
     expect(points[0]).toHaveTextContent('2');
     expect(points[1]).toHaveTextContent('3');
+    expect(screen.getByText('Edelweiss Hut').closest('.eh-hike-recap-stop')).not.toHaveClass('eh-hike-recap-stop--passage');
+    expect(screen.getByText('Colle del Lago').closest('.eh-hike-recap-stop')).toHaveClass('eh-hike-recap-stop--passage');
+    expect(screen.getByText('Bivacco Alpino').closest('.eh-hike-recap-stop')).toHaveClass('eh-hike-recap-stop--passage');
+    expect(screen.getByText('Viso Mozzo').closest('.eh-hike-recap-stop')).not.toHaveClass('eh-hike-recap-stop--passage');
+  });
+
+  it('ends the saved route at the destination without repeating the hut', () => {
+    const hike = {
+      departureLocation: 'Edelweiss Hut', departureDate: '2026-12-10', departureTime: '08:00',
+      returnDate: '2026-12-10', returnTime: '16:30', routeDescription: 'Trail.',
+      passages: [{ name: 'Lago Chiaretto' }], destination: 'Monviso summit',
+    };
+    const { container } = render(<SavedHikeSummary hike={hike} />);
+    expect(screen.getAllByText('Edelweiss Hut')).toHaveLength(1);
+    expect(screen.queryByText('Return location')).not.toBeInTheDocument();
+    expect(screen.getByText('Expected return')).toBeInTheDocument();
+    expect(screen.getByText('Edelweiss Hut').closest('.eh-hike-recap-stop')).not.toHaveClass('eh-hike-recap-stop--passage');
+    expect(screen.getByText('Lago Chiaretto').closest('.eh-hike-recap-stop')).toHaveClass('eh-hike-recap-stop--passage');
+    const destination = screen.getByText('Monviso summit').closest('.eh-hike-recap-stop');
+    expect(destination).not.toHaveClass('eh-hike-recap-stop--passage');
+    expect(destination.querySelector('.eh-hike-recap-marker--endpoint')).toHaveTextContent('3');
+    expect(container.querySelector('.eh-hike-recap-trail').lastElementChild).toBe(destination);
   });
 
   it('falls back to "Not specified" when departureLocation is missing and handles undefined passages', () => {

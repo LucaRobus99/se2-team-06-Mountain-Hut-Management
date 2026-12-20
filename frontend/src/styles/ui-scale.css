@@ -181,3 +181,34 @@
   line-height: 1.35;
   margin-block: .25rem .1rem;
 }
+
+/* Consistent semantic notices: the palette is shared by public and staff flows.
+   Existing context-specific notices (e.g. duplicate bookings) retain their styling. */
+:is(.app-shell, .staff-shell, .modal) .alert {
+  --bs-alert-padding-y: .7rem;
+  --bs-alert-padding-x: .9rem;
+  --bs-alert-border-radius: .65rem;
+  font-size: .9rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+:is(.app-shell, .staff-shell, .modal) .alert-danger {
+  --bs-alert-color: #9b3035;
+  --bs-alert-bg: #f9edeb;
+  --bs-alert-border-color: #e4c0bc;
+}
+:is(.app-shell, .staff-shell, .modal) .alert-success {
+  --bs-alert-color: #315b3d;
+  --bs-alert-bg: #e8efe5;
+  --bs-alert-border-color: #cbdcc5;
+}
+:is(.app-shell, .staff-shell, .modal) .alert-warning {
+  --bs-alert-color: #78531d;
+  --bs-alert-bg: #f9f1df;
+  --bs-alert-border-color: #dfc99e;
+}
+:is(.app-shell, .staff-shell, .modal) .alert-info {
+  --bs-alert-color: #53665a;
+  --bs-alert-bg: #f4f3ee;
+  --bs-alert-border-color: #dddcd2;
+}

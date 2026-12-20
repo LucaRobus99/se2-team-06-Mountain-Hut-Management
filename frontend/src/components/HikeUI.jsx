@@ -28,5 +28,5 @@ export function HikeSection({ title, subtitle, icon, children }) {
   return <section className="eh-hike-panel"><div className="eh-hike-section-head">{icon && <span className="eh-hike-icon-tile"><HikeIcon name={icon} /></span>}<div><h2>{title}</h2><p>{subtitle}</p></div></div>{children}</section>;
 }
 export function HikeError({ message, retry }) {
-  return <div className="eh-hike-error" role="alert"><HikeIcon name="info" /><div>{message}{retry && <button className="eh-hike-retry" type="button" onClick={retry}>Try again</button>}</div></div>;
+  return <div className="eh-hike-error eh-field-error" role="alert"><span>{message}</span>{retry && <button className="eh-hike-retry" type="button" onClick={retry}>Try again</button>}</div>;
 }

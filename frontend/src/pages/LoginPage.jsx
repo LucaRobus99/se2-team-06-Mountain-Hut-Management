@@ -32,7 +32,7 @@ export default function LoginPage() {
   // The booking flow goes directly from Availability to Login, without
   // passing through ProtectedRoute. Show the same notice for both entry paths.
   const loginNotice = bookingDraft
-    ? 'Log in or register. Your selection is saved.'
+    ? 'Log in or register to book a table. Your selection is saved.'
     : location.state?.from === '/book'
       ? 'Log in or register to book a table.'
       : location.state?.notice;

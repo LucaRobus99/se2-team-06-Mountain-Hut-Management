@@ -7,7 +7,7 @@ import SplitSeatingModal from '../components/SplitSeatingModal.jsx';
 import PartyRequirementsFields from '../components/PartyRequirementsFields.jsx';
 import DietaryRequirementsSummary from '../components/DietaryRequirementsSummary.jsx';
 import SlotMenuButton from '../components/SlotMenuButton.jsx';
-import { MAX_REQUIREMENT_DESCRIPTION_LENGTH, validatePartyRequirements } from '../utils/partyRequirements.js';
+import { validatePartyRequirements } from '../utils/partyRequirements.js';
 import bookingBackground from '../assets/edelweiss-booking-background.jpg';
 import { createBooking, getBooking, getSlotSeating, checkSlotBooking, bookingErrorMessage } from '../api/booking.js';
 
@@ -57,11 +57,6 @@ export default function BookingPage() {
   const submitting = useRef(false);
   const busy = checkingSeating || bookingLoading;
   const requirementsError = validatePartyRequirements(partyRequirements);
-  // Description errors are already displayed next to the affected field.
-  const hasInlineRequirementError = partyRequirements.some(entry =>
-    typeof entry.description === 'string' &&
-    (!entry.description.trim() || entry.description.trim().length > MAX_REQUIREMENT_DESCRIPTION_LENGTH));
-  const showRequirementsSummary = requirementsError && !hasInlineRequirementError;
   const backToAvailability = availabilityUrl(draft);
   const selectedSlot = draft?.result?.slots?.find(slot => slot.id === draft.selectedSlotId);
   const shownDate = booking?.slot.date || draft?.date;
@@ -195,7 +190,7 @@ export default function BookingPage() {
   async function confirmBooking() {
     if (!draft || !seating || !selectedSlot || busy || booking || staleSelection || loadingAuth) return;
     if (!user) { goToLogin(); return; }
-    if (requirementsError) { setError(requirementsError); return; }
+    if (requirementsError) return; // Validated beside each dietary entry.
     if (user.role !== 'hiker') { setError('Only Hiker accounts can book online.'); return; }
     setCheckingSeating(true);
     setError('');
@@ -387,7 +382,6 @@ export default function BookingPage() {
             </div>
           </div>
 
-          {showRequirementsSummary && <p className="eh-edit-error" role="status">{requirementsError}</p>}
           {error && <Alert variant="danger" role="alert" className="eh-booking-error">{error}</Alert>}
 
           <div className="eh-booking-actions">

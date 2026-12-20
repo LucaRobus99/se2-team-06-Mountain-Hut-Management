@@ -47,7 +47,7 @@ export default function RegisterPage() {
   const { user, loadingAuth, signUp } = useAuth();
   const [storedDraft] = useState(() => getPendingBooking());
   const bookingDraft = location.state?.bookingDraft || storedDraft;
-  const registerNotice = bookingDraft ? 'Create an account. Your selection is saved.' : location.state?.notice;
+  const registerNotice = bookingDraft ? 'Log in or register to book a table. Your selection is saved.' : location.state?.notice;
   const destination = bookingDraft ? '/book' : (location.state?.from === '/book' ? '/availability' : '/');
   const [form, setForm] = useState(EMPTY_FORM);
   const [touched, setTouched] = useState({});

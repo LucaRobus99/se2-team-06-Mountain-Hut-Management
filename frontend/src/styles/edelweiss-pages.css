@@ -42,6 +42,7 @@
 .eh-login-note { margin: 1.25rem 0 0; color: #6c4d33; text-align: center; font-size: .89rem; }
 .eh-login-alert { font-size: .9rem; }
 .eh-auth-notice { margin: 0 0 .95rem; text-align: center; color: #3b5744; font: 500 .9rem/1.45 system-ui, sans-serif; }
+.eh-register-card .eh-auth-notice { margin-bottom: 1.65rem; }
 
 /* Registration uses the same 480px card as Login. The photo fades into
    a neutral surface instead of stretching behind the whole long form. */
@@ -679,9 +680,9 @@
   color: #263e2f;
   font-family: Georgia, serif;
 }
-.eh-party-requirements-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: .6rem; }
+.eh-party-requirements-heading { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .65rem; }
 .eh-party-requirements h2, .eh-party-confirmed h2 { margin: 0; color: #1f4030; font: 700 1.25rem/1.35 Georgia, serif; }
-.eh-party-optional { font: 500 .78rem/1.35 system-ui, sans-serif; color: #696e65; }
+.eh-party-optional { display: inline-flex; align-items: center; flex: 0 0 auto; padding: .2rem .5rem; border: 1px solid #e5dacb; border-radius: .4rem; background: #f3ece2; font: 600 .73rem/1.25 system-ui, sans-serif; color: #745a45; }
 .eh-party-explanation { font: 400 .9rem/1.5 system-ui, sans-serif; color: #626b61; margin: .55rem 0 .85rem; }
 .eh-party-empty { font: italic .9rem/1.5 Georgia, serif; color: #728073; margin: .5rem 0 1rem; }
 .eh-party-entries { display: grid; gap: .85rem; }
@@ -720,9 +721,7 @@
   font: 400 .92rem/1.48 Georgia, serif;
   overflow-wrap: anywhere;
 }
-.eh-booking-email-notice--failed {
-  background:#fceee9; border-color:#edc0b3; color:#963a2b;
-}
+.eh-booking-email-notice--failed,
 .eh-booking-email-notice--skipped,
 .eh-booking-email-notice--unknown {
   background: #fff8e8;
@@ -802,36 +801,40 @@
 .eh-booking-panel {
   min-width: 0;
   padding: clamp(1.1rem, 2vw, 1.65rem);
-  border: 1px solid #dedfd2;
+  border: 1px solid #d5d4c8;
   border-radius: .85rem;
   background: #fffefa;
+  box-shadow: 0 3px 12px rgba(57, 48, 34, .055);
 }
 .eh-booking-panel .eh-booking-details-heading,
 .eh-booking-panel .eh-party-requirements h2 { color: #242424; font: 700 1.15rem/1.3 Georgia, serif; margin: 0 0 .9rem; }
 .eh-booking-panel .eh-party-requirements { border: 0; margin: 0; padding: 0; }
 .eh-booking-panel .eh-party-requirements-heading { margin-bottom: .3rem; }
 .eh-booking-panel .eh-party-requirements h2 { margin-bottom: 0; }
+.eh-booking-panel--summary .eh-booking-details-heading { margin-bottom: 1.1rem; }
 .eh-booking-panel .eh-party-explanation { margin: .35rem 0 .85rem; }
 .eh-booking-card--review .eh-party-empty { display: none; }
 .eh-booking-review-visit {
   min-width: 0;
-  padding: .9rem 1rem;
+  padding: 1rem;
   border-radius: .65rem;
   background: #edf3eb;
 }
-.eh-booking-review-date { font: 400 .95rem/1.4 Georgia,serif; color: #5e6f63; margin: 0 0 .3rem; }
+.eh-booking-review-date { font: 400 .95rem/1.4 Georgia,serif; color: #5e6f63; margin: 0 0 .45rem; }
 .eh-booking-review-time { font: 700 clamp(1.35rem, 2.15vw, 1.75rem)/1.25 Georgia,serif; color: #1d402d; letter-spacing: -.025em; margin: 0; }
 .eh-booking-review-facts {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: .7rem;
-  margin: 1rem 0 .8rem;
+  gap: 0;
+  margin: 1.2rem 0 1rem;
 }
-.eh-booking-review-facts > div { min-width: 0; }
-.eh-booking-review-facts > div + div { border-left: 1px solid #dedfd6; padding-left: .85rem; }
-.eh-booking-review-facts dt { font: 500 .8rem/1.4 system-ui,sans-serif; color: #686e65; margin: 0 0 .25rem; }
+.eh-booking-panel--summary { text-align: center; }
+.eh-booking-panel--summary .eh-meal-reservation-row { text-align: center; margin-top: 1.15rem; padding-top: .9rem; }
+.eh-booking-review-facts > div { min-width: 0; padding-inline: .35rem; }
+.eh-booking-review-facts > div + div { border-left: 1px solid #dedfd6; }
+.eh-booking-review-facts dt { font: 500 .8rem/1.4 system-ui,sans-serif; color: #686e65; margin: 0 0 .35rem; }
 .eh-booking-review-facts dd { font: 700 1rem/1.4 Georgia,serif; color: #242424; margin: 0; overflow-wrap: anywhere; }
-.eh-booking-review-seating { margin: 0; font: 400 .88rem/1.45 system-ui,sans-serif; color: #626d62; }
+.eh-booking-review-seating { display: inline-block; max-width: 100%; margin: 0; padding: .35rem .7rem; border: 1px solid #dbe3d7; border-radius: .45rem; background: #f0f4ee; font: 500 .84rem/1.4 system-ui,sans-serif; color: #465e50; }
 .eh-booking-card--review .eh-booking-actions { margin-top: 1.35rem; max-width: none; }
 
 /* MHM-115 — booking confirmation: calm editorial layout with a distinct dietary section. */

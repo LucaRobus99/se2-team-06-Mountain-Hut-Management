@@ -58,12 +58,15 @@ export default function HikeConfirmationPage() {
             <h1>{registered ? 'Your hike is registered!' : 'Hike details'}</h1>
             <p className="eh-confirmation-subtitle">Edelweiss Hut · Hike #{hike.id}</p>
           </header>
-          {notice && <p role="status" className="eh-hike-success-note"><HikeIcon name="check"/>{notice}</p>}
+          {notice && <p role="status" className="eh-hike-success-note">{notice}</p>}
           <section className="eh-confirmation-reservation eh-my-hike-details" aria-label="Saved hike details">
             <div className="eh-my-hike-detail-header eh-full-hike-title"><h2>{hike.destination}</h2><HikeStatusBadge status={status} tone={tone}/></div>
             <HikeLifecycleDetails key={hike.id} hike={hike} status={status} tone={tone} onClosed={onClosed}/>
           </section>
-          {registered && <div className="eh-hike-advice eh-hike-confirmation-note"><strong>Registration saved.</strong> The hut has your planned route and expected return. Registration does not confirm trail conditions or safety.</div>}
+          {registered && <div className="eh-hike-confirmation-note">
+            <p className="eh-hike-confirmation-saved"><strong>Registration saved.</strong> The hut has your planned route and expected return.</p>
+            <p className="eh-hike-confirmation-safety">Registration does not confirm trail conditions or safety.</p>
+          </div>}
           <div className="eh-booking-actions">
             <Link to="/my-hikes" className="eh-button eh-button--green">← Back to My Hikes</Link>
             <Link to="/my-hikes/new" className="eh-button eh-button--outline">Register another hike</Link>

@@ -57,6 +57,9 @@ describe('My Bookings — expandable details and edit flow', () => {
     expect(arrow).toHaveAttribute('aria-expanded', 'false');
     await user.click(arrow);
     expect(screen.getByText('Your reservation')).toBeInTheDocument();
+    const details = within(screen.getByRole('region', { name: 'Reservation details' }));
+    expect(details.getByRole('button', { name: 'View menu' })).toBeInTheDocument();
+    expect(details.queryByRole('heading', { name: 'Menu' })).not.toBeInTheDocument();
     expect(screen.queryByText(/SECRET TABLE 99/)).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /view full details/i })).toHaveAttribute('href', '/book/confirmation/1');
     const close = screen.getByRole('button', { name: /close booking #1/i });
