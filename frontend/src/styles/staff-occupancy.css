@@ -69,19 +69,19 @@
 @container (max-width: 620px) {
   .staff-occupancy .occupancy-carousel .occupancy-card { --slot-card-padding: 15px; }
   .occupancy-seat-pair { gap: 8px; }
-  .occupancy-carousel .occupancy-seat { padding: 9px; }
+  .occupancy-carousel .occupancy-seat { padding: 11px 9px; }
   .occupancy-carousel .occupancy-seat span { overflow-wrap: anywhere; }
 }
-.staff-occupancy .occupancy-card { --slot-card-padding: 20px; display: flex; flex-direction: column; scroll-snap-align: start; min-width: 0; background: #fbfaf7; border-color: #d5dbd2; box-shadow: 0 2px 6px #304d3c0a; padding: var(--slot-card-padding); }
-.staff-occupancy .occupancy-card h3 { margin: 14px 0 19px; font-size: 1.55rem; }
+.staff-occupancy .occupancy-card { --slot-card-padding: 20px; display: flex; flex-direction: column; scroll-snap-align: start; min-width: 0; background: #fbfaf7; border-color: #d5dbd2; box-shadow: 0 2px 6px #304d3c0a; padding: var(--slot-card-padding); padding-block: calc(var(--slot-card-padding) + 2px); }
+.staff-occupancy .occupancy-card h3 { margin: 17px 0 23px; font-size: 1.55rem; }
 .occupancy-seat-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.occupancy-seat { padding: 12px; min-width: 0; border-radius: 9px; }
+.occupancy-seat { padding: 14px 12px; min-width: 0; border-radius: 9px; }
 .occupancy-seat--booked { background: #e2eadf; color: #304737; }
 .occupancy-seat--remaining { background: #eee7dc; color: #745235; }
 .occupancy-seat--remaining span { color: #303630; }
 .occupancy-seat span { display: block; font-size: .76rem; font-weight: 650; }
 .occupancy-seat strong { display: block; font-size: 1.85rem; font-weight: 750; line-height: 1.15; margin-top: 7px; font-variant-numeric: tabular-nums; }
-.occupancy-card .occupancy-indicator { margin-block: 16px; }
+.occupancy-card .occupancy-indicator { margin-block: 19px; gap: 7px; }
 .occupancy-indicator { display: grid; gap: 6px; margin: 15px 0; color: #657269; font-size: .78rem; }
 .occupancy-bar-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .occupancy-bar-heading strong { color: #304737; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -89,20 +89,21 @@
 .occupancy-indicator progress::-webkit-progress-bar, .occupancy-daily-stat progress::-webkit-progress-bar { background: #e7ebe5; border-radius: 20px; }
 .occupancy-indicator progress::-webkit-progress-value, .occupancy-daily-stat progress::-webkit-progress-value { background: var(--occupancy-fill); border-radius: 20px; }
 .occupancy-indicator progress::-moz-progress-bar, .occupancy-daily-stat progress::-moz-progress-bar { background: var(--occupancy-fill); border-radius: 20px; }
-.occupancy-card-details { border-top: 1px solid #dce3d8; padding-top: 14px; flex: 1; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.occupancy-card-details { border-top: 1px solid #dce3d8; padding-top: 17px; flex: 1; display: flex; flex-direction: column; gap: 19px; min-width: 0; }
 /* Booked tables use their actual per-table allocation, not the slot average. */
 .occupancy-tables-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 5px 10px; }
 .occupancy-tables-heading > small:last-child { color: #53665a; font-size: .73rem; font-weight: 650; }
-.occupancy-card .occupancy-tables-heading { margin-bottom: 11px; }
+.occupancy-card .occupancy-tables-heading { margin-bottom: 13px; }
 .occupancy-table-chips { display: flex; flex-wrap: wrap; gap: 5px; }
 .occupancy-table-chip { display: inline-flex; align-items: baseline; gap: 6px; padding: 5px 8px; font-size: .74rem; border: 0; border-radius: 6px; background: #eff4ef; color: #4c6351; font-variant-numeric: tabular-nums; }
 .occupancy-table-chip strong { color: inherit; font-weight: 750; }
-/* Green means seats remain; pale yellow identifies completely full tables. */
-.occupancy-table-chip.is-free, .occupancy-table-chip.is-partial { background: #e4eee0; border: 1px solid #d2e0cc; color: #35563c; }
+/* Pale sage for empty tables, stronger sage for partial occupancy, yellow for full tables. */
+.occupancy-table-chip.is-free { background: #f0f5ee; border: 1px solid #dce5d8; color: #35563c; }
+.occupancy-table-chip.is-partial { background: #e4eee0; border: 1px solid #d2e0cc; color: #35563c; }
 .occupancy-table-chip.is-full { background: #fff7df; border: 1px solid #dcc681; color: #735a15; }
 .occupancy-table-chip.is-unknown { background: #eeefec; border: 1px solid #dfe2dc; color: #656c64; }
 /* The shared menu label and name stay together inside the card padding. */
-.occupancy-card-details .staff-slot-menu-summary { margin-top: auto; padding-top: 14px; }
+.occupancy-card-details .staff-slot-menu-summary { margin-top: auto; padding-top: 16px; }
 
 /* Stable, balanced table columns on wide screens. */
 .occupancy-table-scroll { width: 100%; max-width: 100%; min-width: 0; overflow-x: auto; scrollbar-width: thin; scrollbar-color: #91aa96 #edf1eb; border: 1px solid #dedfda; border-radius: 11px; }
@@ -112,7 +113,7 @@
 .occupancy-col-progress { width: 23%; }
 .occupancy-col-status { width: 13%; }
 .occupancy-col-details { width: 16%; }
-.staff-occupancy .occupancy-table th, .staff-occupancy .occupancy-table td { padding: 14px 9px; text-align: center; vertical-align: middle; border-bottom: 1px solid #e5e6e1; color: #333a34; }
+.staff-occupancy .occupancy-table th, .staff-occupancy .occupancy-table td { padding: 16px 9px; text-align: center; vertical-align: middle; border-bottom: 1px solid #e5e6e1; color: #333a34; }
 .staff-occupancy .occupancy-table thead th { background: #f0f0ee; color: #292e29; font-size: .78rem; font-weight: 700; white-space: nowrap; padding-block: 13px; }
 .staff-occupancy .occupancy-table tr > th:first-child { padding-left: 18px; text-align: left; }
 .staff-occupancy .occupancy-table tbody th { color: #252a26; }
@@ -137,7 +138,7 @@
 .staff-occupancy .occupancy-row-toggle:hover { background: #f3f3f1; }
 .occupancy-row-toggle:hover span { text-decoration: underline; text-underline-offset: 3px; }
 .staff-occupancy .occupancy-table .occupancy-expanded-row td { padding: 12px 18px 18px; background: #fff; text-align: left; }
-.occupancy-table-details { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: stretch; gap: 20px; padding: 16px 18px; border: 1px solid #e4e4df; border-radius: 9px; background: #f8f8f6; }
+.occupancy-table-details { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: stretch; gap: 20px; padding: 18px 18px; border: 1px solid #e4e4df; border-radius: 9px; background: #f8f8f6; }
 .occupancy-table-details .occupancy-tables-heading { justify-content: space-between; align-items: center; min-height: 20px; margin-bottom: 8px; gap: 4px 12px; }
 .occupancy-table-details .occupancy-tables-heading .staff-menu-kicker { color: #292e29; }
 .occupancy-table-details .occupancy-tables-heading > small:last-child { color: #626963; font-weight: 500; }
@@ -156,7 +157,7 @@
   .occupancy-table colgroup { display: none; }
   .occupancy-table thead { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .occupancy-table tbody { display: grid; gap: 10px; }
-  .occupancy-table .occupancy-data-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); align-items: center; gap: 10px 6px; border: 1px solid #dedfda; border-radius: 10px; padding: 13px; background: #fff; }
+  .occupancy-table .occupancy-data-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); align-items: center; gap: 12px 6px; border: 1px solid #dedfda; border-radius: 10px; padding: 15px 13px; background: #fff; }
   .staff-occupancy .occupancy-table .occupancy-data-row > * { min-width: 0; padding: 0; border: 0; background: transparent; }
   .staff-occupancy .occupancy-table .occupancy-data-row > th { grid-area: 1 / 1 / 2 / 5; text-align: left; }
   .occupancy-status-cell { grid-area: 1 / 5 / 2 / 7; justify-self: end; }
@@ -169,14 +170,14 @@
   .staff-occupancy .occupancy-table .occupancy-data-row.is-expanded { background: #fff; border-bottom-left-radius: 0; border-bottom-right-radius: 0; border-bottom: 0; }
   .occupancy-table .occupancy-expanded-row { display: block; margin-top: -10px; }
   .staff-occupancy .occupancy-table .occupancy-expanded-row td { display: block; border: 1px solid #dedfda; border-top: 0; border-radius: 0 0 10px 10px; padding: 7px 12px 12px; background: #fff; }
-  .occupancy-table-details { grid-template-columns: minmax(0, 1fr); gap: 13px; padding: 13px; }
+  .occupancy-table-details { grid-template-columns: minmax(0, 1fr); gap: 13px; padding: 15px 13px; }
   .occupancy-table-details .staff-slot-menu-summary { padding: 11px 0 0; border: 0; border-top: 1px solid #e2e3de; }
 }
 @container (max-width: 360px) {
   .staff-occupancy .occupancy-panel-heading { gap: 8px; }
   .staff-occupancy .occupancy-card { --slot-card-padding: 15px; }
-  .occupancy-seat { padding: 9px; }
+  .occupancy-seat { padding: 11px 9px; }
   .occupancy-seat span { font-size: .72rem; }
-  .staff-occupancy .occupancy-table .occupancy-data-row { padding: 11px; }
+  .staff-occupancy .occupancy-table .occupancy-data-row { padding: 13px 11px; }
   .staff-occupancy .occupancy-row-toggle { padding-inline: 8px; gap: 4px; }
 }

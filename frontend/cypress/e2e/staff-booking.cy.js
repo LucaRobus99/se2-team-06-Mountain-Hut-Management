@@ -43,7 +43,7 @@ describe('MH-07 — staff-assisted reservations', () => {
     cy.get('#sr-hiker-search').type(existingEmail);
     cy.contains('button.sr-hiker', existingEmail).click();
     chooseSlot();
-    cy.contains('Reservation created successfully.').should('be.visible');
+    cy.contains('h2', /^Reservation confirmed$/).should('be.visible');
     cy.contains('button', 'Create another reservation').click();
     cy.contains('button', 'Temporary guest').click();
     cy.get('#sr-name').type('E2E Walk-in');

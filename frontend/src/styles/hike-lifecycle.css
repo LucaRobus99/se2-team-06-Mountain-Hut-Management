@@ -6,7 +6,7 @@
 .eh-my-hike-card-summary .eh-hike-lifecycle-badge { flex:none; }
 .eh-my-hike-card-time { white-space:nowrap; font-weight:700; font-variant-numeric:tabular-nums; }
 .eh-my-hike-card .eh-manage-card-text small { color:#454843; }
-.eh-my-hike-card.is-warning,.eh-hike-lifecycle.is-warning { --hike-delay-ink:#78500e; --hike-delay-bg:#fff0ca; --hike-delay-border:#d8b96d; --hike-delay-selected:#fffdf7; }
+.eh-my-hike-card.is-warning,.eh-hike-lifecycle.is-warning { --hike-delay-ink:#826a00; --hike-delay-bg:#fff0ca; --hike-delay-border:#d8b96d; --hike-delay-selected:#fffdf7; }
 .eh-my-hike-card.is-late,.eh-hike-lifecycle.is-late { --hike-delay-ink:#9b3933; --hike-delay-bg:#fbe8e5; --hike-delay-border:#d6aaa4; --hike-delay-selected:#fffaf9; }
 .eh-my-hike-card:is(.is-warning,.is-late) .eh-manage-day { background:var(--hike-delay-bg); color:var(--hike-delay-ink); }
 .eh-my-hike-card:is(.is-warning,.is-late) .eh-manage-card-text strong { color:#242424; }
@@ -22,7 +22,7 @@
 .eh-hike-lifecycle-badge::before { content:''; width:6px; height:6px; background:currentColor; border-radius:50%; flex:none; }
 .eh-hike-lifecycle-badge.is-planned { background:#edf0e9; color:#52654f; }
 .eh-hike-lifecycle-badge.is-overdue { background:#fbe8e5; color:#9b3933; }
-.eh-hike-lifecycle-badge.is-warning { background:#fff0ca; color:#78500e; }
+.eh-hike-lifecycle-badge.is-warning { background:#fff0ca; color:#826a00; }
 .eh-hike-lifecycle-badge.is-cancelled { background:#f9ebe5; color:#94432f; }
 .eh-my-hike-details { min-width:0; overflow-wrap:anywhere; }
 .eh-my-hike-detail-header { margin-bottom:1.5rem; }

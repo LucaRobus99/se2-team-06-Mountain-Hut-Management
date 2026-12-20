@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes, useNavigate } from 'react-router';
+import { MemoryRouter, Router, Route, Routes, useNavigate } from 'react-router';
+import { useState } from 'react';
 import AvailabilityPage from '../../../src/pages/AvailabilityPage.jsx';
 import { useAuth } from '../../../src/auth/AuthContext.jsx';
 import { getAvailableSlots, getSlotSeating, checkSlotBooking, getMyBookings } from '../../../src/api/booking.js';
@@ -319,6 +320,47 @@ describe('AvailabilityPage Component Integration Tests', () => {
       partySize: 4,
     });
     expect(screen.getByLabelText(/guests/i)).toHaveValue(4);
+  });
+
+  it('preserves a newer meal choice when an older automatic search URL arrives late', async () => {
+    useAuth.mockReturnValue({ user: null });
+    let pendingNavigation;
+    let commitNavigation;
+    let navigationCount = 0;
+    function DeferredRouter({ children }) {
+      const [location, setLocation] = useState({
+        pathname: '/availability', search: '?date=2030-11-15&meal=lunch&guests=2', key: 'initial',
+      });
+      commitNavigation = () => setLocation(pendingNavigation);
+      const navigator = {
+        createHref: to => typeof to === 'string' ? to : (to.pathname || '') + (to.search || ''),
+        replace: (to, state) => {
+          pendingNavigation = { ...to, state, key: String(++navigationCount) };
+        },
+      };
+      return <Router location={location} navigationType="REPLACE" navigator={navigator}>{children}</Router>;
+    }
+    const user = userEvent.setup();
+    render(<DeferredRouter><AvailabilityPage /></DeferredRouter>);
+    await waitFor(() => expect(getAvailableSlots).toHaveBeenCalledTimes(1));
+
+    // The automatic URL update is queued but BrowserRouter has not committed it yet.
+    fireEvent.change(screen.getByLabelText(/guests/i), { target: { value: '3' } });
+    await waitFor(() => expect(pendingNavigation?.search).toContain('meal=lunch&guests=3'));
+    await user.click(document.getElementById('availability-meal'));
+    await user.click(screen.getByRole('option', { name: 'Dinner' }));
+
+    // Commit the older URL while the newer meal change is still debouncing.
+    act(() => commitNavigation());
+    expect(document.getElementById('availability-meal')).toHaveAccessibleName('Meal: Dinner');
+    await waitFor(() => expect(pendingNavigation?.search).toContain('meal=dinner&guests=3'));
+
+    fireEvent.change(screen.getByLabelText(/guests/i), { target: { value: '10' } });
+    await waitFor(() => expect(pendingNavigation?.search).toContain('meal=dinner&guests=10'));
+    act(() => commitNavigation());
+    await waitFor(() => expect(getAvailableSlots).toHaveBeenLastCalledWith({
+      date: '2030-11-15', meal: 'dinner', partySize: 10,
+    }));
   });
 
   it('should handle split seating confirmation modal flow', async () => {

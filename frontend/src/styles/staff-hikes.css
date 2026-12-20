@@ -3,7 +3,7 @@
 .staff-hike-stat > svg { width:23px; height:23px; color:#64856e; position:absolute; top:22px; right:22px; }
 .staff-hike-stat > span { padding-right:29px; font-weight:600; color:#596e60; }
 /* Match the existing Hiker delay palette and 30-minute urgency rule. */
-:is(.staff-hike-card,.staff-hike-details,.staff-hike-stat).is-warning { --staff-delay-ink:#735a15; --staff-delay-bg:#fff7df; --staff-delay-border:#dcc681; --staff-delay-selected:#fffdf9; --staff-delay-return-bg:#fff7df; --staff-delay-return-ink:#735a15; --staff-delay-return-border:#dcc681; }
+:is(.staff-hike-card,.staff-hike-details,.staff-hike-stat).is-warning { --staff-delay-ink:#826a00; --staff-delay-bg:#fff7df; --staff-delay-border:#dcc681; --staff-delay-selected:#fffdf9; --staff-delay-return-bg:#fff7df; --staff-delay-return-ink:#826a00; --staff-delay-return-border:#dcc681; }
 :is(.staff-hike-card,.staff-hike-details,.staff-hike-stat).is-late { --staff-delay-ink:#9b3933; --staff-delay-bg:#fbe8e5; --staff-delay-border:#d6aaa4; --staff-delay-selected:#fffaf9; --staff-delay-return-bg:#f5e5e0; --staff-delay-return-ink:#80382f; --staff-delay-return-border:#d5b0a7; }
 .staff-hike-stat.is-overdue > svg,.staff-hike-stat.is-overdue > strong { color:var(--staff-delay-ink,#9b3933); }
 .staff-hike-updated { font-size:.78rem; color:#657269; }

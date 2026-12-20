@@ -16,6 +16,7 @@ describe('Mountain Hut - Hiker Confirm Arrival E2E', () => {
   });
 
   it('opens My Hikes for an active hike, confirms arrival, and shows completed state', () => {
+    cy.viewport(1000, 660);
     const hikeDestination = `E2E Rifugio Rientro ${Date.now()}`;
 
     createActiveHikesForE2E([
@@ -30,13 +31,19 @@ describe('Mountain Hut - Hiker Confirm Arrival E2E', () => {
     ]).then(() => {
       logInViaForm('hiker@hut.test');
 
-      cy.get('header button[aria-expanded], nav button[aria-expanded], .eh-user-menu button', {
-        timeout: 10000,
-      })
-        .first()
+      // Exercise the collapsed navigation after login, rather than a generic
+      // aria-expanded button (which may belong to a different menu).
+      cy.location('pathname', { timeout: 10000 }).should('eq', '/');
+      cy.get('.eh-navbar--hiker button.eh-nav-toggle', { timeout: 10000 })
+        .should('be.visible')
+        .and('have.attr', 'aria-expanded', 'false')
         .click();
-
-      cy.contains('a, button, [role="menuitem"]', /my hikes/i, { timeout: 10000 }).click();
+      cy.get('.eh-navbar--hiker button.eh-nav-toggle')
+        .should('have.attr', 'aria-expanded', 'true');
+      cy.get('#edelweiss-navigation').should('have.class', 'show');
+      cy.get('#edelweiss-navigation a[href="/my-hikes"]', { timeout: 10000 })
+        .should('be.visible')
+        .click();
       cy.url({ timeout: 10000 }).should('include', '/my-hikes');
 
       // Apri la card corrispondente alla hike creata dal test

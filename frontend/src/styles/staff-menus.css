@@ -244,9 +244,9 @@
 .staff-shell .staff-page,.staff-menu-daily-wrapper { grid-template-columns:minmax(0,1fr); }
 .staff-slots-page .staff-daily-slot-content { width:100%; max-width:100%; margin:0; }
 .staff-shell .staff-panel .staff-daily-scroll { display:grid; grid-auto-flow:column; grid-template-columns:none; grid-auto-columns:clamp(225px,27%,285px); gap:13px; width:100%; min-width:0; max-width:100%; overflow-x:auto; scroll-snap-type:x proximity; scroll-padding-inline:6px; padding:5px 6px 14px; scrollbar-width:thin; scrollbar-color:#91aa96 #edf1eb; }
-.staff-daily-scroll > .staff-slot-card { min-width:0; overflow-wrap:anywhere; background:linear-gradient(145deg,#fff,#fbfdf9); background-clip:padding-box; border-color:#cdd8cc; }
-.staff-daily-scroll > .staff-slot-card > h3 { margin-top:16px; margin-bottom:4px; }
-.staff-daily-scroll > .staff-slot-card > p { margin-bottom:15px; }
+.staff-daily-scroll > .staff-slot-card { min-width:0; overflow-wrap:anywhere; background:#fbfaf7; background-clip:padding-box; border-color:#cdd8cc; padding-block:20px; }
+.staff-daily-scroll > .staff-slot-card > h3 { margin-top:18px; margin-bottom:5px; }
+.staff-daily-scroll > .staff-slot-card > p { margin-bottom:17px; }
 .staff-daily-scroll > .staff-slot-card--created { background:#ecf6ec; border-color:#4e8c63; }
 .staff-shell .staff-content { width:100%; box-sizing:border-box; }
 .staff-assignment-panel .staff-choice-card { display:grid; gap:9px; background:#fffefa; }
@@ -384,7 +384,7 @@
 .staff-slot-operation-detail[hidden] { display:none !important; }
 
 /* Restore the inset divider and keep the original action beneath the menu. */
-.staff-daily-scroll .staff-slot-menu-summary { display:flex; flex-direction:column; align-items:stretch; gap:13px; padding-top:14px; }
+.staff-daily-scroll .staff-slot-menu-summary { display:flex; flex-direction:column; align-items:stretch; gap:15px; padding-top:16px; }
 .staff-shell .staff-daily-scroll .staff-slot-menu-summary > .staff-slot-menu-action { margin-top:auto; flex-shrink:0; min-height:40px; }
 
 .staff-shell .staff-assignment-panel .staff-choice-card.is-selected { background:#e9f1e5; border-color:#a9bea7; }

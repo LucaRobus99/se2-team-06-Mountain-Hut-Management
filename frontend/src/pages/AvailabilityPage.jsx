@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Alert } from 'react-bootstrap';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { savePendingBooking, clearPendingBooking } from '../utils/pendingBooking.js';
 import { getAvailableSlots, getSlotSeating, checkSlotBooking, getMyBookings } from '../api/booking.js';
@@ -30,6 +30,8 @@ function formatDate(iso) {
 export default function AvailabilityPage() {
   const navigate = useNavigate();
   const location = useLocation();
+  const navigationType = useNavigationType();
+  const searchOrigin = useId();
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const [date, setDate] = useState(searchParams.get('date') || todayInHut());
@@ -49,6 +51,9 @@ export default function AvailabilityPage() {
   const searchRequest = useRef(0);
   const selectionRequest = useRef(0);
   const liveTimer = useRef(null);
+  const editVersion = useRef(0);
+  const routeQuery = useRef(searchParams.toString());
+  const pendingSearchNavigation = useRef(false);
   const resultsRef = useRef(null);
   const [reservedHeight, setReservedHeight] = useState(0);
   const searchReady = useMemo(() => validSearch({ date, meal, partySize }), [date, meal, partySize]);
@@ -77,7 +82,19 @@ export default function AvailabilityPage() {
   function preserveResultsSpace() {
     if (resultsRef.current) setReservedHeight(resultsRef.current.offsetHeight);
   }
+  function navigateForSearch(values, replace = false) {
+    const params = new URLSearchParams({ date: values.date, meal: values.meal, guests: values.partySize });
+    if (params.toString() === routeQuery.current && !pendingSearchNavigation.current) {
+      return performSearch(values);
+    }
+    pendingSearchNavigation.current = true;
+    setSearchParams(params, {
+      replace,
+      state: { availabilitySearch: { origin: searchOrigin, version: editVersion.current } },
+    });
+  }
   function onFieldChange(setter, value) {
+    editVersion.current += 1;
     preserveResultsSpace();
     setter(value);
     resetSelection();
@@ -92,11 +109,7 @@ export default function AvailabilityPage() {
     const next = { date: setter === setDate ? value : date, meal: setter === setMeal ? value : meal,
       partySize: setter === setPartySize ? value : partySize };
     if (validSearch(next)) {
-      liveTimer.current = setTimeout(() => {
-        const params = new URLSearchParams({ date: next.date, meal: next.meal, guests: next.partySize });
-        if (params.toString() === searchParams.toString()) void performSearch(next);
-        else setSearchParams(params, { replace: true });
-      }, 220);
+      liveTimer.current = setTimeout(() => { void navigateForSearch(next, true); }, 220);
     } else { setReservedHeight(0); }
   }
 
@@ -125,6 +138,13 @@ export default function AvailabilityPage() {
   }
 
   useEffect(() => {
+    routeQuery.current = new URLSearchParams(location.search).toString();
+    const ownSearch = navigationType !== 'POP' && location.state?.availabilitySearch?.origin === searchOrigin;
+    // BrowserRouter may commit a debounced navigation after the user edits another
+    // field. Never restore that older form or cancel the newer pending search.
+    if (ownSearch && location.state.availabilitySearch.version !== editVersion.current) return;
+    if (!ownSearch) editVersion.current += 1;
+    pendingSearchNavigation.current = false;
     clearTimeout(liveTimer.current);
     // A new Availability search must never accidentally reuse an old draft.
     clearPendingBooking();
@@ -148,7 +168,7 @@ export default function AvailabilityPage() {
     }
     // Route query changes are the source of truth for prefilled searches.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location.search]);
+  }, [location.search, location.key]);
 
   useEffect(() => () => { clearTimeout(liveTimer.current); searchRequest.current += 1; selectionRequest.current += 1; }, []);
 
@@ -161,14 +181,7 @@ export default function AvailabilityPage() {
     event.preventDefault();
     clearTimeout(liveTimer.current);
     if (!searchReady || loading || checkingSeating) return;
-    const newParams = new URLSearchParams({ date, meal, guests: partySize });
-    if (newParams.toString() === searchParams.toString()) {
-      // Search again even if the URL was already identical.
-      await performSearch({ date, meal, partySize });
-    } else {
-      // The URL-change effect makes exactly one request with the new values.
-      setSearchParams(newParams);
-    }
+    await navigateForSearch({ date, meal, partySize });
   }
 
   async function handleSelectSlot(slot) {
