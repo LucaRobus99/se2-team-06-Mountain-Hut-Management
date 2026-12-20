@@ -450,3 +450,61 @@
   .staff-navigation-link { padding-block:8px; }
   .staff-sidebar-bottom { padding-top:8px; }
 }
+
+/* Staff-only feedback: use text rather than boxed confirmations and errors.
+   Warnings keep their amber color and explicit confirmation controls. */
+:is(.staff-shell,.staff-confirm-modal,.staff-drawer-theme) .alert:is(.alert-danger,.alert-success,.alert-warning) {
+  --bs-alert-bg:transparent; --bs-alert-border-color:transparent;
+  padding:.15rem 0; border:0; border-radius:0; background:transparent;
+  color:#315b3d; font-weight:600; overflow-wrap:anywhere;
+}
+:is(.staff-shell,.staff-confirm-modal,.staff-drawer-theme) .alert.alert-danger { color:#9b3035; }
+:is(.staff-shell,.staff-confirm-modal,.staff-drawer-theme) .alert.alert-dismissible { padding-right:2.5rem; }
+:is(.staff-shell,.staff-confirm-modal,.staff-drawer-theme) .staff-primary-button:disabled,
+:is(.staff-shell,.staff-confirm-modal,.staff-drawer-theme) .staff-primary-button:disabled:hover {
+  background:#e2e8e1; color:#53665a; border-color:#c5d0c4;
+  opacity:1; cursor:not-allowed; box-shadow:none; transform:none;
+}
+:is(.staff-shell,.staff-confirm-modal,.staff-drawer-theme) .staff-outline-button { border-style:solid; }
+.staff-shell .staff-panel { border-color:#dbe4da; box-shadow:0 4px 16px rgba(35,62,46,.045); }
+.staff-shell .staff-account-form input[aria-invalid="true"],
+.staff-shell .sr-contact-grid :is(input,textarea)[aria-invalid="true"] { border-color:#b04a4e; }
+.staff-shell .staff-account-form input[aria-invalid="true"]:focus,
+.staff-shell .sr-contact-grid :is(input,textarea)[aria-invalid="true"]:focus { outline-color:#b04a4e; box-shadow:0 0 0 3px #b04a4e1f; }
+.staff-shell .staff-wizard-footer > .staff-primary-button:only-child { margin-left:auto; }
+.staff-shell .staff-status--in-progress { background:#fff7df; color:#735a15; }
+.staff-shell .staff-status--full { background:#fff7df; color:#735a15; }
+.staff-shell .staff-slot-card :is(.staff-status--in-progress,.staff-status--full) { box-shadow:inset 0 0 0 1px #dcc681; }
+
+/* Inline feedback, including validation in portal dialogs. */
+:is(.staff-shell,.staff-confirm-modal,.staff-drawer-theme,.staff-menu-assign-dialog) .alert.alert-warning {
+  --bs-alert-color:#735a15; --bs-alert-bg:transparent; --bs-alert-border-color:transparent;
+  color:#735a15; background:transparent; border:0; border-radius:0; padding:.15rem 0;
+  font-size:.9rem; font-weight:600; line-height:1.45; overflow-wrap:anywhere;
+}
+.staff-shell .staff-field-warning {
+  color:#735a15; font-size:.85rem; font-weight:600; line-height:1.45;
+  margin:.25rem 0 .1rem; overflow-wrap:anywhere;
+}
+.staff-shell :is(.staff-field,.staff-week-field) :is(input:not([type="checkbox"]):not([type="radio"]),button)[aria-invalid="true"],
+.staff-shell .staff-menu-editor textarea[aria-invalid="true"] { border-color:#b04a4e; }
+.staff-shell :is(.staff-field,.staff-week-field) :is(input:not([type="checkbox"]):not([type="radio"]),button)[aria-invalid="true"]:focus-visible,
+.staff-shell .staff-menu-editor textarea[aria-invalid="true"]:focus-visible { outline:2px solid #b04a4e; outline-offset:1px; }
+.staff-shell .staff-week-selection { align-items:start; }
+.staff-shell .staff-week-direction { align-self:center; }
+.staff-shell .staff-table-editor > .staff-hint { margin:0; }
+.staff-shell .staff-table-editor > .staff-field-warning { margin:0; }
+.staff-shell .staff-catalog-grid.is-removing { grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr)); }
+.staff-shell .staff-catalog-maintenance { cursor:default; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+.staff-shell .staff-catalog-maintenance > span:first-child { min-width:0; }
+.staff-shell .staff-catalog-maintenance .staff-catalog-in-use {
+  color:#735a15; background:#fff7df; box-shadow:inset 0 0 0 1px #dcc681; padding:4px 8px; font-size:.78rem;
+  font-weight:650; border-radius:20px; white-space:nowrap;
+}
+.staff-shell .staff-new-table { align-items:start; }
+.staff-shell .staff-new-table > .staff-primary-button { margin-top:1.9rem; align-self:start; }
+.staff-shell .staff-new-table .staff-field > .staff-field-error { margin:.25rem 0 .1rem; }
+.staff-shell .staff-week-footer p { margin:0; }
+@media(max-width:650px) {
+  .staff-shell .staff-new-table > .staff-primary-button { margin-top:0; }
+}

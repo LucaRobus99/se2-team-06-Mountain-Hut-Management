@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { cloneElement, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Modal, Spinner } from 'react-bootstrap';
 import { createStaffSlot, listStaffSlots, listSlotCatalog, createCatalogTable, deleteCatalogTable, mealLabel, todayInHut } from '../api/slots.js';
 import { addSlotMenu } from '../api/menus.js';
@@ -8,6 +8,7 @@ import StaffSelect from '../components/StaffSelect.jsx';
 import StaffTimePicker from '../components/StaffTimePicker.jsx';
 import SlotMenuAssignments, { SlotMenuSummary } from '../components/SlotMenuAssignments.jsx';
 import WeeklySchedulePanel from '../components/WeeklySchedulePanel.jsx';
+import { staffSlotStatus, staffSlotStatusClass, useStaffSlotClock } from '../utils/staffSlotStatus.js';
 
 const MEALS = [
   { value: 'breakfast', label: 'Breakfast' },
@@ -28,15 +29,18 @@ function Field({ id, label, hint, error, children }) {
   return (
     <div className="staff-field">
       <label htmlFor={id}>{label}</label>
-      {children}
+      {cloneElement(children, typeof children.type === 'string'
+        ? { 'aria-invalid': Boolean(error), 'aria-describedby': error ? `${id}-error` : undefined }
+        : { invalid: Boolean(error), describedBy: error ? `${id}-error` : undefined })}
       {hint && <small>{hint}</small>}
-      {error && <span className="staff-field-error" role="alert">{error}</span>}
+      {error && <span id={`${id}-error`} className="staff-field-error" role="alert">{error}</span>}
     </div>
   );
 }
 
 function DailySlotManagement({ operation, dailyOpened, operations, weeklyPanel, weeklyRevision }) {
   const [viewDate, setViewDate] = useState(todayInHut);
+  const nowKey = useStaffSlotClock();
   const [slots, setSlots] = useState([]);
   const [loadingSlots, setLoadingSlots] = useState(false);
   const [listError, setListError] = useState('');
@@ -57,6 +61,7 @@ function DailySlotManagement({ operation, dailyOpened, operations, weeklyPanel, 
   const [newTableSeats, setNewTableSeats] = useState('');
   const [addingTable, setAddingTable] = useState(false);
   const [newTableError, setNewTableError] = useState('');
+  const [newTableFields, setNewTableFields] = useState({});
   const [removeMode, setRemoveMode] = useState(false);
   const [tableToRemove, setTableToRemove] = useState(null);
   const [removingTable, setRemovingTable] = useState(false);
@@ -97,9 +102,13 @@ function DailySlotManagement({ operation, dailyOpened, operations, weeklyPanel, 
   const conflict = !servicePending && !serviceError && !Object.keys(liveServiceErrors).length
     ? findConflict(serviceCheck.slots) : null;
   const overlapMessage = conflict ? conflictMessage(conflict) : '';
-  const newTableValid = Boolean(newTableName.trim() && newTableName.trim().length <= 50 && /^\d+$/.test(newTableSeats)
-    && Number.isSafeInteger(Number(newTableSeats)) && Number(newTableSeats) > 0);
   const newTableDuplicate = catalog.some(t => t.tableIdentifier === newTableName.trim());
+  const newTableNameError = !newTableName.trim() ? 'Enter a table identifier.'
+    : newTableName.trim().length > 50 ? 'Use at most 50 characters.'
+    : newTableDuplicate ? 'A table with this identifier already exists. Select it from the catalog.' : newTableFields.tableIdentifier || '';
+  const newTableSeatsError = !/^\d+$/.test(newTableSeats) || !Number.isSafeInteger(Number(newTableSeats)) || Number(newTableSeats) < 1
+    ? 'Enter a positive whole number of seats.' : newTableFields.seats || '';
+  const newTableValid = !newTableNameError && !newTableSeatsError;
 
   // Read once per date (not once per time change). Old responses cannot
   // validate a new date. The final submit still checks with the server.
@@ -180,20 +189,27 @@ function DailySlotManagement({ operation, dailyOpened, operations, weeklyPanel, 
   }
   async function addTable() {
     setNewTableError('');
-    if (newTableDuplicate) { setNewTableError('A table with this identifier already exists. Select it from the catalog.'); return; }
+    if (!newTableValid || addingTable) return;
     const name = newTableName.trim();
     const seats = Number(newTableSeats);
-    if (!name || name.length > 50 || !/^\d+$/.test(newTableSeats) || !Number.isSafeInteger(seats) || seats < 1) {
-      setNewTableError('Enter a table identifier and a positive whole number of seats.');
-      return;
-    }
     setAddingTable(true);
     try {
       const table = await createCatalogTable(name, seats);
       setCatalog(previous => [...previous, table].sort((a, b) => a.tableIdentifier.localeCompare(b.tableIdentifier)));
       setTables(previous => [...previous, table]);
-      setNewTableOpen(false); setNewTableName(''); setNewTableSeats('');
-    } catch (error) { setNewTableError(error.message); }
+      setNewTableOpen(false); setNewTableName(''); setNewTableSeats(''); setNewTableFields({});
+    } catch (error) {
+      const fields = {};
+      const other = [];
+      for (const detail of error.details || []) {
+        if (!detail.message) continue;
+        if (['tableIdentifier', 'seats'].includes(detail.field)) fields[detail.field] ||= detail.message;
+        else other.push(detail.message);
+      }
+      if (error.code === 'TABLE_ALREADY_EXISTS') fields.tableIdentifier ||= 'A table with this identifier already exists. Select it from the catalog.';
+      setNewTableFields(fields);
+      setNewTableError(other.length ? [...new Set(other)].join(' ') : Object.keys(fields).length ? '' : error.message || 'Could not create the table.');
+    }
     finally { setAddingTable(false); }
   }
 
@@ -326,15 +342,17 @@ function DailySlotManagement({ operation, dailyOpened, operations, weeklyPanel, 
     <div className="staff-page staff-daily-slot-content">
       {assignmentWarning && <Alert variant="warning" dismissible onClose={()=>setAssignmentWarning('')}>{assignmentWarning}</Alert>}
       <section className="staff-panel" ref={scheduleRef}>
-        <div className="staff-panel-heading"><div><h2>Daily schedule</h2><p>View the day’s services and manage their menus. Scroll horizontally to explore all slots.</p></div>
+        <div className="staff-panel-heading"><div><h2>Daily schedule</h2><p>Manage the menus for each service.</p></div>
           <div className="staff-inline-date"><label htmlFor="staff-view-date">Date</label><StaffDatePicker id="staff-view-date" value={viewDate} onChange={value => { if (value !== viewDate) { setSlots([]); setLoadingSlots(true); setListError(''); setViewDate(value); } }} disabled={Boolean(menuTarget)} ariaLabel="Choose schedule date" /></div>
         </div>
         {listError && <Alert variant="danger" role="alert">{listError}</Alert>}
         {loadingSlots ? <p className="staff-muted" role="status"><Spinner animation="border" size="sm" as="span" /> Loading schedule…</p>
-          : listError ? null : slots.length ? <div className="staff-slot-grid staff-daily-scroll" role="region" aria-label="Daily service slots, scroll horizontally">{slots.map((slot) => (
+          : listError ? null : slots.length ? <div className="staff-slot-grid staff-daily-scroll" role="region" aria-label="Daily service slots, scroll horizontally">{slots.map((slot) => {
+            const status = staffSlotStatus(slot, viewDate, nowKey);
+            return (
             <article className={`staff-slot-card ${createdSlot?.id === slot.id ? 'staff-slot-card--created' : ''}`} key={slot.id}>
               <div className="staff-slot-card-top"><span className="staff-slot-category">{mealLabel(slot.meal)}</span>
-                <span className={`staff-status ${slot.status !== 'available' ? 'staff-status--off' : ''}`}>{slot.status === 'available' ? 'Available' : 'Off'}</span></div>
+                <span className={staffSlotStatusClass(status)}>{status}</span></div>
               <h3>{slot.startTime} <span>–</span> {slot.endTime}</h3>
               <p>{slot.tables.length} {slot.tables.length === 1 ? 'table' : 'tables'} · {capacity(slot.tables)} seats</p>
               <div className="staff-slot-tables">{slot.tables.length ? slot.tables.map((t) => (
@@ -342,7 +360,7 @@ function DailySlotManagement({ operation, dailyOpened, operations, weeklyPanel, 
               )) : <em>No tables assigned · 0 seats available</em>}</div>
               <SlotMenuSummary slot={slot} revision={menuRevision} disabled={Boolean(menuTarget)} onOpen={s=>setMenuTarget({slot:s,created:false})}/>
             </article>
-          ))}</div> : <div className="staff-empty"><h3>No slots for this date</h3><p>Create one below to set up a new service.</p></div>}
+          ); })}</div> : <div className="staff-empty"><h3>No slots for this date</h3><p>Create one below to set up a new service.</p></div>}
       </section>
 
       {menuTarget && <SlotMenuAssignments managementDrawer key={menuTarget.slot.id} slot={menuTarget.slot} created={menuTarget.created} initialPending={menuTarget.remaining} initialError={menuTarget.remaining ? assignmentWarning : undefined} onChanged={()=>setMenuRevision(n=>n+1)} onClose={()=>setMenuTarget(null)}/>}
@@ -394,8 +412,8 @@ function DailySlotManagement({ operation, dailyOpened, operations, weeklyPanel, 
           </div>
           {servicePending && !Object.keys(liveServiceErrors).length && <p role="status" className="staff-hint">Checking the service schedule…</p>}
           {serviceError && <p role="alert" className="staff-field-error">{serviceError} Select another date or reload the page to retry.</p>}
-          <div className="staff-menu-footer staff-wizard-footer"><small>Step 1 of 3</small><button type="submit" className="staff-primary-button" disabled={checkingStep || servicePending || Boolean(serviceError || conflict) || Object.keys(liveServiceErrors).length > 0}>{checkingStep ? 'Checking…' : 'Next step'} <span aria-hidden="true">→</span></button></div></>}
-          {step===2 && <><div className="staff-panel-heading staff-table-heading"><h3>Table configuration</h3><small className="staff-muted">Step 2 of 3</small></div>
+          <div className="staff-menu-footer staff-wizard-footer"><button type="submit" className="staff-primary-button" disabled={checkingStep || servicePending || Boolean(serviceError || conflict) || Object.keys(liveServiceErrors).length > 0}>{checkingStep ? 'Checking…' : 'Next step'} <span aria-hidden="true">→</span></button></div></>}
+          {step===2 && <><div className="staff-panel-heading staff-table-heading"><h3>Table configuration</h3></div>
           <fieldset className="staff-mode-picker" disabled={saving || removeMode || removingTable}>
             <legend className="visually-hidden">Choose a table configuration method</legend>
             <label className={mode === 'manual' ? 'selected' : ''}><input type="radio" name="table-mode" value="manual" checked={mode === 'manual'} onChange={() => setMode('manual')} /> Choose existing tables</label>
@@ -403,30 +421,32 @@ function DailySlotManagement({ operation, dailyOpened, operations, weeklyPanel, 
           </fieldset>
           {mode === 'manual' ? (
             <div className="staff-table-editor">
-              <p className="staff-hint">Select which physical tables are available for this service. Each table has a fixed number of seats.</p>
+              {removeMode
+                ? <p className="staff-field-warning" role="status">Tables used by an existing slot cannot be removed.</p>
+                : <p className="staff-hint">Select tables with fixed seats for this service. Without tables, the slot cannot receive bookings.</p>}
               {catalogError && <Alert variant="danger">{catalogError}</Alert>}
-              {loadingCatalog ? <p role="status">Loading tables…</p> : <div className="staff-catalog-grid">{catalog.map(table => (
+              {loadingCatalog ? <p role="status">Loading tables…</p> : <div className={`staff-catalog-grid ${removeMode ? "is-removing" : ""}`}>{catalog.map(table => (
                 <div className="staff-catalog-entry" key={table.tableId}>
-                  <label className={`staff-catalog-table ${tables.some(t => t.tableId === table.tableId) ? 'selected' : ''}`}>
-                    <input type="checkbox" aria-label={`${table.tableIdentifier} ${table.seats} ${table.seats === 1 ? 'seat' : 'seats'}`} checked={tables.some(t => t.tableId === table.tableId)} onChange={() => toggleTable(table)} disabled={saving || removeMode}/>
+                  {removeMode ? <div className="staff-catalog-table staff-catalog-maintenance">
                     <span><strong>{table.tableIdentifier}</strong><small>{table.seats} {table.seats === 1 ? 'seat' : 'seats'}</small></span>
-                  </label>
-                  {removeMode && (table.removable === false ? <span className="staff-catalog-in-use">Cannot remove · used by an existing slot</span> : <button type="button" className="staff-catalog-remove" aria-label={`Remove ${table.tableIdentifier}`} disabled={removingTable} onClick={() => { setRemoveNotice(''); setRemoveError(''); setTableToRemove(table); }}>Remove</button>)}
+                    {table.removable === false ? <span className="staff-catalog-in-use" title="Used by an existing slot">In use</span> : <button type="button" className="staff-catalog-remove" aria-label={`Remove ${table.tableIdentifier}`} disabled={removingTable} onClick={() => { setRemoveNotice(''); setRemoveError(''); setTableToRemove(table); }}>Remove</button>}
+                  </div> : <label className={`staff-catalog-table ${tables.some(t => t.tableId === table.tableId) ? 'selected' : ''}`}>
+                    <input type="checkbox" aria-label={`${table.tableIdentifier} ${table.seats} ${table.seats === 1 ? 'seat' : 'seats'}`} checked={tables.some(t => t.tableId === table.tableId)} onChange={() => toggleTable(table)} disabled={saving}/>
+                    <span><strong>{table.tableIdentifier}</strong><small>{table.seats} {table.seats === 1 ? 'seat' : 'seats'}</small></span>
+                  </label>}
                 </div>
               ))}</div>}
               <div className="staff-catalog-actions">
                 <button className="staff-table-action staff-table-action-add" type="button" disabled={saving || addingTable || loadingCatalog || removeMode || Boolean(catalogError)} onClick={() => setNewTableOpen(v => !v)}>{newTableOpen ? 'Close new table form' : '+ Define a new table'}</button>
                 <button className="staff-table-action staff-table-action-remove" type="button" aria-pressed={removeMode} disabled={saving || addingTable || loadingCatalog || newTableOpen || removingTable || Boolean(catalogError)} onClick={() => { setRemoveMode(v => !v); setRemoveNotice(''); }}>{removeMode ? 'Finish removing tables' : '− Remove a table'}</button>
               </div>
-              {removeMode && <p className="staff-hint">Only unused tables can be removed from the catalog.</p>}
               {removeNotice && <Alert variant="success" role="status">{removeNotice}</Alert>}
               {newTableOpen && <div className="staff-new-table">
-                <Field id="new-table-name" label="Table identifier"><input id="new-table-name" value={newTableName} maxLength={50} onChange={e => { setNewTableName(e.target.value); setNewTableError(''); }} disabled={addingTable} placeholder="e.g. Terrace 1"/></Field>
-                <Field id="new-table-seats" label="Fixed seats"><input id="new-table-seats" type="number" min="1" step="1" value={newTableSeats} onChange={e => { setNewTableSeats(e.target.value); setNewTableError(''); }} disabled={addingTable}/></Field>
-                <button type="button" className="staff-primary-button" onClick={addTable} disabled={addingTable || !newTableValid || newTableDuplicate}>{addingTable ? 'Creating…' : 'Create table'}</button>
-                {(newTableError || newTableDuplicate || !newTableValid) && <p role="status" className="staff-field-error">{newTableError || (newTableDuplicate ? 'A table with this identifier already exists. Select it from the catalog.' : 'Enter a table identifier and a positive whole number of seats.')}</p>}
+                <Field id="new-table-name" label="Table identifier" error={newTableNameError}><input id="new-table-name" value={newTableName} maxLength={50} onChange={e => { setNewTableName(e.target.value); setNewTableError(''); setNewTableFields(old => ({ ...old, tableIdentifier: '' })); }} disabled={addingTable} placeholder="e.g. Terrace 1"/></Field>
+                <Field id="new-table-seats" label="Fixed seats" error={newTableSeatsError}><input id="new-table-seats" type="number" min="1" step="1" value={newTableSeats} onChange={e => { setNewTableSeats(e.target.value); setNewTableError(''); setNewTableFields(old => ({ ...old, seats: '' })); }} disabled={addingTable}/></Field>
+                <button type="button" className="staff-primary-button" onClick={addTable} disabled={addingTable || !newTableValid}>{addingTable ? 'Creating…' : 'Create table'}</button>
+                {newTableError && <p role="alert" className="staff-field-error">{newTableError}</p>}
               </div>}
-              {tables.length === 0 && <p className="staff-hint">A slot without tables is allowed, but has zero capacity and cannot receive bookings.</p>}
             </div>
           ) : (
             <div className="staff-copy-options">
@@ -434,15 +454,15 @@ function DailySlotManagement({ operation, dailyOpened, operations, weeklyPanel, 
                 <Field id="copy-source-date" label="Date of existing slot">
                   <StaffDatePicker id="copy-source-date" value={sourceDate} onChange={value => { if (value !== sourceDate) { setSourceId(''); setSourceSlots([]); setLoadingSource(true); setSourceError(''); setSourceDate(value); } }} disabled={saving} ariaLabel="Choose source slot date" preferredPlacement="above"/>
                 </Field>
-                <Field id="copy-source-slot" label="Existing slot" error={fieldErrors.sourceId || fieldErrors.copyTablesFromSlotId}>
-                  <StaffSelect id="copy-source-slot" value={sourceId} onChange={setSourceId}
+                <Field id="copy-source-slot" label="Existing slot" error={fieldErrors.sourceId || fieldErrors.copyTablesFromSlotId || (!loadingSource && !sourceError && sourceSlots.length > 0 && !sourceId ? "Choose an existing slot." : "")}>
+                  <StaffSelect id="copy-source-slot" value={sourceId} onChange={value => { setSourceId(value); setFieldErrors(old => ({ ...old, sourceId: "", copyTablesFromSlotId: "" })); }}
                     placeholder={loadingSource ? 'Loading…' : 'Choose a slot'}
                     options={sourceSlots.map((s) => ({ value: s.id, label: `${s.startTime}–${s.endTime} · ${mealLabel(s.meal)} · ${s.tables.length} tables` }))}
                     disabled={saving || loadingSource || sourceSlots.length === 0} preferredPlacement="above"/>
                 </Field>
               </div>
               {sourceError && <Alert variant="danger" role="alert">{sourceError}</Alert>}
-              {!loadingSource && !sourceError && sourceSlots.length === 0 && <p className="staff-hint">No existing slots on this date. Try another date.</p>}
+              {!loadingSource && !sourceError && sourceSlots.length === 0 && <p className="staff-field-warning" role="status">No existing slots on this date. Try another date.</p>}
               {selectedSource && <div className="staff-copy-preview"><strong>Tables to copy</strong><div className="staff-slot-tables">{selectedSource.tables.map((t) => <span key={t.tableId}>{t.tableIdentifier}: {t.seats}</span>)}{!selectedSource.tables.length && <em>Empty table set (zero seats)</em>}</div></div>}
             </div>
           )}
@@ -506,8 +526,8 @@ export default function SlotManagementPage() {
   return (
     <div className="staff-page staff-slots-page">
       <div className="staff-page-heading">
-        <div><p className="staff-eyebrow">SERVICE PLANNING</p><h1>Slot management</h1>
-          <p>Choose an operation to manage your hut’s service schedule.</p></div>
+        <div><h1>Slot management</h1>
+          </div>
       </div>
       <div className={`staff-slot-workspace ${operation ? 'has-operation' : ''}`}>
         <DailySlotManagement operation={operation} dailyOpened={dailyOpened} weeklyRevision={weeklyRevision}
@@ -521,7 +541,7 @@ export default function SlotManagementPage() {
                 </svg>
               </span>
               <span className="staff-operation-copy"><strong>{item.title}</strong><small>{item.description}</small>
-                {operation === item.id && <span className="staff-operation-open">Details open</span>}
+
               </span>
               <span className="staff-operation-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="m9 5 7 7-7 7" strokeLinecap="round" strokeLinejoin="round"/></svg></span>
             </button>

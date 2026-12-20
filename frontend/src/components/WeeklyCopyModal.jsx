@@ -6,10 +6,10 @@ export default function WeeklyCopyModal({ review, loading, busy, error, onCancel
   return (
     <Modal show={Boolean(review)} onHide={() => { if (!busy) onCancel(); }} centered scrollable backdrop="static" keyboard={!busy} aria-labelledby="weekly-copy-title" dialogClassName="staff-confirm-modal eh-dialog staff-weekly-copy-dialog" backdropClassName="eh-cancel-backdrop">
       <Modal.Header closeButton={!busy}>
-        <div><p className="eh-dialog-eyebrow">Service planning</p><Modal.Title as="h2" id="weekly-copy-title">Confirm weekly schedule copy</Modal.Title></div>
+        <div><Modal.Title as="h2" id="weekly-copy-title">Confirm weekly schedule copy</Modal.Title></div>
       </Modal.Header>
       <Modal.Body>
-        <p className="staff-confirm-intro">Review the schedule before confirming the copy.</p>
+
         {review && <div className="staff-week-selection staff-copy-weeks">
           <div className="staff-week-field staff-week-source"><span className="staff-week-step">SOURCE WEEK</span><strong>{weekRange(review.sourceWeekStart)}</strong></div>
           <span className="staff-week-direction" aria-hidden="true">→</span>
@@ -22,7 +22,7 @@ export default function WeeklyCopyModal({ review, loading, busy, error, onCancel
             <div><dt>Days with services</dt><dd>{preview.sourceDays} / 7</dd></div>
             <div><dt>Existing destination slots</dt><dd>{preview.targetCount}</dd></div>
           </dl>
-          {!error && (preview.targetCount > 0 ? <Alert variant="warning"><strong>Existing schedule will be replaced</strong><p className="mb-0">All {preview.targetCount} existing destination slots will be removed and replaced with the source schedule.</p></Alert> : <Alert variant="success"><strong>Destination week is empty</strong><p className="mb-0">The source schedule will be copied to the selected week.</p></Alert>)}
+          {!error && (preview.targetCount > 0 ? <Alert variant="warning"><strong>Existing schedule will be replaced.</strong> All {preview.targetCount} existing destination slots will be replaced with the source schedule.</Alert> : <Alert variant="success"><strong>Destination week is empty</strong><p className="mb-0">The source schedule will be copied to the selected week.</p></Alert>)}
           <p className="staff-confirm-intro mb-0"> Only service times, meals and table configurations are copied. <br></br>Reservations and menus are not.</p>
         </>}
         {error && <Alert variant="danger" role="alert" className="mt-3 mb-0">{error}</Alert>}

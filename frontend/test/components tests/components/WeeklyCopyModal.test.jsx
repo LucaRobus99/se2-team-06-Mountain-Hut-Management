@@ -123,7 +123,7 @@ describe('WeeklyCopyModal Component Tests', () => {
     );
 
     const dialog = screen.getByRole('dialog', { name: /confirm weekly schedule copy/i });
-    expect(within(dialog).getByText('Existing schedule will be replaced')).toBeInTheDocument();
+    expect(within(dialog).getByText('Existing schedule will be replaced.')).toBeInTheDocument();
     expect(within(dialog).getByText(/all 4 existing destination slots will be removed/i)).toBeInTheDocument();
 
     const replaceBtn = within(dialog).getByRole('button', { name: 'Replace and copy' });

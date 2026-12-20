@@ -167,7 +167,7 @@ describe('StaffMenusPage - Component Tests', () => {
     await user.click(library);
     expect(await screen.findByText('Alpine Lunch')).toBeInTheDocument();
     await user.click(library);
-    expect(screen.queryByRole('heading', { name: /your menu library/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /^menu library$/i })).not.toBeInTheDocument();
     await user.click(create);
     expect(screen.getByTestId('menu-editor-create')).toBeInTheDocument();
   });

@@ -20,6 +20,8 @@
 .eh-hike-field:last-child { margin-bottom:0; }
 .eh-hike-field label { color:#354f3e; font-weight:650; font-size:.95rem; }
 .eh-hike-field label span { color:#947349; }
+/* A little more separation only between the description label and textarea. */
+.eh-hike-field > label:has(+ textarea) { margin-bottom:.15rem; }
 .eh-hike-field input,.eh-hike-field textarea { width:100%; min-width:0; border:1px solid #d5dbd1; border-radius:.7rem; background:#fdfdfa; padding:.85rem 1rem; color:#243c2b; font:inherit; min-height:48px; }
 .eh-hike-field textarea { resize:vertical; }
 .eh-hike-field :is(input,textarea):focus { outline:2px solid #91aa91; outline-offset:1px; }

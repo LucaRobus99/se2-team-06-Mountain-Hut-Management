@@ -5,6 +5,7 @@ import { mealLabel, todayInHut } from '../api/slots.js';
 import { listStaffOverview } from '../api/occupancy.js';
 import { SlotMenuSummary } from '../components/SlotMenuAssignments.jsx';
 import StaffDatePicker from '../components/StaffDatePicker.jsx';
+import { staffSlotStatus, staffSlotStatusClass, useStaffSlotClock } from '../utils/staffSlotStatus.js';
 import '../styles/staff-menus.css';
 import '../styles/staff-occupancy.css';
 
@@ -42,13 +43,6 @@ function occupancyTone(percent) {
   return '#839d82';
 }
 
-function slotStatus(slot) {
-  if (slot.status !== 'available') return 'Not bookable';
-  if (slot.bookedSeats === null) return 'Unknown';
-  if (slot.remainingSeats === 0) return 'Full';
-  return 'Available';
-}
-
 function OccupancyIndicator({ slot, compact = false }) {
   const percent = occupancyPercent(slot);
   const label = percentLabel(percent);
@@ -64,13 +58,12 @@ function OccupancyIndicator({ slot, compact = false }) {
   );
 }
 
-function SlotStatus({ slot }) {
-  const status = slotStatus(slot);
-  const style = status === 'Full' ? ' occupancy-status--full' : status !== 'Available' ? ' staff-status--off' : '';
-  return <span className={`staff-status${style}`}>{status}</span>;
+function SlotStatus({ slot, date, nowKey }) {
+  const status = staffSlotStatus(slot, date, nowKey, slot.bookedSeats === null ? null : slot.remainingSeats);
+  return <span className={staffSlotStatusClass(status)}>{status}</span>;
 }
 
-function SlotDetails({ slot, compact = false }) {
+function SlotDetails({ slot }) {
   const usage = tableUsage(slot.tables);
   return <>
     <div className="occupancy-tables">
@@ -79,7 +72,6 @@ function SlotDetails({ slot, compact = false }) {
         <small>{tableUsageLabel(usage)}</small>
       </div>
       {slot.tables.length ? <>
-        {!compact && <small className="occupancy-tables-hint">Booked / total seats</small>}
         <div className="occupancy-table-chips">{slot.tables.map(table => {
           const booked = tableBookedSeats(table);
           const tone = booked === null ? 'unknown' : booked === 0 ? 'free' : booked === table.seats ? 'full' : 'partial';
@@ -93,12 +85,11 @@ function SlotDetails({ slot, compact = false }) {
   </>;
 }
 
-function OccupancyCard({ slot }) {
+function OccupancyCard({ slot, date, nowKey }) {
   return (
     <article className="staff-slot-card occupancy-card">
-      <div className="staff-slot-card-top"><span className="staff-slot-category">{mealLabel(slot.meal)}</span><SlotStatus slot={slot} /></div>
+      <div className="staff-slot-card-top"><span className="staff-slot-category">{mealLabel(slot.meal)}</span><SlotStatus slot={slot} date={date} nowKey={nowKey} /></div>
       <h3>{slot.startTime} <span>–</span> {slot.endTime}</h3>
-      <p>{slot.tables.length} {slot.tables.length === 1 ? 'table' : 'tables'} · {slot.configuredSeats} configured seats</p>
       <div className="occupancy-seat-pair">
         <div className="occupancy-seat occupancy-seat--booked"><span>Booked seats</span><strong>{displaySeats(slot.bookedSeats)}</strong></div>
         <div className="occupancy-seat occupancy-seat--remaining"><span>Remaining seats</span><strong>{displaySeats(slot.remainingSeats)}</strong></div>
@@ -109,7 +100,7 @@ function OccupancyCard({ slot }) {
   );
 }
 
-function OccupancyTable({ slots }) {
+function OccupancyTable({ slots, date, nowKey }) {
   const [expanded, setExpanded] = useState(new Set());
   function toggle(id) {
     setExpanded(previous => {
@@ -132,10 +123,10 @@ function OccupancyTable({ slots }) {
               <td role="cell" className="occupancy-number"><span className="occupancy-mobile-label" aria-hidden="true">Seats</span>{slot.configuredSeats}</td>
               <td role="cell" className="occupancy-number occupancy-number--booked"><span className="occupancy-mobile-label" aria-hidden="true">Booked</span>{displaySeats(slot.bookedSeats)}</td>
               <td role="cell" className="occupancy-number"><span className="occupancy-mobile-label" aria-hidden="true">Remaining</span>{displaySeats(slot.remainingSeats)}</td>
-              <td role="cell" className="occupancy-progress-cell"><span className="occupancy-mobile-label" aria-hidden="true">Occupancy</span><OccupancyIndicator slot={slot} compact /></td><td role="cell" className="occupancy-status-cell"><SlotStatus slot={slot} /></td>
+              <td role="cell" className="occupancy-progress-cell"><span className="occupancy-mobile-label" aria-hidden="true">Occupancy</span><OccupancyIndicator slot={slot} compact /></td><td role="cell" className="occupancy-status-cell"><SlotStatus slot={slot} date={date} nowKey={nowKey} /></td>
               <td role="cell" className="occupancy-action-cell"><button type="button" className="occupancy-detail-button occupancy-row-toggle" aria-expanded={isExpanded} aria-label={`${isExpanded ? 'Hide' : 'Show'} details for ${mealLabel(slot.meal)} ${slot.startTime}`} onClick={() => toggle(slot.id)}><span>{isExpanded ? 'Hide details' : 'View details'}</span><svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="m4 6 4 4 4-4" /></svg></button></td>
             </tr>
-            {isExpanded && <tr role="row" className="occupancy-expanded-row"><td role="cell" colSpan={7}><div className="occupancy-table-details"><SlotDetails slot={slot} compact /></div></td></tr>}
+            {isExpanded && <tr role="row" className="occupancy-expanded-row"><td role="cell" colSpan={7}><div className="occupancy-table-details"><SlotDetails slot={slot} /></div></td></tr>}
           </Fragment>;
         })}</tbody>
       </table>
@@ -143,7 +134,7 @@ function OccupancyTable({ slots }) {
   );
 }
 
-function OccupancyCards({ slots }) {
+function OccupancyCards({ slots, date, nowKey }) {
   const scrollRef = useRef(null);
   const [edges, setEdges] = useState({ left: false, right: false });
   useEffect(() => {
@@ -170,12 +161,13 @@ function OccupancyCards({ slots }) {
         <button type="button" aria-label="Scroll slots right" disabled={!edges.right} onClick={() => scroll(1)}>›</button>
       </div>
     </div>
-    <div className="occupancy-carousel" role="region" aria-label="Daily service slots, scroll horizontally" tabIndex={0} ref={scrollRef}>{slots.map(slot => <OccupancyCard key={slot.id} slot={slot} />)}</div>
+    <div className="occupancy-carousel" role="region" aria-label="Daily service slots, scroll horizontally" tabIndex={0} ref={scrollRef}>{slots.map(slot => <OccupancyCard key={slot.id} slot={slot} date={date} nowKey={nowKey} />)}</div>
   </>;
 }
 
 export default function StaffDashboardPage() {
   const [date, setDate] = useState(todayInHut);
+  const nowKey = useStaffSlotClock();
   const [meal, setMeal] = useState('all');
   const [view, setView] = useState('cards');
   const [schedule, setSchedule] = useState(null);
@@ -230,7 +222,7 @@ export default function StaffDashboardPage() {
 
   return (
     <div className="staff-page staff-occupancy">
-      <div className="staff-page-heading"><div><p className="staff-eyebrow">OPERATIONS CENTER</p><h1>Overview</h1><p>Manage the schedule and keep the hut ready for its guests.</p></div><Link to="/staff/slots" className="staff-primary-button occupancy-manage-link">Manage slots <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M3 8h10m-4-4 4 4-4 4" /></svg></Link></div>
+      <div className="staff-page-heading"><div><h1>Overview</h1><p>Monitor the booked and remaining capacity of each service.</p></div><Link to="/staff/slots" className="staff-primary-button occupancy-manage-link">Manage slots <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M3 8h10m-4-4 4 4-4 4" /></svg></Link></div>
       <section className="staff-panel occupancy-summary">
         <div className="staff-overview-date occupancy-summary-date">
           <label htmlFor="staff-overview-date">View schedule for</label>
@@ -266,8 +258,8 @@ export default function StaffDashboardPage() {
         </div>
         {loading && <p className="staff-muted"><Spinner animation="border" size="sm" as="span" /> Loading slots…</p>}
         {!loading && !error && !slots.length && <div className="staff-empty"><h3>No slots configured</h3><p>Start by adding a service slot and setting its table capacities.</p><Link to="/staff/slots" className="staff-primary-button">Create a slot</Link></div>}
-        {!loading && !error && slots.length > 0 && !visible.length && <div className="staff-empty"><h3>No matching slots</h3><p>Choose another service to view more slots.</p><button className="occupancy-detail-button" type="button" onClick={() => setMeal('all')}>Show all services</button></div>}
-        {!loading && !error && visible.length > 0 && (view === 'cards' ? <OccupancyCards key={`${date}-${meal}`} slots={visible} /> : <OccupancyTable key={`${date}-${meal}`} slots={visible} />)}
+        {!loading && !error && slots.length > 0 && !visible.length && <div className="staff-empty"><h3>No matching slots</h3><button className="occupancy-detail-button" type="button" onClick={() => setMeal('all')}>Show all services</button></div>}
+        {!loading && !error && visible.length > 0 && (view === 'cards' ? <OccupancyCards key={`${date}-${meal}`} slots={visible} date={date} nowKey={nowKey} /> : <OccupancyTable key={`${date}-${meal}`} slots={visible} date={date} nowKey={nowKey} />)}
       </section>
     </div>
   );

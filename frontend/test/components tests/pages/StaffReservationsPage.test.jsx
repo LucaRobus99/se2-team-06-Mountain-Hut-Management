@@ -88,11 +88,13 @@ describe('MH-07 staff reservations', { timeout: 20_000 }, () => {
     expect(screen.getByRole('button', { name: /13:00/ })).toHaveAttribute('aria-pressed', 'false');
   });
 
-  it('lists required guest details once in the final summary and updates it while typing', async () => {
+  it('shows required guest errors once beside the fields and updates them while typing', async () => {
     const user = userEvent.setup();
     render(<StaffReservationsPage />);
     await user.click(screen.getByRole('button', { name: /new hiker/i }));
-    expect(screen.getByText('Enter the guest’s full name.').closest('#sr-validation')).not.toBeNull();
+    expect(screen.getByText('Enter the guest’s full name.')).toHaveAttribute('id', 'sr-name-error');
+    expect(screen.getByLabelText(/full name/i)).toHaveAttribute('aria-describedby', 'sr-name-error');
+    expect(screen.queryByText('Complete the reservation')).not.toBeInTheDocument();
     expect(screen.getByText('Enter the guest’s email address.')).toBeInTheDocument();
     expect(screen.getByText('Enter the guest’s mobile number.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /confirm reservation/i })).toBeDisabled();
@@ -214,7 +216,7 @@ describe('MH-07 staff reservations', { timeout: 20_000 }, () => {
     );
     expect(await screen.findByRole('region', { name: 'Reservation confirmed' })).toBeInTheDocument();
     expect(
-      screen.getByText(/Reservation saved\. The email could not be sent\. Give the guest booking reference #14\./)
+      screen.getByText(/The confirmation email could not be sent\. Give the guest booking reference #14\./)
     ).toBeInTheDocument();
   });
 
@@ -328,7 +330,7 @@ describe('MH-07 staff reservations', { timeout: 20_000 }, () => {
     await user.click(await screen.findByRole('button', { name: 'Continue with split seating' }));
     await user.click(screen.getByRole('button', { name: /confirm reservation/i }));
 
-    expect(await screen.findByText('Reservation created successfully.')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Reservation confirmed' })).toBeInTheDocument();
     expect(createStaffBooking).toHaveBeenCalledWith(
       expect.objectContaining({
         mode: 'guest',

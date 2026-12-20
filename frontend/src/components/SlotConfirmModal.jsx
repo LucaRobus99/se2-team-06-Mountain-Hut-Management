@@ -5,10 +5,10 @@ export default function SlotConfirmModal({ show, summary, onCancel, onConfirm, b
   return (
     <Modal show={show} onHide={() => { if (!busy) onCancel(); }} centered scrollable backdrop="static" keyboard={!busy} aria-labelledby="slot-confirm-title" dialogClassName="staff-confirm-modal eh-dialog" backdropClassName="eh-cancel-backdrop">
       <Modal.Header closeButton={!busy}>
-        <div><p className="eh-dialog-eyebrow">Service planning</p><Modal.Title as="h2" id="slot-confirm-title">Confirm new slot</Modal.Title></div>
+        <div><Modal.Title as="h2" id="slot-confirm-title">Confirm new slot</Modal.Title></div>
       </Modal.Header>
       <Modal.Body>
-        <p className="staff-confirm-intro">Check the details before creating this slot.</p>
+
         <dl className="staff-confirm-details">
           <div><dt>Service date</dt><dd>{summary?.date}</dd></div>
           <div><dt>Meal type</dt><dd>{summary?.meal}</dd></div>

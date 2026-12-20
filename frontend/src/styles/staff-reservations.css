@@ -30,7 +30,7 @@
 .staff-shell .sr-page .sr-search-fields .eh-edit-field input[aria-invalid="true"] { border-color:#b34c3d; outline-color:#b34c3d; }
 .modal-dialog.eh-dialog.eh-split-modal--staff .modal-content { background:#fff; }
 .modal-dialog.eh-dialog.eh-split-modal--staff .eh-dialog-eyebrow { color:#e5d4b7; }
-.modal-dialog.eh-dialog.eh-split-modal--staff .eh-split-arrangement { background:#f2ede4; color:#4b3a2b; }
+.modal-dialog.eh-dialog.eh-split-modal--staff .eh-split-arrangement { background:#faf8f4; color:#4b3a2b; }
 .modal-dialog.eh-dialog.eh-split-modal--staff .sr-split-reminder { color:#294b33; margin-bottom:.85rem; }
 .sr-hikers { display:grid; gap:8px; }
 .sr-hiker { text-align:left; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 18px; padding:12px 16px; border:1px solid #e0e2d6; border-radius:10px; background:#f7f7f2; color:#243b2c; }
@@ -97,3 +97,9 @@
 .sr-submit-row > div { min-width:0; overflow-wrap:anywhere; }
 .sr-section-heading > div { min-width:0; }
 .sr-page .eh-edit-search-fields > * { min-width:0; }
+
+.sr-page .sr-section-heading { display:block; }
+.sr-page .sr-field-optional { font:400 .82em/1.35 system-ui,sans-serif; color:#657269; margin-left:.5rem; }
+.sr-page .sr-contact-grid .eh-field-error { margin:.35rem 0 0; }
+.sr-page .sr-submit-row > div:empty { display:none; }
+.sr-page .sr-submit-row > button { margin-left:auto; }

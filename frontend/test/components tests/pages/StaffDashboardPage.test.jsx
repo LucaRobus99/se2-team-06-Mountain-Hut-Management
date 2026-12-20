@@ -3,6 +3,9 @@ import { render, screen, waitFor, within, fireEvent } from '@testing-library/rea
 import { MemoryRouter } from 'react-router';
 import userEvent from '@testing-library/user-event';
 import StaffDashboardPage from '../../../src/pages/StaffDashboardPage.jsx';
+import { hutNowKey } from '../../../src/utils/bookingList.js';
+
+vi.mock('../../../src/utils/bookingList.js', async importOriginal => ({ ...(await importOriginal()), hutNowKey: vi.fn(() => '2026-11-15T08:00') }));
 import { listSlotMenus } from '../../../src/api/menus.js';
 import { listStaffSlots, listStaffOccupancy } from '../../../src/api/slots.js';
 
@@ -35,6 +38,7 @@ function byTime(time) { return screen.findByRole('heading', { name: time, level:
 describe('StaffDashboardPage Component Integration Tests', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    hutNowKey.mockReturnValue('2026-11-15T08:00');
     listStaffSlots.mockReset();
     listStaffOccupancy.mockReset();
     listSlotMenus.mockReset();
@@ -89,13 +93,19 @@ describe('StaffDashboardPage Component Integration Tests', () => {
     await user.click(screen.getByRole('button', { name: 'Table', exact: true }));
     const table = screen.getByRole('table');
     expect(within(table).getAllByRole('row')).toHaveLength(3);
+    expect(within(table).getAllByRole('columnheader')).toHaveLength(7);
+    expect(table.querySelectorAll('.occupancy-mobile-label')).toHaveLength(8);
+    expect(table.querySelector('.occupancy-mobile-label')).toHaveAttribute('aria-hidden', 'true');
     expect(within(table).getByText('Full')).toBeInTheDocument();
     await user.click(within(table).getByRole('button', { name: 'Show details for Lunch 12:00' }));
     expect(await within(table).findByText('Mountain lunch')).toBeInTheDocument();
+    expect(within(table).getByRole('button', { name: 'Hide details for Lunch 12:00' }).closest('tr')).toHaveClass('is-expanded');
+    expect(table.querySelectorAll('.occupancy-data-row.is-expanded')).toHaveLength(1);
     expect(within(table).getByText('T1')).toBeInTheDocument();
     expect(within(table).getByText('18/24')).toBeInTheDocument();
     await user.click(within(table).getByRole('button', { name: 'Hide details for Lunch 12:00' }));
     expect(within(table).queryByText('T1')).not.toBeInTheDocument();
+    expect(table.querySelector('.occupancy-data-row.is-expanded')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Breakfast', exact: true }));
     expect(screen.getByText('No matching slots')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Aperitif', exact: true }));
@@ -135,6 +145,30 @@ describe('StaffDashboardPage Component Integration Tests', () => {
     expect(await screen.findByText('Not bookable')).toBeInTheDocument();
     expect(stats('Configured seats')).toHaveTextContent('6');
     expect(stats('Booked seats')).toHaveTextContent('4');
+  });
+
+  it('distinguishes elapsed, ongoing and upcoming slots in cards and table without changing occupancy', async () => {
+    hutNowKey.mockReturnValue('2026-11-15T13:30');
+    listStaffSlots.mockResolvedValue({ slots: [
+      slot(1, 'lunch', '12:00', '13:00', 24, 6),
+      slot(2, 'lunch', '13:00', '14:00', 24, 0),
+      slot(3, 'dinner', '19:00', '20:00', 32, 32),
+      slot(4, 'dinner', '20:00', '21:00', 16, 16, 'off'),
+    ] });
+    renderPage();
+    const card = (await byTime('12:00 – 13:00')).closest('article');
+    expect(within(card).getByText('Past')).toBeInTheDocument();
+    expect(card.querySelector(':scope > p')).toBeNull();
+    expect(card.querySelector('.occupancy-tables-hint')).toBeNull();
+    expect(screen.getByText('In progress')).toBeInTheDocument();
+    expect(screen.getByText('Available')).toBeInTheDocument();
+    expect(screen.getByText('Not bookable')).toBeInTheDocument();
+    expect(stats('Booked seats')).toHaveTextContent('42');
+    await userEvent.click(screen.getByRole('button', { name: 'Table', exact: true }));
+    const table = screen.getByRole('table');
+    for (const status of ['Past', 'In progress', 'Available', 'Not bookable']) {
+      expect(within(table).getByText(status)).toBeInTheDocument();
+    }
   });
 
   it('shows an error rather than false zero totals when the schedule request fails', async () => {

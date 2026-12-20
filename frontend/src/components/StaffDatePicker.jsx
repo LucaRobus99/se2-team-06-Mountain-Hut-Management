@@ -15,7 +15,7 @@ function utcDate(iso) {
 function isoDate(date) { return date.toISOString().slice(0, 10); }
 
 /** Small, dependency-free calendar shared by staff screens. Values stay as YYYY-MM-DD. */
-export default function StaffDatePicker({ id, value, onChange, min, disabled = false, ariaLabel, preferredPlacement = 'auto', selectionMode = 'day' }) {
+export default function StaffDatePicker({ id, value, onChange, min, disabled = false, ariaLabel, preferredPlacement = 'auto', selectionMode = 'day', invalid = false, describedBy }) {
   const root = useRef(null);
   const trigger = useRef(null);
   const [open, setOpen] = useState(false);
@@ -80,7 +80,7 @@ export default function StaffDatePicker({ id, value, onChange, min, disabled = f
 
   return (
     <div className={`staff-date-picker ${open ? 'is-open' : ''}`} ref={root}>
-      <button id={id} ref={trigger} type="button" className="staff-date-trigger" aria-label={`${ariaLabel || 'Choose a date'}: ${title}`}
+      <button id={id} ref={trigger} type="button" className="staff-date-trigger" aria-invalid={invalid} aria-describedby={describedBy} aria-label={`${ariaLabel || 'Choose a date'}: ${title}`}
         aria-haspopup="dialog" aria-expanded={open} disabled={disabled} onClick={toggleCalendar}>
         <span>{title}</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

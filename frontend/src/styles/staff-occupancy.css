@@ -61,14 +61,19 @@
 .occupancy-carousel-actions { display: flex; justify-content: space-between; align-items: center; margin-bottom: 9px; color: #657269; }
 .staff-occupancy .occupancy-scroll-buttons button { border: 1px solid #d3d9d1; background: #f4f6f1; color: #42634c; border-radius: 8px; width: 34px; height: 32px; font-size: 1.4rem; line-height: 1; }
 .staff-occupancy .occupancy-scroll-buttons button:disabled { opacity: .4; cursor: default; }
-/* Fit whole cards in the visible area; keep the existing horizontal scrolling. */
+/* Keep the wide layout; cap compact cards so the next slot stays visible. */
 .occupancy-carousel { display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 30px) / 3); align-items: stretch; gap: 15px; width: 100%; max-width: 100%; min-width: 0; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: thin; scrollbar-color: #91aa96 #edf1eb; padding: 0 0 12px; }
-@container (max-width: 920px) { .occupancy-carousel { grid-auto-columns: calc((100% - 15px) / 2); } }
-@container (max-width: 620px) { .occupancy-carousel { grid-auto-columns: 100%; } }
+@container (max-width: 920px) {
+  .occupancy-carousel { grid-auto-columns: min(85%, clamp(250px, calc((100% - 15px) / 2), 300px)); }
+}
+@container (max-width: 620px) {
+  .staff-occupancy .occupancy-carousel .occupancy-card { --slot-card-padding: 15px; }
+  .occupancy-seat-pair { gap: 8px; }
+  .occupancy-carousel .occupancy-seat { padding: 9px; }
+  .occupancy-carousel .occupancy-seat span { overflow-wrap: anywhere; }
+}
 .staff-occupancy .occupancy-card { --slot-card-padding: 20px; display: flex; flex-direction: column; scroll-snap-align: start; min-width: 0; background: #fbfaf7; border-color: #d5dbd2; box-shadow: 0 2px 6px #304d3c0a; padding: var(--slot-card-padding); }
-.staff-occupancy .occupancy-card h3 { margin-top: 12px; font-size: 1.55rem; }
-.staff-occupancy .occupancy-card > p { margin-bottom: 14px; }
-.staff-occupancy .occupancy-status--full { background: #eee3d2; color: #745235; }
+.staff-occupancy .occupancy-card h3 { margin: 14px 0 19px; font-size: 1.55rem; }
 .occupancy-seat-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .occupancy-seat { padding: 12px; min-width: 0; border-radius: 9px; }
 .occupancy-seat--booked { background: #e2eadf; color: #304737; }
@@ -76,6 +81,7 @@
 .occupancy-seat--remaining span { color: #303630; }
 .occupancy-seat span { display: block; font-size: .76rem; font-weight: 650; }
 .occupancy-seat strong { display: block; font-size: 1.85rem; font-weight: 750; line-height: 1.15; margin-top: 7px; font-variant-numeric: tabular-nums; }
+.occupancy-card .occupancy-indicator { margin-block: 16px; }
 .occupancy-indicator { display: grid; gap: 6px; margin: 15px 0; color: #657269; font-size: .78rem; }
 .occupancy-bar-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .occupancy-bar-heading strong { color: #304737; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -83,20 +89,20 @@
 .occupancy-indicator progress::-webkit-progress-bar, .occupancy-daily-stat progress::-webkit-progress-bar { background: #e7ebe5; border-radius: 20px; }
 .occupancy-indicator progress::-webkit-progress-value, .occupancy-daily-stat progress::-webkit-progress-value { background: var(--occupancy-fill); border-radius: 20px; }
 .occupancy-indicator progress::-moz-progress-bar, .occupancy-daily-stat progress::-moz-progress-bar { background: var(--occupancy-fill); border-radius: 20px; }
-.occupancy-card-details { border-top: 1px solid #dce3d8; padding-top: 12px; flex: 1; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.occupancy-card-details { border-top: 1px solid #dce3d8; padding-top: 14px; flex: 1; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 /* Booked tables use their actual per-table allocation, not the slot average. */
 .occupancy-tables-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 5px 10px; }
 .occupancy-tables-heading > small:last-child { color: #53665a; font-size: .73rem; font-weight: 650; }
-.occupancy-tables-hint { display: block; color: #657269; font-size: .7rem; margin: 3px 0 8px; }
+.occupancy-card .occupancy-tables-heading { margin-bottom: 11px; }
 .occupancy-table-chips { display: flex; flex-wrap: wrap; gap: 5px; }
 .occupancy-table-chip { display: inline-flex; align-items: baseline; gap: 6px; padding: 5px 8px; font-size: .74rem; border: 0; border-radius: 6px; background: #eff4ef; color: #4c6351; font-variant-numeric: tabular-nums; }
 .occupancy-table-chip strong { color: inherit; font-weight: 750; }
-/* Green means seats remain; warm brown is reserved for completely full tables. */
+/* Green means seats remain; pale yellow identifies completely full tables. */
 .occupancy-table-chip.is-free, .occupancy-table-chip.is-partial { background: #e4eee0; border: 1px solid #d2e0cc; color: #35563c; }
-.occupancy-table-chip.is-full { background: #eee0cc; border: 1px solid #dfcbb1; color: #704b2d; }
+.occupancy-table-chip.is-full { background: #fff7df; border: 1px solid #dcc681; color: #735a15; }
 .occupancy-table-chip.is-unknown { background: #eeefec; border: 1px solid #dfe2dc; color: #656c64; }
 /* The shared menu label and name stay together inside the card padding. */
-.occupancy-card-details .staff-slot-menu-summary { margin-top: auto; padding-top: 13px; }
+.occupancy-card-details .staff-slot-menu-summary { margin-top: auto; padding-top: 14px; }
 
 /* Stable, balanced table columns on wide screens. */
 .occupancy-table-scroll { width: 100%; max-width: 100%; min-width: 0; overflow-x: auto; scrollbar-width: thin; scrollbar-color: #91aa96 #edf1eb; border: 1px solid #dedfda; border-radius: 11px; }
@@ -116,7 +122,8 @@
 
 .staff-occupancy .occupancy-table .occupancy-indicator--compact strong { color: #292e29; }
 .staff-occupancy .occupancy-table .staff-status { background: transparent; color: #347547; padding: 0; }
-.staff-occupancy .occupancy-table .occupancy-status--full { color: #745235; }
+.staff-occupancy .occupancy-table .staff-status--full { color: #735a15; }
+.staff-occupancy .occupancy-table .staff-status--in-progress { color: #735a15; }
 .staff-occupancy .occupancy-table .staff-status--off { color: #666d65; }
 .occupancy-table tbody tr:last-child > * { border-bottom: 0; }
 .occupancy-indicator--compact { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 180px; margin: 0 auto; }

@@ -11,6 +11,7 @@ export async function createMenu(input) {
   const body = await response.json().catch(() => null);
   if (!response.ok) {
     const error = new Error(body?.error?.message || 'Unable to save the menu.');
+    error.code = body?.error?.code;
     error.details = body?.error?.details || [];
     throw error;
   }
@@ -46,7 +47,12 @@ async function staffMenuRequest(path, method = 'GET', input) {
   const response = await fetch(path, { method, credentials: 'include', ...(input === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) }) });
   if (response.status === 204) return null;
   const body = await response.json().catch(() => null);
-  if (!response.ok) throw new Error(body?.error?.message || 'Unable to complete the menu request.');
+  if (!response.ok) {
+    const error = new Error(body?.error?.message || 'Unable to complete the menu request.');
+    error.code = body?.error?.code;
+    error.details = body?.error?.details || [];
+    throw error;
+  }
   return body;
 }
 export const listMenus = () => staffMenuRequest('/api/menus');

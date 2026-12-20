@@ -691,7 +691,7 @@
 .eh-party-entry h3 { margin:0; min-width:0; }
 .eh-party-remove { border: 0; background: none; padding: .3rem .15rem; text-decoration: underline; text-underline-offset: .18rem; color: #686a62; font: 600 .82rem/1.4 system-ui, sans-serif; }
 .eh-party-remove:hover:not(:disabled) { color: var(--eh-forest-dark); }
-.eh-party-label { display: block; margin-bottom: .35rem; font: 600 .85rem/1.35 system-ui, sans-serif; }
+.eh-party-label { display: block; margin-bottom: .55rem; font: 600 .85rem/1.35 system-ui, sans-serif; }
 .eh-party-textarea { display:block; box-sizing:border-box; width:100%; min-width:0; min-height:3.1rem; padding:.62rem .75rem; resize:vertical; border-radius:.5rem; border:1px solid #d3cabc; background:#fffefa; font:400 .9rem/1.5 system-ui,sans-serif; color:#302d28; }
 .eh-party-textarea:focus-visible, .eh-party-add:focus-visible, .eh-party-remove:focus-visible, .eh-party-allergy input:focus-visible { outline: 2px solid #658673; outline-offset: 1px; }
 .eh-party-textarea.is-invalid { border-color: #b34c3d; }
