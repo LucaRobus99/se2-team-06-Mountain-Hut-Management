@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Alert, Modal } from 'react-bootstrap';
 import { listMenus, listSlotMenus, addSlotMenu, updateSlotMenu, deleteSlotMenu } from '../api/menus.js';
 import { menuToHtml, htmlToMenuText } from '../utils/menuContent.js';
@@ -10,8 +10,8 @@ import '../styles/staff-menus.css';
 const nameKey = name => name.trim().toLowerCase();
 const canonicalContent = content => menuToHtml(htmlToMenuText(content));
 
-function MenuPreview({ onClick }) {
-  return <button type="button" className="staff-menu-action staff-menu-preview-button" onClick={onClick}>View menu <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" strokeLinecap="round" strokeLinejoin="round"/></svg></button>;
+function MenuPreview({ onClick, menuName }) {
+  return <button type="button" className="staff-menu-action staff-menu-preview-button" aria-label={menuName ? `View menu: ${menuName}` : undefined} onClick={onClick}>View menu <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="m9 6 6 6-6 6" strokeLinecap="round" strokeLinejoin="round"/></svg></button>;
 }
 
 export default function SlotMenuAssignments({ slot, created = false, onClose, onChanged, draft = false, pendingDraft, onDraftChange, onEditingChange, onReview, initialPending, initialError, managementDrawer = false }) {
@@ -20,7 +20,8 @@ export default function SlotMenuAssignments({ slot, created = false, onClose, on
   const library = allLibrary.filter(m => m.meal === slot.meal);
   const [editorBusy, setEditorBusy] = useState(false);
   const [search, setSearch] = useState('');
-  const [browse, setBrowse] = useState(false);
+  const [browse, setBrowse] = useState(null);
+  const browseId = useId();
   const [localPending, setLocalPending] = useState(() => (initialPending || []).map((m,i)=>({...m,key:m.key || `retry:${i}`,content:m.content || m.payload.content})));
   const pending = draft ? pendingDraft : localPending;
   const setPending = draft ? onDraftChange : setLocalPending;
@@ -47,14 +48,15 @@ export default function SlotMenuAssignments({ slot, created = false, onClose, on
     }
   }
   function requestRemove(menu) {
-    setConfirmation({title:'Remove menu?', message:`Remove ${menu.name} from this service only? Other services remain unchanged.`, action:()=>mutate(async()=>{await deleteSlotMenu(slotId,menu.id);})});
+    setConfirmation({title:'Remove menu?', message:`Remove ${menu.name} from this service only? Other services remain unchanged.`, action:()=>mutate(async()=>{await deleteSlotMenu(slotId,menu.id);setBrowse(true);setSearch('');})});
   }
   function pick(menu) {
     if (!view?.editable || view.menus.length || pending.length || lock.current) return;
     const key = `template:${menu.id}`;
     if ([...pending, ...(view?.menus || [])].some(m => nameKey(m.name) === nameKey(menu.name) || m.key === key || m.sourceMenuId === menu.id || m.payload?.sourceMenuId === menu.id)) return;
     setPending(old => old.length ? old : [{ ...menu, key, payload: { sourceMenuId: menu.id } }]);
-    if (managementDrawer) setBrowse(false);
+    setBrowse(false);
+    setSearch('');
   }
   async function savePending() {
     if (!view?.editable || view.menus.length || pending.length !== 1) return;
@@ -90,7 +92,8 @@ export default function SlotMenuAssignments({ slot, created = false, onClose, on
     if (draft || item.kind !== 'existing') {
       const entry = { ...input, key: item.key || `custom:${crypto.randomUUID()}`, payload: {...item.payload,...input} };
       setPending(old => item.key ? old.map(m=>m.key===item.key?entry:m) : old.length ? old : [entry]);
-      if (managementDrawer) setBrowse(false);
+      setBrowse(false);
+      setSearch('');
       setEditing(null); return entry;
     }
     const result = await updateSlotMenu(slotId, item.menu.id, input);
@@ -99,6 +102,9 @@ export default function SlotMenuAssignments({ slot, created = false, onClose, on
   }
   const editable = view?.editable === true;
   const menuOccupied = Boolean(view?.menus.length || pending.length);
+  const browseOpen = browse ?? !menuOccupied;
+  const isCurrentMenu = m => [...pending,...(view?.menus || [])].some(x=>nameKey(x.name)===nameKey(m.name) || x.key===`template:${m.id}` || x.sourceMenuId===m.id || x.payload?.sourceMenuId===m.id);
+  const visibleLibrary = library.filter(m=>!isCurrentMenu(m) && m.name.toLowerCase().includes(search.toLowerCase()));
   function leave() {
     if (busy || lock.current || editorBusy || confirmation) return;
     if (pending.length) setConfirmation({title:'Discard unsaved menus?', message:'Your selected menus have not been saved. Leave without assigning them?', action:onClose});
@@ -106,38 +112,53 @@ export default function SlotMenuAssignments({ slot, created = false, onClose, on
   }
   const dateLabel = slot.date?.split('-').reverse().join('/');
   const editor = editing && <StaffMenuEditor onBusyChange={setEditorBusy} key={editing.key || editing.menu?.id || 'new'} initial={editing.menu} fixedMeal={slot.meal} slotScoped draft={draft || editing.kind !== 'existing'} validateInput={validateEditor} onSave={saveEditor} onCancel={()=>setEditing(null)} drawer/>;
-  const selected = view && <div className="staff-assignment-selected"><div className="staff-selected-heading"><h3>{managementDrawer && !view.menus.length && pending.length ? 'Selected menu' : 'Menu for this slot'}</h3><span>{view.menus.length + pending.length} / 1</span></div>
-        {managementDrawer && pending.length > 0 && <p className="staff-muted">Not assigned yet. Confirm the assignment to save it.</p>}
-        {!view.menus.length && !pending.length && <div className="staff-menu-info">No menus yet. {editable ? 'Add one now or return later.' : 'No menu was assigned.'}</div>}
-        {view.menus.map(m=><div className="staff-menu-list-item staff-menu-stacked" key={m.id}><div className="staff-menu-name"><strong>{m.name}</strong>{m.variant && <small className="staff-menu-variant">Customized for this slot</small>}</div><div className="staff-menu-actions"><MenuPreview onClick={()=>setPreview({...m,meal:slot.meal})}/>{editable && <><button type="button" className="staff-menu-action" disabled={busy || Boolean(editing)} onClick={()=>setEditing({kind:'existing',menu:m})}>Edit</button><button type="button" className="staff-menu-action staff-menu-action-delete" disabled={busy || Boolean(editing)} onClick={()=>requestRemove(m)}>Remove</button></>}</div></div>)}
-        {pending.map(m=><div className="staff-menu-list-item staff-menu-stacked" key={m.key}><div className="staff-menu-name"><strong>{m.name}</strong>{m.payload?.sourceMenuId && library.some(t=>t.id===m.payload.sourceMenuId && (t.name.trim()!==m.name.trim()||canonicalContent(t.content)!==canonicalContent(m.content))) && <small className="staff-menu-variant">Customized for this slot</small>}</div><div className="staff-menu-actions"><MenuPreview onClick={()=>setPreview({...m,meal:slot.meal})}/><button type="button" className="staff-menu-action" disabled={busy || Boolean(editing)} onClick={()=>setEditing({kind:'pending',menu:m,key:m.key,payload:m.payload})}>Customize</button><button type="button" className="staff-menu-action staff-menu-action-delete" disabled={busy || Boolean(editing)} onClick={()=>setPending(old=>old.filter(x=>x.key!==m.key))}>Remove</button></div></div>)}
-      </div>;
+  const selected = <section className="staff-assignment-selected">
+        <div className="staff-panel-heading staff-assignment-service-heading">
+          <div><h2>Menu for this service</h2><p className="staff-assignment-service-label">{dateLabel} · {mealLabel(slot.meal)} · {slot.startTime}–{slot.endTime}</p></div>
+          {!draft && !managementDrawer && <button type="button" className="staff-navigation-back" disabled={busy || Boolean(editing)} onClick={leave}>← Back to schedule</button>}
+        </div>
+        {!view && !error && <p role="status">Loading menus…</p>}
+        {view && <>
+        {!draft && pending.length > 0 && <p className="staff-muted">Not assigned yet. Confirm the assignment to save it.</p>}
+        {!view.menus.length && !pending.length && <p className="staff-assignment-empty">{editable ? (draft ? "No menu selected. You can continue without one." : "No menu selected.") : "No menu was assigned."}</p>}
+        {view.menus.map(m=><div className="staff-menu-list-item staff-menu-stacked" key={m.id}><div className="staff-menu-name"><strong>{m.name}</strong>{m.variant && <small className="staff-menu-variant">Customized for this slot</small>}</div><div className="staff-menu-actions">{editable && <><button type="button" className="staff-menu-action" disabled={busy || Boolean(editing)} onClick={()=>setEditing({kind:'existing',menu:m})}>Edit</button><button type="button" className="staff-menu-action staff-menu-action-delete" disabled={busy || Boolean(editing)} onClick={()=>requestRemove(m)}>Remove</button></>}<MenuPreview onClick={()=>setPreview({...m,meal:slot.meal})}/></div></div>)}
+        {pending.map(m=><div className="staff-menu-list-item staff-menu-stacked" key={m.key}><div className="staff-menu-name"><strong>{m.name}</strong>{m.payload?.sourceMenuId && library.some(t=>t.id===m.payload.sourceMenuId && (t.name.trim()!==m.name.trim()||canonicalContent(t.content)!==canonicalContent(m.content))) && <small className="staff-menu-variant">Customized for this slot</small>}</div><div className="staff-menu-actions"><button type="button" className="staff-menu-action" disabled={busy || Boolean(editing)} onClick={()=>setEditing({kind:'pending',menu:m,key:m.key,payload:m.payload})}>Customize</button><button type="button" className="staff-menu-action staff-menu-action-delete" disabled={busy || Boolean(editing)} onClick={()=>{setPending(old=>old.filter(x=>x.key!==m.key));setBrowse(true);setSearch('');}}>Remove</button><MenuPreview onClick={()=>setPreview({...m,meal:slot.meal})}/></div></div>)}
+        </>}
+      </section>;
   const content = <section className={draft?"staff-assignment-panel staff-wizard-menus":"staff-panel staff-assignment-panel"}>
     {created && <div className="staff-menu-steps"><span>✓ Slot details</span><span className="staff-menu-step-line"/><strong>② Menus</strong><small>Optional</small></div>}
-    <div className="staff-panel-heading"><div>{!managementDrawer && <h2>{draft || created ? 'Menus for this service' : 'Manage slot menus'}</h2>}<p className="staff-assignment-service-label">{dateLabel} · {mealLabel(slot.meal)} · {slot.startTime}–{slot.endTime}</p></div>{!draft && !managementDrawer && <button type="button" className="staff-navigation-back" disabled={busy || Boolean(editing)} onClick={leave}>← Back to schedule</button>}</div>
     {created && <Alert variant="success">Slot created and saved. You can add one menu now or later.</Alert>}
     {error && <Alert variant="danger">{error} <button type="button" className="staff-menu-link" disabled={busy} onClick={() => {setError('');setReload(n=>n+1);}}>Retry loading</button></Alert>}
-    {!view && !error && <p role="status">Loading menus…</p>}
     {view && !editable && <p className="staff-readonly-note"><strong>Read only</strong> · This service has already started. Its menus remain fixed.</p>}
-    {editable && <p className="staff-menu-step-intro">{menuOccupied ? 'Only one menu can be assigned to each slot. To choose another, remove the current selection.' : 'Choose one menu now or add it later, before the service starts.'}</p>}
     {view?.menus.length > 1 && <Alert variant={editable ? 'warning' : 'info'}>This service has multiple previously assigned menus. {editable ? 'Remove the extra menus before making another assignment.' : 'Past menus are preserved as recorded.'}</Alert>}
-    {view && <div className="staff-assignment-grid">
-      {managementDrawer && selected}
-      {editable && managementDrawer && menuOccupied && <button type="button" className="staff-outline-button staff-assignment-browse" aria-expanded={browse} onClick={()=>setBrowse(v=>!v)}>{browse ? 'Hide available menus' : 'Browse available menus'}</button>}
-      {editable && (!managementDrawer || !menuOccupied || browse) && <div className="staff-assignment-sources">
-        <div className="staff-assignment-heading"><h3>Available menus</h3><button type="button" className="staff-menu-action staff-menu-action-edit" disabled={busy || Boolean(editing) || menuOccupied} onClick={()=>setEditing({kind:'new'})}>+ Create menu</button></div>
-        <input className="staff-menu-search" aria-label="Search compatible menus" placeholder={`Search ${mealLabel(slot.meal).toLowerCase()} menus…`} value={search} onChange={e=>setSearch(e.target.value)}/>
-        {library.filter(m=>m.name.toLowerCase().includes(search.toLowerCase())).map(m=>{
-          const added = [...pending,...view.menus].some(x=>nameKey(x.name)===nameKey(m.name) || x.key===`template:${m.id}` || x.sourceMenuId===m.id || x.payload?.sourceMenuId===m.id);
-          return <div className={`staff-menu-list-item staff-choice-card${added ? ' is-selected' : ''}`} key={m.id}>
-            <div className="staff-choice-heading"><strong>{m.name}</strong><div className="staff-choice-actions"><MenuPreview onClick={()=>setPreview({...m,meal:slot.meal})}/><button type="button" className={`staff-primary-button ${added?'is-added':'staff-menu-add'}`} disabled={busy || Boolean(editing) || added || menuOccupied} onClick={()=>pick(m)}>{added?'✓ Added':'+ Add'}</button></div></div>
-          </div>;
-        })}
-        {!library.some(m=>m.name.toLowerCase().includes(search.toLowerCase())) && <p className="staff-muted">No matching menus.</p>}
-
+    <div className="staff-assignment-grid">
+      {selected}
+      {editable && <div className="staff-assignment-sources">
+        <button type="button" className="staff-outline-button staff-assignment-browse" aria-controls={browseId} aria-expanded={browseOpen} onClick={()=>setBrowse(!browseOpen)}>{browseOpen ? 'Hide available menus' : 'Browse available menus'}</button>
+        <div id={browseId} className="staff-assignment-library" hidden={!browseOpen}>
+          {browseOpen && <>
+            <div className="staff-assignment-toolbar">
+              <div className="staff-assignment-search">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>
+                <input type="search" className="staff-menu-search" aria-label="Search compatible menus" placeholder={`Search ${mealLabel(slot.meal).toLowerCase()} menus…`} value={search} onChange={e=>setSearch(e.target.value)}/>
+              </div>
+              {!menuOccupied && <button type="button" className="staff-menu-action staff-menu-action-edit staff-assignment-create" disabled={busy || Boolean(editing)} onClick={()=>setEditing({kind:'new'})}>+ Create menu</button>}
+            </div>
+            {menuOccupied && <p className="staff-assignment-browse-note">Remove the current menu to choose another.</p>}
+            {visibleLibrary.length > 0 ? <ul className="staff-assignment-list" aria-label="Available menus">
+              {visibleLibrary.map(m=><li className="staff-choice-card staff-assignment-option" key={m.id}>
+                <div className="staff-assignment-option-main">
+                  <span className="staff-assignment-book" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v16M3 4c4-1 7 0 9 2 2-2 5-3 9-2v15c-4-1-7 0-9 2-2-2-5-3-9-2Z"/></svg></span>
+                  <span className="staff-assignment-option-name">{m.name}</span>
+                </div>
+                {!menuOccupied && <button type="button" className="staff-menu-action staff-menu-add staff-assignment-add" disabled={busy || Boolean(editing)} onClick={()=>pick(m)}>+ Add</button>}
+                <MenuPreview menuName={m.name} onClick={()=>setPreview({...m,meal:slot.meal})}/>
+              </li>)}
+            </ul> : <p className="staff-assignment-no-results">{search.trim() ? 'No matching menus.' : menuOccupied ? 'No other menus available.' : 'No menus available for this meal.'}</p>}
+          </>}
+        </div>
       </div>}
-      {!managementDrawer && selected}
-    </div>}
+    </div>
     {!managementDrawer && preview && <MenuPreviewDrawer menu={preview} onClose={()=>setPreview(null)}/>}
     {!managementDrawer && editing && <MenuDrawer title={editing.menu ? "Customize menu" : "Create a menu"} wide busy={editorBusy} onClose={()=>setEditing(null)}>{editor}</MenuDrawer>}
     {!editing && (draft ? <div className="staff-menu-footer staff-wizard-footer"><button type="button" className="staff-navigation-back" onClick={onClose}>← Back</button><button type="button" className="staff-primary-button" disabled={pending.length > 1} onClick={onReview}>{pending.length?'Review slot':'Review without menus'} →</button></div> : editable && <div className="staff-menu-footer staff-assignment-footer"><small>Changes are allowed until the service starts.</small>{pending.length>0 && <button type="button" className="staff-primary-button" disabled={busy || pending.length !== 1 || Boolean(view?.menus.length)} onClick={savePending}>{busy?'Saving…':`Assign ${pending.length} ${pending.length===1?'menu':'menus'}`}</button>}</div>)}

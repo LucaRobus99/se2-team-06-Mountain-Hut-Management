@@ -151,7 +151,7 @@ describe('Edit booking — photographic availability slots', () => {
 
     fireEvent.change(screen.getByLabelText('Guests'), { target: { value: '0' } });
     expect(
-      await screen.findByText('Enter a valid date, meal and guest count.')
+      await screen.findByText('Enter a positive whole number of guests.')
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /save changes/i })).toBeDisabled();
   });
@@ -197,12 +197,12 @@ describe('Edit booking — photographic availability slots', () => {
     render(<EditBookingForm booking={booking} onCancel={vi.fn()} onSaved={vi.fn()} />);
     await screen.findByRole('button', { name: /time slot.*12:00/i });
     await user.click(screen.getByRole('button', { name: /add dietary requirement/i }));
-    const field = screen.getByRole('textbox', { name: 'Requirement 1' });
+    const field = screen.getByRole('textbox', { name: 'Requirement 1 Description' });
     expect(field).toHaveAttribute('aria-invalid', 'true');
-    expect(field).toHaveAccessibleDescription(/please describe dietary requirement 1/i);
+    expect(field).toHaveAccessibleDescription('Enter a description or remove this entry.');
     expect(screen.getByRole('button', { name: /save changes/i })).toBeDisabled();
     await user.type(field, 'Vegetarian guest');
-    expect(field).not.toHaveAttribute('aria-invalid');
+    expect(field).toHaveAttribute('aria-invalid', 'false');
     expect(screen.getByRole('button', { name: /save changes/i })).toBeEnabled();
   });
 
@@ -361,7 +361,10 @@ describe('Edit booking — photographic availability slots', () => {
     const current = await screen.findByRole('button', { name: /time slot.*12:00/i });
     expect(current).toHaveAttribute('aria-pressed', 'true');
     fireEvent.change(screen.getByLabelText('Guests'), { target: { value: '3' } });
-    expect(await screen.findByText(/your original time is unavailable/i)).toBeInTheDocument();
+    const guidance = await screen.findByText(/your original time is unavailable/i);
+    expect(guidance).toHaveClass('eh-field-error');
+    expect(guidance).not.toHaveClass('eh-slot-search-pending');
+    expect(screen.getByRole('button', { name: /save changes/i })).toHaveAttribute('aria-describedby', guidance.id);
     expect(screen.queryByRole('button', { name: /time slot.*12:00/i })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /save changes/i })).toBeDisabled();
     expect(updateBooking).not.toHaveBeenCalled();
@@ -398,7 +401,7 @@ describe('Edit booking — photographic availability slots', () => {
     render(<EditBookingForm booking={booking} onCancel={vi.fn()} onSaved={saved} />);
     await user.click(await screen.findByRole('button', { name: /13:00.*3 tables available/i }));
     await user.click(screen.getByRole('button', { name: /add dietary requirement/i }));
-    await user.type(screen.getByLabelText('Requirement 1'), 'Vegetarian');
+    await user.type(screen.getByLabelText('Requirement 1 Description'), 'Vegetarian');
     getModificationSlots.mockResolvedValueOnce({ slots: [original] });
     await user.click(screen.getByRole('button', { name: /save changes/i }));
     await user.click(await screen.findByRole('button', { name: 'Confirm changes' }));
@@ -408,7 +411,7 @@ describe('Edit booking — photographic availability slots', () => {
       'aria-pressed',
       'false'
     );
-    expect(screen.getByLabelText('Requirement 1')).toHaveValue('Vegetarian');
+    expect(screen.getByLabelText('Requirement 1 Description')).toHaveValue('Vegetarian');
     expect(screen.getByRole('button', { name: /save changes/i })).toBeDisabled();
     expect(saved).not.toHaveBeenCalled();
   });
@@ -437,13 +440,14 @@ describe('Edit booking — photographic availability slots', () => {
     await user.click(await screen.findByRole('button', { name: /time slot.*12:00/i }));
     await user.click(screen.getByRole('button', { name: /add dietary requirement/i }));
     await user.click(screen.getByRole('button', { name: /add dietary requirement/i }));
-    expect(screen.getByRole('alert')).toHaveTextContent(/please describe dietary requirement 1/i);
+    expect(screen.getAllByRole('alert')).toHaveLength(2);
+    screen.getAllByRole('alert').forEach(alert => expect(alert).toHaveTextContent('Enter a description or remove this entry.'));
     expect(screen.getByRole('button', { name: /save changes/i })).toBeDisabled();
-    await user.type(screen.getByLabelText('Requirement 1'), '1 guest allergic to peanuts');
+    await user.type(screen.getByLabelText('Requirement 1 Description'), '1 guest allergic to peanuts');
     await user.click(screen.getAllByRole('checkbox', { name: 'Contains an allergy' })[0]);
     expect(screen.getAllByRole('checkbox', { name: 'Contains an allergy' })[0]).toBeChecked();
     await user.click(screen.getByRole('button', { name: 'Remove requirement 2' }));
-    expect(screen.queryByLabelText('Requirement 2')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Requirement 2 Description')).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /save changes/i }));
     expect(await screen.findByRole('dialog', { name: 'Save these changes?' })).toHaveTextContent(

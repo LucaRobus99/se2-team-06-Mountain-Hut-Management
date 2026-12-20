@@ -15,9 +15,9 @@
 }
 
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
+html { scroll-behavior: smooth; scrollbar-gutter: stable; }
 body {
-  min-width: 320px;
+  min-width: 0;
   margin: 0;
   background: var(--eh-ivory);
   color: var(--eh-ink);
@@ -275,14 +275,13 @@ body {
   width: 100%;
   margin-inline: auto;
   padding-bottom: clamp(1.2rem, 2vw, 1.65rem);
-  align-items: start;
+  align-items: stretch;
+  text-align: center;
 }
 .eh-footer-group {
   min-width: 0;
   padding-inline: clamp(.9rem, 2vw, 2rem);
 }
-.eh-footer-group:first-child { padding-left: 0; }
-.eh-footer-group:last-child { padding-right: 0; }
 .eh-footer-group:not(:last-child) {
   border-right: 1px solid rgba(255,255,255,.17);
 }
@@ -305,6 +304,7 @@ body {
   line-height: 1.45;
   color: #cfdbd1;
   max-width: 30ch;
+  margin-inline: auto;
 }
 .eh-footer-group .eh-footer-directions {
   display: inline-block;
@@ -320,6 +320,7 @@ body {
 .eh-footer-bottom {
   border-top: 1px solid rgba(255,255,255,.17);
   padding-top: .72rem;
+  text-align: center;
   color: #cbd6ce;
   font-size: .8rem;
 }
@@ -329,7 +330,6 @@ body {
   .eh-footer-group:not(:last-child) {
     border-right: 0;
     border-bottom: 1px solid rgba(255,255,255,.13);
-    padding-right: clamp(.9rem, 2vw, 2rem);
     padding-bottom: .95rem;
   }
 }
@@ -484,7 +484,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible { 
   .eh-navbar--hiker .eh-brand-title { font-size:1.75rem; }
   .eh-navbar--hiker .eh-brand-mark { width:43px; }
   .eh-navbar--hiker .eh-nav-links { column-gap:.65rem; }
-  .eh-navbar--hiker .eh-nav-links .nav-link { font-size:1rem; padding-inline:.4rem; }
+  .eh-navbar--hiker .eh-nav-links .nav-link { padding-inline:.4rem; }
   .eh-navbar--hiker .eh-nav-actions { gap:.4rem; }
   .eh-navbar--hiker .eh-header-book { padding-inline:.8rem; font-size:1rem; white-space:nowrap; }
   .eh-navbar--hiker .eh-account-trigger-name { max-width:160px; }
@@ -510,3 +510,14 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible { 
 }
 .eh-navbar .eh-account-menu .dropdown-toggle::after { flex-shrink:0; }
 .eh-account-dropdown-title { overflow-wrap:anywhere; }
+
+/* Prevent the brand and menu button from widening the page at phone widths. */
+@media (max-width: 480px) {
+  .eh-navbar-logo { min-width: 0; max-width: calc(100% - 62px); }
+  .eh-navbar .eh-brand { gap: .4rem; max-width: 100%; }
+  .eh-navbar .eh-brand-mark { width: clamp(32px, 10vw, 44px); height: auto; }
+  .eh-navbar .eh-brand-copy { min-width: 0; }
+  .eh-navbar .eh-brand-title { font-size: clamp(1.25rem, 5.3vw, 1.7rem); white-space: normal; }
+  .eh-nav-toggle { flex-shrink: 0; }
+  .eh-navbar .eh-account-menu .dropdown-menu { min-width: 0; }
+}

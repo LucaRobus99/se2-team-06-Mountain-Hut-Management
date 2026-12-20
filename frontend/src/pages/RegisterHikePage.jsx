@@ -3,6 +3,7 @@ import { AlpineDatePicker } from '../components/AlpineBookingFields.jsx';
 import PredefinedHikeSelector from '../components/PredefinedHikeSelector.jsx';
 import { switchItinerary, itineraryChanged } from '../utils/itineraryDrafts.js';
 import PassagePointEditor from '../components/PassagePointEditor.jsx';
+import { PlannedHikeRoute } from '../components/SavedHikeSummary.jsx';
 import StaffTimePicker from '../components/StaffTimePicker.jsx';
 import { Link, useNavigate } from 'react-router';
 import { listHikes, registerHike } from '../api/hikes.js';
@@ -19,11 +20,10 @@ function ScheduleFields({ draft, change, errors, busy, selected }) {
   return <HikeSection title="Departure & return" subtitle="Choose when you plan to leave and when you expect to return to Edelweiss Hut.">
     {duration &&<div className="eh-hike-duration-hint"><HikeIcon name="clock" /><div><p>{itineraryChanged(draft, selected) ? 'The original itinerary has an estimated duration of ' : 'The estimated duration of your selected itinerary is '}<strong>{duration}</strong>, including the return journey.</p><p>{itineraryChanged(draft, selected) ? 'Since you have customized the route, your actual hiking time may differ.' : 'Keep this in mind when planning your departure and expected return times.'}</p></div></div>}
     {['departure', 'return'].map(prefix => <div key={prefix} className={`eh-hike-schedule eh-hike-schedule--${prefix}`}><h3>{prefix === 'departure' ? 'Planned departure' : 'Expected return'}</h3><div className="eh-hike-pair"><Field name={`${prefix}Date`} label="Date" type="date" disabled={busy} min={prefix === 'departure' ? today : draft.departureDate || today} value={draft[`${prefix}Date`]} change={change} error={errors[`${prefix}Date`]} /><Field name={`${prefix}Time`} label="Time" type="time" disabled={busy} value={draft[`${prefix}Time`]} change={change} error={errors[`${prefix}Time`]} /></div>{prefix === "return" && <p className="eh-hike-advice"><strong>Please note:</strong> “Expected return” means the time you expect to be back at Edelweiss Hut, <strong>not</strong> the time you reach your destination.</p>}</div>)}
-    <p className="eh-hike-help">All times refer to the hut’s local time (Europe/Rome).</p>
   </HikeSection>;
 }
 function DraftSummary({ draft }) {
-  return <aside className="eh-hike-summary"><p className="eh-hike-eyebrow">YOUR ITINERARY RECAP</p><h2>{draft.destination.trim() || 'Your destination'}</h2><div className="eh-hike-summary-dates">{['departure', 'return'].map(prefix => <div key={prefix}><span className="eh-hike-recap-date-label">{prefix === 'departure' ? 'Departure' : 'Expected return'}</span><strong>{draft[`${prefix}Time`] || '—:—'}</strong><small>{readableHikeDate(draft[`${prefix}Date`])}</small></div>)}</div><div className="eh-hike-summary-route"><h3>Route description</h3><p>{draft.routeDescription.trim() || 'Your route description will appear here.'}</p></div><div className="eh-hike-summary-route"><h3>Planned route</h3><div className="eh-hike-recap-trail"><div className="eh-hike-recap-stop"><span className="eh-hike-recap-marker eh-hike-recap-marker--endpoint">1</span><div><small>Departure location</small><p>{HUT_NAME}</p></div></div>{draft.passages.map((point, index) => <div className="eh-hike-recap-stop" key={point.key ?? index}><span className="eh-hike-recap-marker eh-hike-recap-marker--point">{index + 2}</span><div><small>Passage point {index + 1}</small><p>{point.name.trim() || "Not entered yet"}</p></div></div>)}<div className="eh-hike-recap-stop"><span className="eh-hike-recap-marker eh-hike-recap-marker--endpoint">{draft.passages.length + 2}</span><div><small>Destination</small><p>{draft.destination.trim() || "Not specified"}</p></div></div></div></div><p className="eh-hike-summary-note">Your itinerary helps the hut know where you intend to go and when you expect to return. Registration does not confirm trail conditions or safety.</p></aside>;
+  return <aside className="eh-hike-summary"><p className="eh-hike-eyebrow">YOUR ITINERARY RECAP</p><h2>{draft.destination.trim() || 'Your destination'}</h2><div className="eh-hike-summary-dates">{['departure', 'return'].map(prefix => <div key={prefix}><span className="eh-hike-recap-date-label">{prefix === 'departure' ? 'Departure' : 'Expected return'}</span><strong>{draft[`${prefix}Time`] || '—:—'}</strong><small>{readableHikeDate(draft[`${prefix}Date`])}</small></div>)}</div><div className="eh-hike-summary-route"><h3>Route description</h3><p>{draft.routeDescription.trim() || 'Your route description will appear here.'}</p></div><PlannedHikeRoute departureLocation={HUT_NAME} passages={draft.passages.map(point => ({ name: point.name.trim() || "Not entered yet" }))} destination={draft.destination.trim() || "Not specified"} /><div className="eh-hike-summary-note"><p>Your itinerary helps the hut know where you intend to go and when you expect to return.</p><p className="eh-hike-confirmation-safety">Registration does not confirm trail conditions or safety.</p></div></aside>;
 }
 export default function RegisterHikePage() {
   const navigate = useNavigate();
@@ -55,9 +55,9 @@ export default function RegisterHikePage() {
   const overlap = availability === 'ready' ? overlappingHike(draft, hikes) : null;
   const validation = validateHike(draft, now);
   const missingLabels = { destination: 'destination', routeDescription: 'route description', departureDate: 'departure date', departureTime: 'departure time', returnDate: 'return date', returnTime: 'return time' };
-  const missingFields = Object.keys(validation).filter(field => missingLabels[field] && !draft[field]?.trim()).map(field => missingLabels[field]);
+  const missingFields = Object.keys(validation).filter(field => missingLabels[field] && !draft[field]?.trim() && !errors[field]).map(field => missingLabels[field]);
   const hasLiveErrors = Object.keys(validation).length > 0 || Object.values(errors).some(Boolean) || Boolean(overlap);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
   function selectItinerary(item) {
@@ -66,28 +66,28 @@ export default function RegisterHikePage() {
     setDraft(switchItinerary(draft, selected?.id ?? null, item, routeDrafts.current));
     setSelected(item);
     setServerErrors(old => Object.fromEntries(Object.entries(old).filter(([field]) => !['destination', 'routeDescription'].includes(field) && !field.startsWith('passages'))));
-    setError('');
+    setError(null);
   }
   function change(name, value) {
     setDraft(old => ({ ...old, [name]: value }));
     setTouched(old => ({ ...old, [name]: true }));
     setServerErrors(old => Object.fromEntries(Object.entries(old).filter(([field]) => field !== name && !(/^(departure|return)/.test(name) && /^(departure|return)/.test(field)))));
     setNow(new Date());
-    setError('');
+    setError(null);
   }
   function changePassages(points) {
     setDraft(old => ({ ...old, passages: points }));
     setServerErrors(old => Object.fromEntries(Object.entries(old).filter(([field]) => !field.startsWith('passages'))));
-    setError('');
+    setError(null);
   }
   async function submit(event) {
     event.preventDefault();
     if (submitting.current || availability !== 'ready') return;
     setAttempted(true);
     const validation = validateHike(draft);
-    if (Object.keys(validation).length) { setError('Please correct the highlighted fields.'); return; }
+    if (Object.keys(validation).length) { setError(null); return; }
     if (overlappingHike(draft, hikes)) return;
-    submitting.current = true; setBusy(true); setError('');
+    submitting.current = true; setBusy(true); setError(null);
     try {
       const saved = await registerHike(hikePayload(draft));
       if (!Number.isSafeInteger(Number(saved?.id)) || Number(saved.id) <= 0) {
@@ -96,10 +96,11 @@ export default function RegisterHikePage() {
       }
       navigate(`/my-hikes/confirmation/${saved.id}`, { replace: true, state: { registered: true } });
     } catch (err) {
-      setError(err.message || 'Unable to register your hike.');
+      const fields = hikeFieldErrors(err.details || []);
+      setError({ message: err.message || 'Unable to register your hike.', status: err.status });
       if (err.status === 409) setReload(n => n + 1);
-      setServerErrors(hikeFieldErrors(err.details || []));
+      setServerErrors(fields);
     } finally { submitting.current = false; setBusy(false); }
   }
-  return <div className="eh-hikes eh-hikes--register"><HikeHero title="Register a hike" eyebrow="PLAN YOUR ADVENTURE" subtitle="Share your hiking plans and expected return with us." /><main className="eh-wide-wrap eh-hike-body"><div className="eh-journey-toolbar eh-hike-registration-toolbar"><HikeBack /><span>Fields marked with * are required.</span></div><form noValidate onSubmit={submit} className="eh-hike-form-grid"><div className="eh-hike-form-main"><fieldset disabled={busy} className="eh-hike-fieldset"><HikeSection title="Your itinerary" subtitle="All hikes start and end at Edelweiss Hut. Tell us where you are heading and describe your route."><PredefinedHikeSelector selected={selected} onSelect={selectItinerary} disabled={busy} /><Field name="destination" label="Destination" value={draft.destination} change={change} error={errors.destination} placeholder="e.g. Viso Mozzo" /><Field name="routeDescription" label="Route description" value={draft.routeDescription} change={change} error={errors.routeDescription} multiline placeholder="Describe your intended route, including the return route." /></HikeSection><ScheduleFields draft={draft} change={change} errors={errors} busy={busy} selected={selected} /><PassagePointEditor destination={draft.destination} points={draft.passages} onChange={changePassages} errors={errors} disabled={busy} /></fieldset>{overlap && <HikeError message={`These times overlap your registered hike ${overlap.destination} (${readableHikeDate(overlap.departureDate)}, ${overlap.departureTime} – ${readableHikeDate(overlap.returnDate)}, ${overlap.returnTime}). Choose different dates or times.`} />}{availability === 'loading' && <p role="status" className="eh-hike-help">Checking your existing hikes…</p>}{availability === 'error' && <div className="eh-hike-check-warning" role="status">Unable to check your existing hikes. Please try again before registering.<button type="button" className="eh-hike-retry" onClick={() => setReload(n => n + 1)}>Try again</button></div>}{error && <HikeError message={error} />}</div><DraftSummary draft={draft} /><div className="eh-hike-actions">{!busy && hasLiveErrors && <p className="eh-hike-submit-guidance" role="status">{missingFields.length ? `Complete the required fields: ${missingFields.join(', ')}.` : overlap ? 'Choose dates and times that do not overlap an existing hike.' : 'Correct the highlighted itinerary or schedule details before registering.'}</p>}{!busy && availability !== 'ready' && !hasLiveErrors && <p className="eh-hike-submit-guidance" role="status">{availability === 'loading' ? 'Checking your existing hikes…' : 'Your existing hikes could not be checked. Retry above before registering.'}</p>}<Link className="eh-hike-secondary" to="/my-hikes" aria-disabled={busy} onClick={e => { if (busy) e.preventDefault(); }}>Cancel</Link><button type="submit" className="eh-button eh-button--green" disabled={busy || hasLiveErrors || availability !== 'ready'}>{busy ? 'Registering…' : 'Register hike'} <HikeIcon name="arrow" /></button></div></form></main></div>;
+  return <div className="eh-hikes eh-hikes--register"><HikeHero title="Register a hike" eyebrow="PLAN YOUR ADVENTURE" subtitle="Share your hiking plans and expected return with us." /><main className="eh-wide-wrap eh-hike-body"><div className="eh-journey-toolbar eh-hike-registration-toolbar"><HikeBack /><span>Fields marked with * are required.</span></div><form noValidate onSubmit={submit} className="eh-hike-form-grid"><div className="eh-hike-form-main"><fieldset disabled={busy} className="eh-hike-fieldset"><HikeSection title="Your itinerary" subtitle="All hikes start and end at Edelweiss Hut. Tell us where you are heading and describe your route."><PredefinedHikeSelector selected={selected} onSelect={selectItinerary} disabled={busy} /><Field name="destination" label="Destination" value={draft.destination} change={change} error={errors.destination} placeholder="e.g. Viso Mozzo" /><Field name="routeDescription" label="Route description" value={draft.routeDescription} change={change} error={errors.routeDescription} multiline placeholder="Describe your intended route, including the return route." /></HikeSection><ScheduleFields draft={draft} change={change} errors={errors} busy={busy} selected={selected} /><PassagePointEditor destination={draft.destination} points={draft.passages} onChange={changePassages} errors={errors} disabled={busy} /></fieldset>{overlap && <HikeError message={`These times overlap your registered hike ${overlap.destination} (${readableHikeDate(overlap.departureDate)}, ${overlap.departureTime} – ${readableHikeDate(overlap.returnDate)}, ${overlap.returnTime}). Choose different dates or times.`} />}{availability === 'loading' && <p role="status" className="eh-hike-help">Checking your existing hikes…</p>}{availability === 'error' && <HikeError message="Unable to check your existing hikes. Please try again before registering." retry={() => setReload(n => n + 1)} />}{error && !(error.status === 409 && overlap) && !Object.values(errors).includes(error.message) && <HikeError message={error.message} />}</div><DraftSummary draft={draft} /><div className="eh-hike-actions">{!busy && missingFields.length > 0 && <p className="eh-field-error eh-hike-submit-guidance" role="status">Complete the required fields: {missingFields.join(', ')}.</p>}<Link className="eh-hike-secondary" to="/my-hikes" aria-disabled={busy} onClick={e => { if (busy) e.preventDefault(); }}>Cancel</Link><button type="submit" className="eh-button eh-button--green" disabled={busy || hasLiveErrors || availability !== 'ready'}>{busy ? 'Registering…' : 'Register hike'} <HikeIcon name="arrow" /></button></div></form></main></div>;
 }

@@ -31,13 +31,11 @@ export default function LoginPage() {
     : (receiptDestination || (bookingDraft ? '/book' : (location.state?.from === '/book' ? '/availability' : '/')));
   // The booking flow goes directly from Availability to Login, without
   // passing through ProtectedRoute. Show the same notice for both entry paths.
-  const loginNotice = (location.state?.from === '/book' || location.state?.bookingDraft)
-    ?  <>
-        To book a table, please log in or create an account.
-        <br />
-        Your selection will be kept.
-      </>
-    : location.state?.notice;
+  const loginNotice = bookingDraft
+    ? 'Log in or register to book a table. Your selection is saved.'
+    : location.state?.from === '/book'
+      ? 'Log in or register to book a table.'
+      : location.state?.notice;
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -104,7 +102,7 @@ export default function LoginPage() {
       <div className="eh-login-card">
         <div className="eh-login-brand"><EdelweissBrand /></div>
         <h1>Welcome back.</h1>
-        {loginNotice && !user && <Alert variant="success" role="status" className="eh-login-alert">{loginNotice}</Alert>}
+        {loginNotice && !user && <p role="status" className="eh-auth-notice">{loginNotice}</p>}
         {generalError && <Alert variant="danger" role="alert" className="eh-login-alert">{generalError}</Alert>}
         <form onSubmit={handleSubmit} className="eh-login-form" noValidate>
           <label htmlFor="login-email"><FieldIcon type="mail" />Email</label>

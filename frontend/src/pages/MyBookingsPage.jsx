@@ -278,7 +278,7 @@ export default function MyBookingsPage() {
                     <div><span>Guests</span><strong>{selected.partySize} {selected.partySize === 1 ? 'person' : 'people'}</strong></div>
                     {selected.status !== 'cancelled' && <div><span>Seating</span><strong>{selected.split ? 'Seated across multiple tables' : 'Seated together'}</strong></div>}
                   </div>
-                  {selected.status !== 'cancelled' && <section className="eh-meal-reservation-row eh-meal-reservation-section" aria-label="Menu"><h4>Menu</h4><SlotMenuButton key={`${selected.id}:${selected.slot.id}`} slotId={selected.slot.id} disabled={cancelBusy || confirmCancel || editLoading} /></section>}
+                  {selected.status !== 'cancelled' && <section className="eh-meal-reservation-row" aria-label="Menu"><SlotMenuButton key={`${selected.id}:${selected.slot.id}`} slotId={selected.slot.id} disabled={cancelBusy || confirmCancel || editLoading} /></section>}
                   <div className="eh-manage-dietary"><h4>Dietary requirements</h4><DietaryRequirementsSummary requirements={selected.requirements} /></div>
                   <div className="eh-edit-actions">
                     <Link className="eh-edit-cancel" to={`/book/confirmation/${selected.id}`}

@@ -134,13 +134,42 @@ describe('SlotMenuAssignments & SlotMenuSummary - Component Tests', () => {
       expect(screen.getByRole('dialog', { name: 'Manage slot menu' })).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: 'Browse available menus' }));
       expect(screen.getByLabelText('Search compatible menus')).toBeInTheDocument();
-      expect(screen.getAllByRole('button', { name: '+ Add' }).every((button) => button.disabled)).toBe(true);
-      await user.click(screen.getByRole('button', { name: 'Hide available menus' }));
-      expect(screen.queryByLabelText('Search compatible menus')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: '+ Add' })).not.toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: 'Close Drawer' }));
       expect(onClose).toHaveBeenCalledTimes(1);
       expect(menusApi.updateSlotMenu).not.toHaveBeenCalled();
       expect(menusApi.deleteSlotMenu).not.toHaveBeenCalled();
+    });
+
+    it('keeps the available menu accordion usable with no selection and restores it after removal', async () => {
+      const user = userEvent.setup();
+      menusApi.listMenus.mockResolvedValue(sampleLibrary);
+      menusApi.listSlotMenus.mockResolvedValue({ meal: 'lunch', editable: true, menus: [] });
+      render(<SlotMenuAssignments slot={sampleSlot} managementDrawer onClose={vi.fn()} />);
+      await screen.findByText('Alpine Stew');
+      expect(screen.getAllByRole('heading', { name: 'Menu for this service' })).toHaveLength(1);
+      expect(screen.queryByText('Menu for this slot')).not.toBeInTheDocument();
+      const availableCard = screen.getByText('Alpine Stew').closest('.staff-choice-card');
+      expect(within(availableCard).getAllByRole('button').map(button => button.textContent.trim())).toEqual(['+ Add', 'View menu']);
+      const expanded = screen.getByRole('button', { name: 'Hide available menus' });
+      expect(expanded).toHaveAttribute('aria-expanded', 'true');
+      await user.click(expanded);
+      expect(screen.queryByLabelText('Search compatible menus')).not.toBeInTheDocument();
+      const collapsed = screen.getByRole('button', { name: 'Browse available menus' });
+      expect(collapsed).toHaveAttribute('aria-expanded', 'false');
+      await user.click(collapsed);
+      await user.type(screen.getByLabelText('Search compatible menus'), 'Alpine');
+      expect(screen.queryByText('Cheese Fondue')).not.toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'View menu: Alpine Stew' }));
+      expect(screen.getByText('Preview:Alpine Stew')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: '← Back to slot menu' }));
+      expect(screen.getByLabelText('Search compatible menus')).toHaveValue('Alpine');
+      await user.click(screen.getByRole('button', { name: '+ Add' }));
+      expect(screen.getByRole('button', { name: 'Browse available menus' })).toHaveAttribute('aria-expanded', 'false');
+      expect(within(screen.getByText('Alpine Stew').closest('.staff-menu-stacked')).getAllByRole('button').map(button => button.textContent.trim())).toEqual(['Customize', 'Remove', 'View menu']);
+      await user.click(screen.getByRole('button', { name: 'Remove' }));
+      expect(screen.getByLabelText('Search compatible menus')).toHaveValue('');
+      expect(screen.getByText('Cheese Fondue')).toBeInTheDocument();
     });
 
     it('rejects duplicate menu names assigned to the same slot in validateEditor', async () => {
@@ -199,7 +228,8 @@ describe('SlotMenuAssignments & SlotMenuSummary - Component Tests', () => {
       render(<SlotMenuAssignments slot={sampleSlot} managementDrawer onClose={onClose} />);
       const card = (await screen.findByText('Alpine Stew')).closest('.staff-choice-card');
       await user.click(within(card).getByRole('button', { name: '+ Add' }));
-      expect(screen.getByText('Selected menu')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Menu for this service' })).toBeInTheDocument();
+      expect(screen.getByText('Not assigned yet. Confirm the assignment to save it.')).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: 'Close Drawer' }));
       expect(screen.getByText('Discard unsaved menus?')).toBeInTheDocument();
       expect(onClose).not.toHaveBeenCalled();
@@ -252,7 +282,8 @@ describe('SlotMenuAssignments & SlotMenuSummary - Component Tests', () => {
 
       const fondueCard = screen.getByText('Cheese Fondue').closest('.staff-choice-card');
       await user.click(within(fondueCard).getByRole('button', { name: '+ Add' }));
-      expect(within(fondueCard).getByRole('button', { name: '✓ Added' })).toBeDisabled();
+      expect(screen.getByText('Cheese Fondue').closest('.staff-assignment-selected')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: '+ Add' })).not.toBeInTheDocument();
 
       const assignBtn = screen.getByRole('button', { name: 'Assign 1 menu' });
       await user.click(assignBtn);
@@ -261,7 +292,7 @@ describe('SlotMenuAssignments & SlotMenuSummary - Component Tests', () => {
         expect(menusApi.addSlotMenu).toHaveBeenCalledWith(42, { sourceMenuId: 2 });
         expect(onChanged).toHaveBeenCalled();
       });
-      expect(fondueCard).toHaveClass('is-selected');
+      expect(screen.getByText('Cheese Fondue').closest('.staff-assignment-selected')).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Assign 1 menu' })).not.toBeInTheDocument();
       expect(screen.queryByText('1 menu assigned successfully.')).not.toBeInTheDocument();
     });
@@ -298,12 +329,12 @@ describe('SlotMenuAssignments & SlotMenuSummary - Component Tests', () => {
           name: '+ Add',
         })
       );
-      expect(
-        within(screen.getByText('Cheese Fondue').closest('.staff-choice-card')).getByRole('button', {
-          name: '+ Add',
-        })
-      ).toBeDisabled();
-      expect(screen.getByRole('button', { name: '+ Create menu' })).toBeDisabled();
+      await user.click(screen.getByRole('button', { name: 'Browse available menus' }));
+      expect(screen.getByText('Cheese Fondue')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: '+ Add' })).not.toBeInTheDocument();
+      expect(screen.getAllByText('Alpine Stew')).toHaveLength(1);
+      await user.click(screen.getByRole('button', { name: 'Hide available menus' }));
+      expect(screen.queryByRole('button', { name: '+ Create menu' })).not.toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: 'Assign 1 menu' }));
       expect(await screen.findByRole('alert')).toHaveTextContent('Server boom');
       await waitFor(() => expect(screen.getByRole('button', { name: 'Assign 1 menu' })).toBeEnabled());
@@ -332,7 +363,7 @@ describe('SlotMenuAssignments & SlotMenuSummary - Component Tests', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent(/no longer available/i);
       expect(menusApi.addSlotMenu).not.toHaveBeenCalled();
       expect(await screen.findByText('Existing menu')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: '+ Create menu' })).toBeDisabled();
+      expect(screen.queryByRole('button', { name: '+ Create menu' })).not.toBeInTheDocument();
     });
 
     it('keeps legacy multi-menu services visible and blocks additional assignments', async () => {
@@ -349,7 +380,7 @@ describe('SlotMenuAssignments & SlotMenuSummary - Component Tests', () => {
       expect(await screen.findByText('Legacy one')).toBeInTheDocument();
       expect(screen.getByText('Legacy two')).toBeInTheDocument();
       expect(screen.getByRole('alert')).toHaveTextContent(/multiple previously assigned menus/i);
-      expect(screen.getAllByRole('button', { name: '+ Add' }).every((button) => button.disabled)).toBe(true);
+      expect(screen.queryByRole('button', { name: '+ Add' })).not.toBeInTheDocument();
       expect(screen.getAllByRole('button', { name: 'Remove' })).toHaveLength(2);
       expect(menusApi.deleteSlotMenu).not.toHaveBeenCalled();
     });
@@ -430,7 +461,7 @@ describe('SlotMenuAssignments & SlotMenuSummary - Component Tests', () => {
       await waitFor(() => {
         expect(menusApi.deleteSlotMenu).toHaveBeenCalledWith(42, 55);
       });
-      expect(await screen.findByText(/No menus yet/)).toBeInTheDocument();
+      expect(await screen.findByText(/No menu selected|No menu was assigned/)).toBeInTheDocument();
       expect(screen.queryByText('Menu removed.')).not.toBeInTheDocument();
     });
 
@@ -462,7 +493,7 @@ describe('SlotMenuAssignments & SlotMenuSummary - Component Tests', () => {
       await user.click(screen.getByRole('button', { name: 'Save Editor' }));
       expect(screen.getByText('Customized for this slot')).toBeInTheDocument();
 
-      expect(screen.getByRole('button', { name: '+ Create menu' })).toBeDisabled();
+      expect(screen.queryByRole('button', { name: '+ Create menu' })).not.toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: 'Remove' }));
       await user.click(screen.getByRole('button', { name: '+ Create menu' }));
       expect(screen.getByText('Creating:new')).toBeInTheDocument();

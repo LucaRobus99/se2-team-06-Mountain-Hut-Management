@@ -150,6 +150,13 @@ describe('RegisterHikePage Component Tests', () => {
     expect(screen.getByLabelText(/route description/i)).toHaveValue('Sentiero 2');
     expect(screen.getByText(/the estimated duration of your selected itinerary is/i)).toBeInTheDocument();
     expect(screen.getByText('Passages count: 1')).toBeInTheDocument();
+    expect(screen.getByText('Col Raiser').closest('.eh-hike-recap-stop')).toHaveClass('eh-hike-recap-stop--passage');
+    expect(screen.getByText('Edelweiss Hut').closest('.eh-hike-recap-stop')).not.toHaveClass('eh-hike-recap-stop--passage');
+    expect(screen.queryByText('Return location')).not.toBeInTheDocument();
+    const lastStop = document.querySelector('.eh-hike-recap-trail').lastElementChild;
+    expect(lastStop).toHaveTextContent('Seceda');
+    expect(lastStop.querySelector('.eh-hike-recap-marker--endpoint')).toHaveTextContent('3');
+    expect(screen.queryByText(/all times refer to the hut/i)).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /add passage/i }));
     expect(screen.getByText('Passages count: 2')).toBeInTheDocument();
@@ -253,10 +260,11 @@ describe('RegisterHikePage Component Tests', () => {
 
     const alerts = await screen.findAllByRole('alert');
     expect(alerts.some((el) => el.textContent?.includes('Rifugio Quintino Sella'))).toBe(true);
+    expect(screen.queryByText('Choose dates and times that do not overlap an existing hike.')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /register hike/i })).toBeDisabled();
   });
 
-  it('displays validation prompt on invalid submit, server field errors on 409, and clears error on edit', async () => {
+  it('shows field errors without a duplicate prompt, preserves server errors and clears them on edit', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
 
     render(
@@ -270,7 +278,9 @@ describe('RegisterHikePage Component Tests', () => {
     const form = document.querySelector('form');
     form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
 
-    expect(await screen.findByText('Please correct the highlighted fields.')).toBeInTheDocument();
+    expect(await screen.findAllByText('This field is required.')).toHaveLength(2);
+    expect(screen.queryByText('Please correct the highlighted fields.')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /register hike/i })).toBeDisabled();
 
     const conflictErr = new Error('Hike time conflict');
     conflictErr.status = 409;
@@ -281,7 +291,7 @@ describe('RegisterHikePage Component Tests', () => {
     await user.click(screen.getByRole('button', { name: /register hike/i }));
 
     const alerts = await screen.findAllByRole('alert');
-    expect(alerts.some((el) => el.textContent?.includes('Hike time conflict'))).toBe(true);
+    expect(alerts.some((el) => el.textContent?.includes('Hike time conflict') && el.classList.contains('eh-field-error'))).toBe(true);
     expect(alerts.some((el) => el.textContent?.includes('Destination already booked'))).toBe(true);
 
     await waitFor(() => expect(listHikes).toHaveBeenCalledTimes(2));

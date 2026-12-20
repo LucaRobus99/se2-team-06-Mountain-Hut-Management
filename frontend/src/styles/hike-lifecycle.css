@@ -23,7 +23,7 @@
 .eh-hike-lifecycle-badge.is-planned { background:#edf0e9; color:#52654f; }
 .eh-hike-lifecycle-badge.is-overdue { background:#fbe8e5; color:#9b3933; }
 .eh-hike-lifecycle-badge.is-warning { background:#fff0ca; color:#78500e; }
-.eh-hike-lifecycle-badge.is-cancelled { background:#eeefeb; color:#5f6960; }
+.eh-hike-lifecycle-badge.is-cancelled { background:#f9ebe5; color:#94432f; }
 .eh-my-hike-details { min-width:0; overflow-wrap:anywhere; }
 .eh-my-hike-detail-header { margin-bottom:1.5rem; }
 .eh-my-hike-detail-header .eh-edit-title-row { flex-wrap:wrap; gap:.65rem; margin:0; }
@@ -46,7 +46,7 @@
 .eh-hike-lifecycle .eh-hike-summary-dates { gap:.75rem; grid-template-columns:repeat(2,minmax(0,1fr)); }
 .eh-hike-lifecycle .eh-hike-summary-dates > div { background:#e8eee3; border:1px solid #dce4d9; padding:.9rem; min-width:0; }
 .eh-hike-lifecycle .eh-hike-summary-dates > div:last-child { background:#f4f3f0; border-color:#e2e4dc; }
-.eh-hike-lifecycle.is-completed .eh-hike-summary-dates > div:last-child { background:#e8eee3; border-color:#dce4d9; }
+.eh-hike-lifecycle.is-planned .eh-hike-summary-dates > div:last-child, .eh-hike-lifecycle.is-completed .eh-hike-summary-dates > div:last-child { background:#e8eee3; border-color:#dce4d9; }
 .eh-hike-lifecycle.is-overdue .eh-hike-summary-dates > div:last-child { background:var(--hike-delay-bg,#fbefeb); border-color:var(--hike-delay-border,#eaded8); }
 .eh-hike-lifecycle.is-overdue .eh-hike-summary-dates > div:last-child strong { color:var(--hike-delay-ink,#963f35); }
 /* Only the late return tile uses the softer brick-red palette. */
@@ -58,8 +58,6 @@
 .eh-hike-lifecycle .eh-hike-summary-route h3 { color:#304737; }
 .eh-hike-lifecycle .eh-hike-summary-route > p { color:#30332f; }
 .eh-hike-lifecycle .eh-hike-recap-stop small { color:#454843; font-weight:650; }
-.eh-hike-lifecycle .eh-hike-recap-stop p { color:#242424; font-size:1rem; font-weight:600; }
-.eh-hike-lifecycle .eh-hike-recap-stop:has(.eh-hike-recap-marker--endpoint) p { font-weight:700; }
 .eh-hike-lifecycle .eh-hike-detail-actions { margin-top:0; }
 /* Scoped confirmation layout: same width, spacing and footer for both actions. */
 .modal-dialog.eh-dialog.eh-hike-close-dialog { max-width:470px; }
@@ -88,5 +86,5 @@
   .eh-hike-close-summary dl > div { grid-template-columns:1fr; }
   .modal-dialog.eh-dialog.eh-hike-close-dialog .modal-footer { grid-template-columns:1fr; }
 }
-.eh-my-hikes .eh-hike-success-note > svg,.eh-hike-detail-page .eh-hike-success-note > svg { flex:none; }
+@media (max-width:480px) { .eh-hike-lifecycle .eh-hike-summary-dates { grid-template-columns:minmax(0,1fr); } }
 @media (max-width:600px) { .eh-hike-arrival-button { flex:1 1 100%; } .eh-hike-lifecycle .eh-hike-summary-dates > div { padding:.65rem; } .eh-hike-lifecycle .eh-hike-summary-dates strong { font-size:1.4rem; } .eh-hike-lifecycle .eh-hike-summary-dates .eh-hike-recap-date-label { font-size:.68rem; } }

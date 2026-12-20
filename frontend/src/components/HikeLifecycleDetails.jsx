@@ -27,21 +27,24 @@ function Closure({ hike, cancelled = false }) {
 }
 
 // Shared by the selected itinerary and its dedicated detail page.
-export default function HikeLifecycleDetails({ hike, status, tone = '', onClosed, detailLink = null }) {
+export default function HikeLifecycleDetails({ hike, status, tone = '', onClosed, detailLink = null, allowCancellation = false }) {
   const [mode, setMode] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const request = useRef(null);
   const backButton = useRef(null);
   useEffect(() => () => request.current?.abort(), []);
-  function open() { setError(''); setMode(status === 'planned' ? 'cancel' : 'complete'); }
+  function open() {
+    if (status === 'planned' && !allowCancellation) return;
+    setError(''); setMode(status === 'planned' ? 'cancel' : 'complete');
+  }
   function close() { if (!request.current) { setMode(null); setError(''); } }
   async function submit() {
     if (request.current) return;
     // Do not submit a confirmation whose kind no longer matches the latest
     // server status (e.g. a refresh moved the hike from planned to active).
     const current = hikeStatus(hike);
-    if (current === 'completed' || current === 'cancelled') { setMode(null); return; }
+    if (current === 'completed' || current === 'cancelled' || (current === 'planned' && !allowCancellation)) { setMode(null); return; }
     const latestMode = current === 'planned' ? 'cancel' : 'complete';
     if (latestMode !== mode) {
       setMode(latestMode);
@@ -64,11 +67,12 @@ export default function HikeLifecycleDetails({ hike, status, tone = '', onClosed
     }
   }
   const cancel = mode === 'cancel';
+  const canCancel = allowCancellation && status === 'planned';
   return <div className={`eh-hike-lifecycle is-${status}${tone ? ` is-${tone}` : ''}`}>
     {(status === 'active' || status === 'overdue') && <ArrivalAction status={status} open={open}/>}
     {(status === 'completed' || status === 'cancelled') && <Closure hike={hike} cancelled={status === 'cancelled'}/>}
-    <SavedHikeSummary hike={hike} includeReturn/>
-    {(detailLink || status === 'planned') && <div className="eh-edit-actions eh-hike-detail-actions">{detailLink}{status === 'planned' && <button className="eh-cancel-booking-button" type="button" onClick={open}>Cancel hike</button>}</div>}
+    <SavedHikeSummary hike={hike} />
+    {(detailLink || canCancel) && <div className="eh-edit-actions eh-hike-detail-actions">{detailLink}{canCancel && <button className="eh-cancel-booking-button" type="button" onClick={open}>Cancel hike</button>}</div>}
     <Modal show={mode !== null} onHide={close} onShow={() => backButton.current?.focus()} centered scrollable backdrop="static" keyboard={!busy} animation={false} dialogClassName="eh-dialog eh-hike-close-dialog" backdropClassName="eh-cancel-backdrop" aria-labelledby="hike-close-title" aria-describedby="hike-close-description">
       <Modal.Header closeButton={!busy}><div className="eh-hike-close-heading"><p className="eh-dialog-eyebrow">Hike #{hike.id} · Edelweiss Hut</p><Modal.Title as="h2" id="hike-close-title">{cancel ? 'Cancel your hike?' : 'Confirm safe arrival'}</Modal.Title></div></Modal.Header>
       <Modal.Body>

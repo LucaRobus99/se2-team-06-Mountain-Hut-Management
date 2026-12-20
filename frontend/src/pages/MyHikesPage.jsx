@@ -4,7 +4,7 @@ import { listHikes } from '../api/hikes.js';
 import { hutDateTime, readableHikeDate, validDate } from '../utils/hikeValidation.js';
 import { hikeStatus, hikeCategories, hikeDelayTone, useHikeClock, HIKE_REFRESH_MS } from '../utils/hikeStatus.js';
 import HikeLifecycleDetails, { HikeStatusBadge } from '../components/HikeLifecycleDetails.jsx';
-import { HikeError, HikeHero, HikeIcon } from '../components/HikeUI.jsx';
+import { HikeError, HikeHero } from '../components/HikeUI.jsx';
 import '../styles/account-bookings.css';
 import '../styles/edit-booking.css';
 import '../styles/hike-lifecycle.css';
@@ -61,7 +61,7 @@ function HikeCard({ hike, status, tone, selected, toggle }) {
 function HikeDetails({ hike, status, tone, onClosed }) {
   return <section className="eh-edit-panel eh-manage-details eh-my-hike-details" aria-label="Hike details">
     <header className="eh-my-hike-detail-header"><p className="eh-edit-eyebrow">HIKE #{hike.id}</p><div className="eh-edit-title-row"><h3>{hike.destination}</h3><HikeStatusBadge status={status} tone={tone}/></div></header>
-    <HikeLifecycleDetails key={hike.id} hike={hike} status={status} tone={tone} onClosed={onClosed} detailLink={<Link to={`/my-hikes/confirmation/${hike.id}`} className="eh-edit-cancel">View full details</Link>}/>
+    <HikeLifecycleDetails key={hike.id} hike={hike} status={status} tone={tone} onClosed={onClosed} allowCancellation detailLink={<Link to={`/my-hikes/confirmation/${hike.id}`} className="eh-edit-cancel">View full details</Link>}/>
   </section>;
 }
 export default function MyHikesPage() {
@@ -118,7 +118,7 @@ export default function MyHikesPage() {
       <div className="eh-journey-toolbar eh-booking-toolbar"><div className="eh-journey-toolbar-copy"><div><h2 id="my-hikes-heading">Choose a hike</h2><p>Manage your planned hikes and confirm your safe return.</p></div></div><Link className="eh-button eh-button--green eh-bookings-new" to="/my-hikes/new">+ Register a hike</Link>
         <div className="eh-bookings-filters" role="group" aria-label="Filter hikes">{filters.map(f => <button key={f} type="button" className={`eh-bookings-filter ${filter === f ? 'is-active' : ''}`} aria-pressed={filter === f} onClick={() => selectFilter(f)}>{f}{!loading && !error && <span>{groups[f].length}</span>}</button>)}</div>
       </div>
-      {(notice || location.state?.registered) && <p role="status" className="eh-hike-success-note"><HikeIcon name="check"/>{notice || 'Your hike has been registered.'}</p>}
+      {(notice || location.state?.registered) && <p role="status" className="eh-hike-success-note">{notice || 'Your hike has been registered.'}</p>}
       {loading ? <div className="eh-bookings-state" role="status">Loading your hikes…</div> : error ? <HikeError message={error.startsWith('No route for') ? 'Hike registrations are not available right now. Please try again later.' : error} retry={() => setReload(n => n + 1)}/> : !visible.length ? <div className="eh-bookings-state"><h3>No {filter.toLowerCase()} hikes</h3><p>{descriptions[filter]}</p>{filter === 'Upcoming' && <Link className="eh-button eh-button--green" to="/my-hikes/new">Register a hike</Link>}</div> : <div ref={gridRef} className={`eh-manage-grid ${selected ? 'has-selection' : 'is-list-only'}`}>
         <div className="eh-manage-list" aria-label={`${filter} hikes`}>{visible.map(hike => <HikeCard key={hike.id} hike={hike} status={hikeStatus(hike)} tone={hikeDelayTone(hike, now)} selected={selected?.id === hike.id} toggle={() => toggleDetails(hike.id)}/>)}</div>
         {selected && <div className="eh-manage-right" id="eh-hike-active-panel"><button type="button" className="eh-manage-mobile-back" onClick={closeDetails}>← Back to your hikes</button><HikeDetails hike={selected} status={hikeStatus(selected)} tone={hikeDelayTone(selected, now)} onClosed={onClosed}/></div>}

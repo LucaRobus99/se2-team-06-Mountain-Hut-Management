@@ -34,7 +34,7 @@ describe('MenuPage Component Tests', () => {
     expect(service).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByText('Polenta €18')).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: /choose a menu/i })).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /close service/i }));
+    await user.click(screen.getByRole('button', { name: /12:00.*13:00/i }));
     expect(screen.queryByText('Polenta €18')).not.toBeInTheDocument();
     expect(service).toHaveAttribute('aria-expanded', 'false');
   });

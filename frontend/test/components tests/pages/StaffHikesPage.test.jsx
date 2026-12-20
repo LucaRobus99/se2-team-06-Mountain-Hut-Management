@@ -63,6 +63,7 @@ describe('MH-21 staff hike monitoring', () => {
     render(<StaffHikesPage />);
 
     const cards = await screen.findAllByRole('button', { name: /view hike #/i });
+    expect(screen.getByText(/last updated/i)).not.toHaveTextContent('hut time');
     expect(cards[0]).toHaveAccessibleName(/Anna Rossi/);
     expect(cards[1]).toHaveAccessibleName(/Marco Bianchi/);
 
@@ -80,7 +81,36 @@ describe('MH-21 staff hike monitoring', () => {
     expect(await screen.findByText('No matching hikes')).toBeInTheDocument();
   });
 
-  it('shows ordered route details, return location and overdue status in a side drawer with contact details', async () => {
+  it('uses the Hiker warning and late tones for the same overdue status in cards, details and summary', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-10T12:00:00Z')); // 13:00 at the hut, exactly 30 min late.
+    listStaffActiveHikes.mockResolvedValue([hike, later]);
+    const user = userEvent.setup();
+    render(<StaffHikesPage />);
+
+    const warning = await screen.findByRole('button', { name: /Anna Rossi/i });
+    const active = screen.getByRole('button', { name: /Marco Bianchi/i });
+    const summary = screen.getByLabelText('Hike monitoring summary').querySelector('.staff-hike-stat.is-overdue');
+    expect(warning.closest('article')).toHaveClass('is-overdue', 'is-warning');
+    expect(summary).toHaveClass('is-warning');
+    expect(active.closest('article')).not.toHaveClass('is-warning');
+    expect(active.closest('article')).not.toHaveClass('is-late');
+    await user.click(warning);
+    const details = within(await screen.findByRole('dialog')).getByRole('region');
+    expect(details).toHaveClass('is-overdue', 'is-warning');
+    expect(within(details).getByText('Overdue')).toBeInTheDocument();
+
+    // Crossing the threshold changes visual urgency, not the backend status or filter.
+    vi.setSystemTime(new Date('2026-12-10T12:01:00Z'));
+    await act(async () => { window.dispatchEvent(new Event('focus')); });
+    expect(warning.closest('article')).toHaveClass('is-overdue', 'is-late');
+    expect(summary).toHaveClass('is-late');
+    expect(details).toHaveClass('is-late');
+    expect(within(details).getByText('Overdue')).toBeInTheDocument();
+    expect(within(screen.getByRole('group', { name: /filter active hikes/i })).getByRole('button', { name: /overdue/i })).toHaveTextContent('1');
+  });
+
+  it('shows ordered route details ending at the destination, return time and overdue status in a side drawer with contact details', async () => {
     listStaffActiveHikes.mockResolvedValue([hike]);
     const user = userEvent.setup();
     render(<StaffHikesPage />);
@@ -104,7 +134,11 @@ describe('MH-21 staff hike monitoring', () => {
     expect(within(dialog).getByText('Follow the alpine trail.')).toBeInTheDocument();
     expect(within(dialog).getByText('Colle del Viso')).toBeInTheDocument();
     expect(within(dialog).getByText('Lago Grande')).toBeInTheDocument();
-    expect(within(dialog).getByText('Return location')).toBeInTheDocument();
+    expect(within(dialog).queryByText('Return location')).not.toBeInTheDocument();
+    expect(within(dialog).getByText('Expected return')).toBeInTheDocument();
+    const destination = dialog.querySelector('.eh-hike-recap-trail').lastElementChild;
+    expect(destination).toHaveTextContent('Lago Chiaretto');
+    expect(destination.querySelector('.eh-hike-recap-marker--endpoint')).toHaveTextContent('4');
     expect(
       within(dialog).queryByRole('button', { name: /complete|check.in|cancel hike/i })
     ).not.toBeInTheDocument();
@@ -136,8 +170,8 @@ describe('MH-21 staff hike monitoring', () => {
     expect(within(details).getByText('Hut warden')).toBeInTheDocument();
     expect(within(details).queryByRole('link')).not.toBeInTheDocument();
     expect(
-      within(details).getByText('The hiker is within the planned return time.')
-    ).toBeInTheDocument();
+      within(details).queryByText('The hiker is within the planned return time.')
+    ).not.toBeInTheDocument();
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
 
     await user.keyboard('{Escape}');

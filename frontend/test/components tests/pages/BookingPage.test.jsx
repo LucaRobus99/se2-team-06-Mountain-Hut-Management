@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import BookingPage from '../../../src/pages/BookingPage.jsx';
@@ -56,10 +56,14 @@ describe('BookingPage Component Integration Tests', () => {
     );
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Review your booking' })).toBeInTheDocument();
-    expect(screen.getByText('15 November 2026')).toBeInTheDocument();
-    expect(screen.getByText('12:30 – 14:00')).toBeInTheDocument();
-    expect(screen.getByText('Lunch')).toBeInTheDocument();
-    expect(screen.getByText('2 people')).toBeInTheDocument();
+    const summary = within(screen.getByRole('region', { name: 'Your reservation' }));
+    expect(summary.getByText('15 November 2026')).toBeInTheDocument();
+    expect(summary.getByText('12:30 – 14:00')).toBeInTheDocument();
+    expect(summary.getByText('Meal')).toBeInTheDocument();
+    expect(summary.getByText('Lunch')).toBeInTheDocument();
+    expect(summary.getByText('Guests')).toBeInTheDocument();
+    expect(summary.getByText('2 people')).toBeInTheDocument();
+    expect(summary.getByText('Together at one table')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /confirm booking/i })).toBeInTheDocument();
   });
 
@@ -355,7 +359,8 @@ describe('BookingPage Component Integration Tests', () => {
 
     await user.click(await screen.findByRole('button', { name: /add dietary requirement/i }));
     expect(screen.getByRole('button', { name: 'Confirm booking' })).toBeDisabled();
-    expect(screen.getByText(/Please describe dietary requirement 1/i)).toBeInTheDocument();
+    expect(screen.getByText(/Enter a description or remove this entry/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Please describe dietary requirement 1/i)).not.toBeInTheDocument();
     expect(getSlotSeating).not.toHaveBeenCalled();
     expect(createBooking).not.toHaveBeenCalled();
   });

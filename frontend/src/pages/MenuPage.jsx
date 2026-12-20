@@ -55,7 +55,6 @@ export default function MenuPage() {
   const selected = groups.length === 1 ? groups[0] : groups.find(m => menuChoice?.slotId === slotId && menuChoice?.requestKey === requestKey && m.key === menuChoice?.key);
   const emptySlots = visibleSlots.filter(s => !s.menus.length);
   const mealLabel = MEAL_OPTIONS.find(m => m.value === meal).label;
-  const reset = () => updateSelection(date, meal);
   const historical = date < today();
   const availabilityParams = new URLSearchParams({ date: historical ? today() : date, meal });
   if (guests && /^\d+$/.test(guests) && Number.isSafeInteger(Number(guests)) && Number(guests) > 0) availabilityParams.set('guests', guests);
@@ -76,7 +75,7 @@ export default function MenuPage() {
         </section>
         <section className="pm-results" aria-busy={!current} aria-label="Published menus">
           {!current ? <div className="pm-state" role="status">Loading menus…</div> : current.error ? <div className="pm-state pm-error" role="alert"><h3>Unable to load menus</h3><p>{current.error}</p><button className="eh-button eh-button--outline" onClick={() => { setRetry(v => v + 1); }}>Try again</button></div> : !slots.length ? <div className="pm-state"><h3>No services scheduled</h3><p>No services are scheduled for this date and meal. Try another date or meal.</p></div> : <>
-            <div className="pm-service-heading"><h2>Service times</h2>{slotId !== null && <button type="button" className="pm-all-slots" onClick={reset}>Close service</button>}</div>
+            <div className="pm-service-heading"><h2>Service times</h2></div>
             <div className="eh-slot-cards pm-service-cards" role="group" aria-label="Service time">
               {slots.map(s => <button type="button" key={s.slotId} className={`eh-slot-tile ${slotId === String(s.slotId) ? 'eh-slot-tile--selected' : ''}`} aria-pressed={slotId === String(s.slotId)} aria-expanded={slotId === String(s.slotId)} onClick={() => updateSelection(date, meal, slotId === String(s.slotId) ? null : String(s.slotId))}>
                 <span className="eh-slot-tile-body"><span className="eh-slot-tile-info"><span className="eh-slot-tile-kicker">{mealLabel}</span><strong>{timeLabel(s)}</strong><span className="pm-menu-count">{s.menus.length === 1 ? s.menus[0].name : s.menus.length > 1 ? `${s.menus.length} menus` : 'Menu coming soon'}</span></span><svg className="eh-slot-arrow pm-service-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span>

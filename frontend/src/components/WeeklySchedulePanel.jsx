@@ -50,6 +50,9 @@ export default function WeeklySchedulePanel({ active, onCopied }) {
 
   const startedWeek = Boolean(targetWeek && targetWeek <= todayInHut());
   const earlierWeek = Boolean(sourceWeek && targetWeek && targetWeek < sourceWeek);
+  const targetError = earlierWeek ? 'Choose a destination week after the source week.'
+    : sameWeek ? 'Choose a different destination week. A week cannot be copied onto itself.'
+    : startedWeek ? 'The destination week must not have started yet. Choose a future week.' : '';
 
   useEffect(() => {
     if (!active || !sourceWeek) return;
@@ -143,27 +146,25 @@ export default function WeeklySchedulePanel({ active, onCopied }) {
 
   return (
     <section className="staff-panel staff-weekly-panel" aria-label="Repeat weekly schedule">
-      <div className="staff-panel-heading"><div><h2>Repeat weekly schedule</h2><p>Choose the week to reuse and the week where its slots will be copied.</p></div></div>
+      <div className="staff-panel-heading"><div><h2>Repeat weekly schedule</h2></div></div>
       <div className="staff-week-selection">
         <div className="staff-week-field staff-week-source">
-          <span className="staff-week-step">01 · SOURCE</span>
+
           <label htmlFor="staff-source-week">Source week</label>
-          <StaffDatePicker id="staff-source-week" value={sourceWeek} onChange={selectSource} ariaLabel="Choose source week" selectionMode="week" disabled={Boolean(review)} />
-          <small>Select the whole week to copy.</small>
+          <StaffDatePicker id="staff-source-week" value={sourceWeek} onChange={selectSource} ariaLabel="Choose source week" selectionMode="week" disabled={Boolean(review)} describedBy={ready && count === 0 ? "staff-source-week-warning" : undefined} />
+          {ready && count === 0 && <p id="staff-source-week-warning" className="staff-field-warning" role="status">The source week has no slots to copy. Choose another source week.</p>}
+
         </div>
         <span className="staff-week-direction" aria-hidden="true">→</span>
         <div className="staff-week-field staff-week-target">
-          <span className="staff-week-step">02 · DESTINATION</span>
+
           <label htmlFor="staff-target-week">Destination week</label>
-          <StaffDatePicker id="staff-target-week" value={targetWeek} onChange={selectTarget} ariaLabel="Choose destination week" selectionMode="week" disabled={Boolean(review)} />
-          <small>Select the week to receive the schedule.</small>
+          <StaffDatePicker id="staff-target-week" value={targetWeek} onChange={selectTarget} ariaLabel="Choose destination week" selectionMode="week" disabled={Boolean(review)} invalid={Boolean(targetError)} describedBy={targetError ? "staff-target-week-error" : undefined} />
+          {targetError && <p id="staff-target-week-error" className="staff-field-error" role="alert">{targetError}</p>}
+
         </div>
       </div>
       {notice && <Alert variant="success" role="status">{notice}</Alert>}
-      {earlierWeek && <Alert variant="danger" role="alert">Choose a destination week after the source week.</Alert>}
-      {sameWeek && <Alert variant="danger" role="alert">Choose a different destination week. A week cannot be copied onto itself.</Alert>}
-      {startedWeek && !sameWeek && !earlierWeek && <Alert variant="danger" role="alert">The destination week must not have started yet. Choose a future week.</Alert>}
-      {ready && count === 0 && <Alert variant="warning" role="status">The source week has no slots to copy. Choose another source week.</Alert>}
       {checkKey && (!checkedDestination || checkedDestination.loading) && <p role="status" className="staff-muted"><Spinner as="span" animation="border" size="sm"/> Checking destination week…</p>}
       {checkedDestination?.error && <Alert variant="danger" role="alert">{checkedDestination.error}</Alert>}
       {checkedDestination?.preview && !review && <Alert variant={checkedDestination.preview.targetCount > 0 ? 'warning' : 'success'} role="status">{checkedDestination.preview.targetCount > 0 ? `Destination has ${checkedDestination.preview.targetCount} existing slots. They will be replaced if you confirm the copy.` : 'Destination week is empty and ready for review.'}</Alert>}
@@ -186,12 +187,12 @@ export default function WeeklySchedulePanel({ active, onCopied }) {
         <div className="staff-week-selected-day" key={schedule.days[selectedDay].date}>
           <div className="staff-week-day-heading"><h4>{fullDateFormat.format(new Date(`${schedule.days[selectedDay].date}T12:00:00Z`))}</h4><span className="staff-week-count">{schedule.days[selectedDay].slots.length} {schedule.days[selectedDay].slots.length === 1 ? 'slot' : 'slots'}</span></div>
           <div className="staff-week-day-slots">
-            {schedule.days[selectedDay].slots.length ? [...schedule.days[selectedDay].slots].sort((a, b) => a.startTime.localeCompare(b.startTime)).map(slot => <WeeklySlot key={slot.id} slot={slot}/>) : <div className="staff-empty staff-week-no-slots"><h3>No slots scheduled</h3><p>There are no service slots for this day.</p></div>}
+            {schedule.days[selectedDay].slots.length ? [...schedule.days[selectedDay].slots].sort((a, b) => a.startTime.localeCompare(b.startTime)).map(slot => <WeeklySlot key={slot.id} slot={slot}/>) : <div className="staff-empty staff-week-no-slots"><h3>No slots scheduled</h3></div>}
           </div>
         </div>
       </div>}
       <div className="staff-week-footer">
-        <div><strong>{ready && count === 0 ? 'No slots to copy' : sourceWeek && targetWeek && !sameWeek && !earlierWeek && !startedWeek && ready ? 'Weeks selected' : 'Select two different weeks'}</strong><p>Reservations and menus are not copied. The destination is checked as soon as both weeks are selected. Confirmation is required before copying.</p></div>
+        <div><p>Reservations and menus are not copied.</p></div>
         <button type="button" className="staff-primary-button" disabled={!canReview} onClick={openReview}>Review weekly copy <span aria-hidden="true">→</span></button>
       </div>
       <WeeklyCopyModal review={review} loading={previewLoading} busy={copying} error={copyError} onCancel={closeReview} onConfirm={confirmCopy} />

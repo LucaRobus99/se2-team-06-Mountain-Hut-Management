@@ -49,6 +49,7 @@ describe('HikeLifecycleDetails Component Tests', () => {
           status="planned"
           onClosed={onClosed}
           detailLink={<Link to="/hikes/12">View details</Link>}
+          allowCancellation
         />
       </MemoryRouter>
     );
@@ -118,7 +119,7 @@ describe('HikeLifecycleDetails Component Tests', () => {
     const user = userEvent.setup();
 
     const { rerender } = render(
-      <HikeLifecycleDetails hike={baseHike} status="planned" onClosed={vi.fn()} />
+      <HikeLifecycleDetails hike={baseHike} status="planned" onClosed={vi.fn()} allowCancellation />
     );
 
     await user.click(screen.getByRole('button', { name: /cancel hike/i }));

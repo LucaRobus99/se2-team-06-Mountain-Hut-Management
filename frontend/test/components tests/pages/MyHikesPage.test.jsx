@@ -137,6 +137,8 @@ describe('My Hikes — MH-22', () => {
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirm cancellation' }));
     await waitFor(() => expect(tab('Cancelled')).toHaveAttribute('aria-pressed', 'true'));
     expect(details().getByText('Hike cancelled')).toBeInTheDocument();
+    expect(details().getByText('Cancelled')).toHaveClass('is-cancelled');
+    expect(screen.getByText('Your hike has been cancelled.')).toHaveClass('eh-hike-success-note');
     expect(details().queryByRole('button', { name: 'Cancel hike' })).not.toBeInTheDocument();
   });
 

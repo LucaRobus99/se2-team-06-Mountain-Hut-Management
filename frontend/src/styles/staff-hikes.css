@@ -2,7 +2,10 @@
 .staff-hike-stat { position:relative; padding:22px 24px; }
 .staff-hike-stat > svg { width:23px; height:23px; color:#64856e; position:absolute; top:22px; right:22px; }
 .staff-hike-stat > span { padding-right:29px; font-weight:600; color:#596e60; }
-.staff-hike-stat.is-overdue > svg,.staff-hike-stat.is-overdue > strong { color:#a04d43; }
+/* Match the existing Hiker delay palette and 30-minute urgency rule. */
+:is(.staff-hike-card,.staff-hike-details,.staff-hike-stat).is-warning { --staff-delay-ink:#735a15; --staff-delay-bg:#fff7df; --staff-delay-border:#dcc681; --staff-delay-selected:#fffdf9; --staff-delay-return-bg:#fff7df; --staff-delay-return-ink:#735a15; --staff-delay-return-border:#dcc681; }
+:is(.staff-hike-card,.staff-hike-details,.staff-hike-stat).is-late { --staff-delay-ink:#9b3933; --staff-delay-bg:#fbe8e5; --staff-delay-border:#d6aaa4; --staff-delay-selected:#fffaf9; --staff-delay-return-bg:#f5e5e0; --staff-delay-return-ink:#80382f; --staff-delay-return-border:#d5b0a7; }
+.staff-hike-stat.is-overdue > svg,.staff-hike-stat.is-overdue > strong { color:var(--staff-delay-ink,#9b3933); }
 .staff-hike-updated { font-size:.78rem; color:#657269; }
 .staff-hike-controls { display:grid; gap:17px; margin:0 0 24px; }
 .staff-hike-search { display:grid; gap:7px; }
@@ -17,10 +20,16 @@
 /* One row per hike, with shared column alignment and a subtle warm-neutral surface. */
 .staff-hike-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:15px; container-type:inline-size; }
 .staff-hike-card { position:relative; min-width:0; background:#fbfaf7; border:1px solid #d3d9d1; border-radius:12px; box-shadow:0 2px 6px rgba(32,49,40,.045); }
-.staff-hike-card.is-overdue::before { content:""; position:absolute; inset:0 auto 0 0; width:4px; background:#a04d43; border-radius:11px 0 0 11px; pointer-events:none; }
+/* A real rounded border replaces the detached rectangular pseudo-element. */
+.staff-hike-card.is-overdue { border-inline-start:3px solid var(--staff-delay-accent,var(--staff-delay-ink,#9b3933)); }
+.staff-hike-card.is-warning { --staff-delay-accent:#d5b44d; }
+.staff-hike-card.is-late { --staff-delay-accent:#b36b62; }
+.staff-hike-card.is-overdue.is-selected { border-color:var(--staff-delay-border,#d6aaa4); border-inline-start-color:var(--staff-delay-accent,var(--staff-delay-ink,#9b3933)); }
+.staff-hike-card.is-overdue:hover { border-color:var(--staff-delay-border,#d6aaa4); border-inline-start-color:var(--staff-delay-accent,var(--staff-delay-ink,#9b3933)); }
 .staff-hike-card.is-selected { border-color:#9bb19c; }
 .staff-hike-card-button { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr) 108px 32px; align-items:center; gap:clamp(10px,1.5cqi,20px); width:100%; text-align:left; color:#203128; background:transparent; border:0; border-radius:inherit; padding:16px 20px; min-width:0; cursor:pointer; }
 .staff-hike-card-button:hover,.staff-hike-card.is-selected .staff-hike-card-button { background:#f7faf6; }
+.staff-hike-card.is-overdue:is(:hover,.is-selected) .staff-hike-card-button { background:var(--staff-delay-selected,#fffaf9); }
 .staff-hike-card-button:focus-visible,.staff-hike-filters button:focus-visible { outline:2px solid #64856e; outline-offset:3px; }
 .staff-hike-card-top { display:flex; align-items:center; gap:10px; min-width:0; }
 .staff-hike-avatar { display:grid; place-items:center; width:36px; height:36px; border-radius:50%; flex:none; background:#e8efe3; color:#42634c; font-weight:750; font-size:.8rem; }
@@ -29,13 +38,13 @@
 .staff-hike-person small,.staff-hike-time small { color:#657269; font-size:.76rem; line-height:1.4; }
 .staff-hike-status { display:inline-flex; align-items:center; justify-self:start; gap:6px; border-radius:20px; padding:6px 9px; font-size:.72rem; font-weight:700; background:#e8f0e5; color:#365d40; white-space:nowrap; }
 .staff-hike-status > span { width:7px; height:7px; border-radius:50%; background:currentColor; flex:none; }
-.staff-hike-status.is-overdue { background:#f6e8e4; color:#9b4036; }
+.staff-hike-status.is-overdue { background:var(--staff-delay-bg,#fbe8e5); color:var(--staff-delay-ink,#9b3933); }
 .staff-hike-destination,.staff-hike-time { display:grid; gap:5px; min-width:0; overflow-wrap:anywhere; }
 .staff-hike-field-label { color:#34443a; font-size:.76rem; font-weight:650; line-height:1.35; }
 .staff-hike-destination strong { font:700 1.08rem/1.35 Georgia,serif; color:#304d3c; }
 .staff-hike-time strong { font:700 1.25rem/1.2 Georgia,serif; color:#304d3c; font-variant-numeric:tabular-nums; }
-.staff-hike-return strong { font-size:1.45rem; }
-.staff-hike-card.is-overdue .staff-hike-return strong { color:#a04d43; }
+.staff-hike-return strong { font-size:1.45rem; color:#555e57; }
+.staff-hike-card.is-overdue .staff-hike-return strong { color:var(--staff-delay-ink,#9b3933); }
 .staff-hike-chevron { display:grid; place-items:center; width:32px; height:32px; background:#f2f5f0; border:1px solid #dfe7dc; border-radius:50%; }
 .staff-hike-arrow { width:17px; height:17px; color:#64856e; }
 /* Keep the six aligned desktop columns; group the controls and times on compact cards. */
@@ -81,12 +90,18 @@
 .staff-hike-contacts dd { margin:0; color:#304d3c; font-weight:600; overflow-wrap:anywhere; white-space:pre-wrap; }
 .staff-hike-contacts a { color:inherit; text-underline-offset:3px; }
 .staff-hike-details .eh-hike-summary-dates { gap:12px; }
-.staff-hike-details .eh-hike-summary-dates div { background:#eaf0e6; border:1px solid #dce4d9; padding:14px; border-radius:10px; }
-.staff-hike-details .eh-hike-summary-dates div:last-child { background:#f6f5f2; border-color:#e2e4dc; }
-.staff-hike-details.is-overdue .eh-hike-summary-dates div:last-child { background:#fbf1ee; border-color:#eaded8; }
+.staff-hike-details .eh-hike-summary-dates div { background:#e8eee3; border:1px solid #dce4d9; padding:14px; border-radius:10px; }
+.staff-hike-details .eh-hike-summary-dates div:last-child { background:#f4f3f0; border-color:#e2e4dc; }
+.staff-hike-details.is-overdue .eh-hike-summary-dates div:last-child { background:var(--staff-delay-return-bg,#f5e5e0); border-color:var(--staff-delay-return-border,#d5b0a7); }
 .staff-hike-details .eh-hike-summary-dates .eh-hike-recap-date-label,.staff-hike-details .eh-hike-summary-dates div:last-child .eh-hike-recap-date-label { color:#34443a; }
 .staff-hike-details .eh-hike-summary-dates small { font-style:normal; color:#657269; font-size:.8rem; }
-.staff-hike-details.is-overdue .eh-hike-summary-dates div:last-child strong { color:#9b4036; }
+.staff-hike-details .eh-hike-summary-dates div:last-child strong { color:#555e57; }
+.staff-hike-details.is-overdue .eh-hike-summary-dates div:last-child strong { color:var(--staff-delay-return-ink,#80382f); }
 .staff-hike-details .eh-hike-summary-route { margin-top:22px; padding-top:18px; border-color:#e2e8e2; }
 .staff-hike-details .eh-hike-summary-route h3 { margin-bottom:10px; }
 @media (max-width:480px) { .staff-hike-filters button { padding:8px 10px; } .staff-hike-contacts dl { grid-template-columns:1fr; } }
+
+/* Status and return-time emphasis remain distinct for active and overdue hikes. */
+.staff-hike-detail-status .staff-hike-overdue-message { color:var(--staff-delay-ink,#9b3933); font-weight:600; }
+.staff-hike-status { border:1px solid #c9d8c5; }
+.staff-hike-status.is-overdue { border-color:var(--staff-delay-border,#d6aaa4); }

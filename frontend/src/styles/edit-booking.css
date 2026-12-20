@@ -17,13 +17,13 @@
 .eh-manage-card-arrow { color:#355d42; }
 .eh-manage-right { min-width:0; }
 .eh-edit-panel { background:#fffefa; border:1px solid #deded2; border-radius:1.05rem; padding:clamp(1.25rem,2.2vw,1.75rem); box-shadow:0 8px 25px #2635280b; }
-.eh-edit-eyebrow { margin:0 0 .45rem; color:#80583d; letter-spacing:.14em; text-transform:uppercase; font:700 .69rem system-ui,sans-serif; }
-.eh-edit-title-row { display:flex; gap:1rem; align-items:center; justify-content:space-between; margin-bottom:.6rem; }
+.eh-edit-eyebrow { margin:0 0 .65rem; color:#80583d; letter-spacing:.14em; text-transform:uppercase; font:700 .69rem system-ui,sans-serif; }
+.eh-edit-title-row { display:flex; flex-wrap:wrap; gap:.6rem 1rem; align-items:center; justify-content:space-between; margin-bottom:.95rem; }
 .eh-edit-title-row h3 { font:700 clamp(1.55rem,2.3vw,2rem)/1.15 Georgia,serif; color:#23432f; margin:0; }
 .eh-manage-details .eh-edit-title-row h3 { color:#242424; }
 .eh-edit-status,.eh-edit-upcoming-pill { display:inline-flex; align-items:center; border:1px solid #c9d8c5; background:#eaf0e8; color:#315b3d; padding:.4rem .82rem; font:700 .79rem system-ui,sans-serif; border-radius:2rem; white-space:nowrap; }
 .eh-edit-subtitle { font:italic .93rem/1.5 Georgia,serif; color:#6a736b; margin:0 0 1.15rem; }
-.eh-edit-current { display:flex; flex-wrap:wrap; gap:.35rem .9rem; align-items:center; padding:.8rem .9rem; border-radius:.65rem; background:#f1f3ec; margin-bottom:1.2rem; font:.85rem/1.5 system-ui,sans-serif; color:#425448; }
+.eh-edit-current { display:flex; flex-wrap:wrap; gap:.35rem .9rem; align-items:center; padding:.9rem 1rem; border-radius:.65rem; background:#f1f3ec; margin-bottom:1.2rem; font:.85rem/1.5 system-ui,sans-serif; color:#425448; }
 .eh-edit-current strong { color:#294b33; }
 .eh-edit-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.9rem 1rem; }
 .eh-edit-field { min-width:0; }
@@ -31,27 +31,10 @@
 .eh-edit-field > input,.eh-edit-field > select { width:100%; height:58px; box-sizing:border-box; border:1px solid #c6d2c5; border-radius:.68rem; padding:0 .7rem; background:#fffefa; color:#1e3428; font:500 .96rem/1.25 Georgia,serif; }
 .eh-edit-field .ea-control { height:58px; min-height:58px; background:#fffefa; border-color:#c6d2c5; }
 .eh-edit-field :is(input,select,button):focus-visible { outline:2px solid #4c7c56; outline-offset:2px; }
+.eh-edit-field > input[aria-invalid="true"], .eh-edit-field > input[aria-invalid="true"]:focus-visible { border-color:#b34c3d; outline-color:#b34c3d; }
 .eh-edit-small-warning { color:#80573a; font-size:.82rem; margin:-.65rem 0 1rem; }
-.eh-edit-requirements-title { border-top:1px solid #e8e5da; padding-top:1rem; display:flex; gap:.65rem; align-items:baseline; margin-bottom:.8rem; }
-.eh-edit-requirements-title h4 { margin:0; font:700 1.15rem Georgia,serif; color:#765034; }
-.eh-edit-requirements-title span { color:#6c7b6a; font:.78rem system-ui,sans-serif; }
-.eh-edit-no-requirements { margin:0 0 .7rem; color:#6d786e; font:.85rem system-ui,sans-serif; }
-.eh-edit-requirement { display:grid; grid-template-columns:minmax(0,1fr); gap:.6rem; min-width:0; background:#faf8f3; border:1px solid #e4dbcf; border-radius:.75rem; padding:.85rem 1rem; margin-bottom:.8rem; }
-.eh-edit-requirement-head { display:flex; align-items:center; justify-content:space-between; gap:.6rem; flex-wrap:wrap; }
-.eh-edit-requirement-head label { color:#765034; font:600 .8rem/1.4 system-ui,sans-serif; }
-.eh-edit-requirement textarea { box-sizing:border-box; display:block; width:100%; min-width:0; min-height:3.1rem; resize:vertical; background:#fffefa; border:1px solid #d3cabc; border-radius:.5rem; padding:.62rem .75rem; color:#302d28; font:400 .9rem/1.5 system-ui,sans-serif; }
-.eh-edit-requirement textarea:focus-visible,.eh-edit-allergy input:focus-visible,.eh-edit-remove:focus-visible { outline:2px solid #80583d; outline-offset:2px; }
-.eh-edit-allergy { display:inline-flex; justify-self:start; align-items:center; gap:.45rem; margin:0; padding:.35rem .55rem; border:1px solid transparent; border-radius:.4rem; color:#765034; font:600 .8rem/1.4 system-ui,sans-serif; cursor:pointer; }
-.eh-edit-allergy input { accent-color:#94503c; width:1rem; height:1rem; flex:none; margin:0; cursor:pointer; }
-.eh-edit-allergy.is-checked { background:#f9ede7; color:#94432d; border-color:#ebc6b2; }
-.eh-edit-remove { border:0; background:transparent; color:#925b48; padding:.35rem .15rem; font:600 .75rem/1.3 system-ui,sans-serif; text-decoration:underline; text-underline-offset:2px; cursor:pointer; }
-.eh-edit-remove:disabled { opacity:.5; cursor:not-allowed; }
-.eh-edit-add { border:1px solid #6b4935; background:#6b4935; color:#fffefa; border-radius:.5rem; font:700 .85rem system-ui,sans-serif; padding:.6rem .85rem; }
-.eh-edit-add:hover:not(:disabled) { background:#513728; border-color:#513728; }
-.eh-edit-add:focus-visible { outline:2px solid #9e7958; outline-offset:3px; }
 .eh-edit-policy { font:400 .8rem/1.6 system-ui,sans-serif; color:#697667; margin:1rem 0; }
 .eh-edit-error { padding:.75rem; border-radius:.55rem; border:1px solid #e7bdb4; background:#fff1ed; color:#8f3f31; font:.85rem system-ui,sans-serif; }
-.eh-edit-requirements-error { margin:.85rem 0 0; line-height:1.5; overflow-wrap:anywhere; }
 .eh-edit-actions { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:.8rem; border-top:1px solid #e8e5da; margin-top:1.15rem; padding-top:1.15rem; }
 .eh-edit-cancel { display:inline-flex; justify-content:center; align-items:center; padding:.75rem 1rem; color:#315a3f; background:#fffefa; border:1px solid #315a3f; border-radius:.65rem; text-decoration:none; font:700 .87rem system-ui,sans-serif; }
 .eh-edit-cancel:hover { background:#eff5eb; color:#315a3f; }
@@ -100,8 +83,7 @@
 .eh-manage-detail-list dd { margin:0; color:#47584c; overflow-wrap:anywhere; }
 .eh-manage-cutoff { color:#49684e; background:#ecf2e9; border:1px solid #d3e2d1; border-radius:.7rem; margin:0; padding:.8rem; font:.8rem/1.45 system-ui,sans-serif; }
 .eh-manage-notice { margin:0 0 1.2rem; padding:.8rem 1rem; background:#e9f3e8; border:1px solid #bfcfb9; color:#325941; border-radius:.65rem; font:.91rem system-ui,sans-serif; }
-.eh-manage-notice.eh-booking-email-notice--failed { background:#fceee9; border-color:#edc0b3; color:#963a2b; }
-.eh-manage-notice.eh-booking-email-notice--unknown, .eh-manage-notice.eh-booking-email-notice--skipped { background:#fff8e8; border-color:#ead8ab; color:#695326; }
+.eh-manage-notice.eh-booking-email-notice--failed, .eh-manage-notice.eh-booking-email-notice--unknown, .eh-manage-notice.eh-booking-email-notice--skipped { background:#fff8e8; border-color:#ead8ab; color:#695326; }
 .eh-receipt-redirect-notice { display:flex; align-items:flex-start; justify-content:space-between; gap:1rem; background:#f4eee5; border-color:#decfbb; color:#514337; }
 .eh-receipt-redirect-notice strong { display:block; color:#242424; font:700 1.05rem Georgia,serif; margin-bottom:.3rem; }
 .eh-receipt-redirect-notice p { margin:0; line-height:1.5; }
@@ -139,6 +121,7 @@
 .eh-edit-times { margin:1.15rem 0 1.5rem; }
 .eh-edit-times .eh-empty-results { padding:1.7rem 1.15rem; }
 .eh-edit-times .eh-empty-results h3 { font-size:1.25rem; }
+.eh-edit-times .eh-field-error.eh-slot-selection-error { margin:.7rem 0 .1rem; }
 .eh-slot-search-pending { margin:.65rem 0; padding:.65rem .85rem; border-radius:.5rem; background:#f1f3ec; color:#5e625c; font:.84rem/1.5 system-ui,sans-serif; }
 .eh-slot-retry { margin-top:.9rem; }
 .eh-edit-slot-cards { grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr)); gap:.75rem; }
@@ -179,7 +162,6 @@
   .eh-edit-slot-cards .eh-slot-availability { font-size:.73rem; }
   .eh-edit-slot-cards .eh-slot-arrow { display:none; }
   .eh-edit-slot-cards .eh-slot-tile:only-child { max-width:100%; }
-  .eh-edit-requirement { padding:.75rem; }
   .eh-edit-actions { position:sticky; bottom:0; z-index:4; background:#fffefa; padding:.85rem .2rem; box-shadow:0 -6px 14px #2635280b; gap:.5rem; }
   .eh-edit-actions .eh-button,.eh-edit-actions .eh-edit-cancel { flex:1; min-height:45px; text-align:center; font-size:.84rem; }
   .eh-manage-details .eh-edit-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
@@ -199,18 +181,8 @@
 .eh-manage-booking.is-selected .eh-manage-arrow-button { border-color:#a7c1aa; }
 
 /* MH-11 refinement: only the hiker change-booking form, not staff forms. */
-.eh-edit-booking-form .eh-edit-current { margin-bottom:1.75rem; }
+.eh-edit-booking-form .eh-edit-current { margin-bottom:1.9rem; }
 .eh-edit-booking-form .eh-edit-field > label { color:#526f5a; }
-.eh-edit-booking-form .eh-edit-requirement:not(:has(input:checked)) { background:#f3f6ef; border-color:#d6dfd1; }
-.eh-edit-booking-form .eh-edit-requirement textarea { border-color:#ced9cb; }
-.eh-edit-booking-form .eh-edit-requirement textarea[aria-invalid="true"] { border-color:#c4958f; }
-.eh-edit-booking-form .eh-edit-requirement textarea:focus-visible { outline-color:#52765c; }
-.eh-edit-booking-form .eh-edit-allergy:not(.is-checked) { color:#42634c; }
-.eh-edit-booking-form .eh-edit-allergy:not(.is-checked) input { accent-color:#304d3c; }
-.eh-edit-booking-form .eh-edit-add { background:#e5ede0; border-color:#c4d4bd; color:#304d3c; }
-.eh-edit-booking-form .eh-edit-add:hover:not(:disabled) { background:#d8e6d3; border-color:#a9c2a6; }
-.eh-edit-booking-form .eh-edit-add:focus-visible { outline-color:#52765c; }
-.eh-edit-booking-form .eh-edit-inline-error { margin:0; color:#9b3035; font:600 .9rem/1.5 system-ui,sans-serif; overflow-wrap:anywhere; }
 .eh-edit-booking-form .eh-edit-cutoff-note { margin:1.25rem 0 0; }
 .eh-edit-booking-form .eh-edit-no-changes { margin-right:auto; font:400 .8rem/1.5 system-ui,sans-serif; color:#697667; }
 @media(max-width:600px) { .eh-edit-booking-form .eh-edit-no-changes { flex-basis:100%; } }

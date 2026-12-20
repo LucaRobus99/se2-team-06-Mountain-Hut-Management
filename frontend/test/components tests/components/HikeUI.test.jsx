@@ -89,6 +89,7 @@ describe('HikeUI Component Tests', () => {
 
     const alert = screen.getByRole('alert');
     expect(alert).toHaveTextContent('Could not load hikes.');
+    expect(alert).toHaveClass('eh-field-error');
     expect(screen.queryByRole('button', { name: /try again/i })).not.toBeInTheDocument();
 
     const onRetry = vi.fn();

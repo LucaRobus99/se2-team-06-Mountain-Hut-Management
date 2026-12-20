@@ -190,7 +190,7 @@ export default function BookingPage() {
   async function confirmBooking() {
     if (!draft || !seating || !selectedSlot || busy || booking || staleSelection || loadingAuth) return;
     if (!user) { goToLogin(); return; }
-    if (requirementsError) { setError(requirementsError); return; }
+    if (requirementsError) return; // Validated beside each dietary entry.
     if (user.role !== 'hiker') { setError('Only Hiker accounts can book online.'); return; }
     setCheckingSeating(true);
     setError('');
@@ -325,11 +325,11 @@ export default function BookingPage() {
               <strong>Reservation cancelled</strong><span>This reservation has been retained in your history. No seats are reserved.</span>
             </div> : <div className={`eh-booking-email-notice eh-booking-email-notice--${confirmationEmailStatus || 'unknown'} eh-confirmation-email`} role="status">
               {confirmationEmailStatus === 'sent' ? (
-                <><strong>Confirmation email sent</strong><span>{confirmationAddress ? `Sent to ${confirmationAddress}.` : 'Your confirmation email was sent.'} Check your inbox or spam folder.</span></>
+                <><strong>Confirmation email sent</strong>{confirmationAddress && <span> to {confirmationAddress}.</span>}</>
               ) : confirmationEmailStatus === 'failed' ? (
-                <><strong>Email could not be sent</strong><span>Your reservation is confirmed. Please keep your booking reference: #{booking.id}.</span></>
+                <><strong>Email could not be sent <br></br></strong><span>Your reservation is confirmed. Please keep your booking reference: #{booking.id}.</span></>
               ) : (
-                <><strong>Reservation saved</strong><span>Please keep your booking reference: #{booking.id}.</span></>
+                <><strong>Reservation saved<br></br></strong><span>Please keep your booking reference: #{booking.id}.</span></>
               )}
             </div>}
 
@@ -356,13 +356,14 @@ export default function BookingPage() {
           <div className="eh-booking-content-grid">
             <section className="eh-booking-panel eh-booking-panel--summary" aria-labelledby="eh-booking-summary-title">
               <h2 className="eh-booking-details-heading" id="eh-booking-summary-title">Your reservation</h2>
-              <p className="eh-booking-review-date">{friendlyDate(shownDate)}</p>
-              <p className="eh-booking-review-time">{shownTime}{shownEnd ? ` – ${shownEnd}` : ''}</p>
-              <div className="eh-booking-review-facts">
-                <span>{mealLabel}</span>
-                <span aria-hidden="true">·</span>
-                <span>{shownGuests} {shownGuests === 1 ? 'person' : 'people'}</span>
+              <div className="eh-booking-review-visit">
+                <p className="eh-booking-review-date">{friendlyDate(shownDate)}</p>
+                <p className="eh-booking-review-time">{shownTime}{shownEnd ? ` – ${shownEnd}` : ''}</p>
               </div>
+              <dl className="eh-booking-review-facts">
+                <div><dt>Meal</dt><dd>{mealLabel}</dd></div>
+                <div><dt>Guests</dt><dd>{shownGuests} {shownGuests === 1 ? 'person' : 'people'}</dd></div>
+              </dl>
               <p className="eh-booking-review-seating">{groupIsSplit ? 'Across multiple tables' : 'Together at one table'}</p>
               <div className="eh-meal-reservation-row"><SlotMenuButton key={draft?.selectedSlotId} slotId={draft?.selectedSlotId} disabled={busy || Boolean(pendingSplit)} /></div>
             </section>
@@ -381,7 +382,6 @@ export default function BookingPage() {
             </div>
           </div>
 
-          {requirementsError && <p className="eh-edit-error" role="status">{requirementsError}</p>}
           {error && <Alert variant="danger" role="alert" className="eh-booking-error">{error}</Alert>}
 
           <div className="eh-booking-actions">

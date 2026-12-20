@@ -67,7 +67,7 @@ describe('SlotManagementPage confirmation popup', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: /next step/i })).toBeEnabled());
     await user.click(screen.getByRole('button', { name: /next step/i }));
     await user.click(await screen.findByRole('button',{name:/remove a table/i}));
-    expect(screen.getByText(/cannot remove · used by an existing slot/i)).toBeInTheDocument();
+    expect(screen.getByText(/Tables used by an existing slot cannot be removed/i)).toBeInTheDocument();
     expect(screen.queryByRole('button',{name:'Remove T1'})).not.toBeInTheDocument();
     expect(screen.getByRole('button',{name:'Remove T2'})).toBeEnabled();
   });
@@ -117,6 +117,7 @@ describe('SlotManagementPage confirmation popup', () => {
     expect(await within(dialog).findByText(/this table is used/i)).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await user.click(screen.getByRole('button', { name: /finish removing tables/i }));
     expect(screen.getByRole('checkbox', { name: 'T1 4 seats' })).toBeInTheDocument();
   });
 
@@ -178,13 +179,16 @@ describe('SlotManagementPage confirmation popup', () => {
     expect(await screen.findByText('Mountain lunch')).toBeInTheDocument();
     expect(screen.queryByText('Hut dinner')).not.toBeInTheDocument();
     await user.click(within(screen.getByText('Mountain lunch').closest('.staff-choice-card')).getByRole('button', { name: /^\+ Add$/i }));
-    expect(screen.getByRole('button', { name: /added/i })).toBeDisabled();
-    expect(within(screen.getByText('Trail lunch').closest('.staff-choice-card')).getByRole('button', { name: /^\+ Add$/i })).toBeDisabled();
-    expect(screen.getByRole('button', { name: '+ Create menu' })).toBeDisabled();
+    expect(screen.getByText('Mountain lunch').closest('.staff-assignment-selected')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^\+ Add$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '+ Create menu' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Browse available menus' }));
+    expect(screen.getByText('Trail lunch')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^\+ Add$/i })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /back/i }));
     expect(screen.getByRole('checkbox', { name: 'T1 4 seats' })).toBeChecked();
     await user.click(screen.getByRole('button', { name: /next step/i }));
-    expect(await screen.findByRole('button', { name: /added/i })).toBeDisabled();
+    expect((await screen.findByText('Mountain lunch')).closest('.staff-assignment-selected')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /review slot/i }));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText('Mountain lunch')).toBeInTheDocument();

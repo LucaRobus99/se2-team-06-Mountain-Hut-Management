@@ -27,7 +27,7 @@ function validate(form) {
   else if (email.length > 255 || !isValidEmail(email)) errors.email = 'Enter a valid email address.';
   if (!phone) errors.phone = 'Enter your mobile number.';
   else if (phone.length > 30 || !isValidPhone(phone)) {
-    errors.phone = 'Enter a valid number with at least 6 digits.';
+    errors.phone = 'Valid phone: 6+ digits.';
   }
   if (!form.password) errors.password = 'Choose a password.';
   else if (form.password.length < 8) errors.password = 'Use at least 8 characters.';
@@ -47,6 +47,7 @@ export default function RegisterPage() {
   const { user, loadingAuth, signUp } = useAuth();
   const [storedDraft] = useState(() => getPendingBooking());
   const bookingDraft = location.state?.bookingDraft || storedDraft;
+  const registerNotice = bookingDraft ? 'Log in or register to book a table. Your selection is saved.' : location.state?.notice;
   const destination = bookingDraft ? '/book' : (location.state?.from === '/book' ? '/availability' : '/');
   const [form, setForm] = useState(EMPTY_FORM);
   const [touched, setTouched] = useState({});
@@ -137,7 +138,7 @@ export default function RegisterPage() {
       <div className="eh-login-card eh-register-card">
         <div className="eh-login-brand"><EdelweissBrand /></div>
         <h1>Create your account.</h1>
-        {location.state?.notice && <Alert variant="info" className="eh-login-alert">{location.state.notice}</Alert>}
+        {registerNotice && <p role="status" className="eh-auth-notice">{registerNotice}</p>}
         {generalError && <Alert variant="danger" role="alert" className="eh-login-alert">{generalError}</Alert>}
         <form className="eh-login-form" onSubmit={submit} noValidate>
           <div className="eh-register-grid">

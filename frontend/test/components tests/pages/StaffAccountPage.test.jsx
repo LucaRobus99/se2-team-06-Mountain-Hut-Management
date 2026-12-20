@@ -76,6 +76,8 @@ describe('StaffAccountPage component tests', () => {
     // Empty current password
     await user.click(submitBtn);
     expect(screen.getByRole('alert')).toHaveTextContent('Enter your current password.');
+    expect(currentInput).toHaveAttribute('aria-describedby', 'staff-current-password-error');
+    expect(currentInput).toHaveAttribute('aria-invalid', 'true');
 
     // New password too short
     await user.type(currentInput, 'OldPass123');

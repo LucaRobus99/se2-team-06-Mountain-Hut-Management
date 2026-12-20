@@ -95,7 +95,7 @@
 .staff-slot-menu-summary p { margin:5px 0; font-size:.85rem; }
 /* A small book icon identifies the menu without adding a colored footer. */
 .staff-slot-menu-content { display:flex; align-items:center; gap:10px; min-height:40px; min-width:0; }
-.staff-slot-menu-icon { display:grid; place-items:center; width:36px; height:36px; flex:0 0 36px; border-radius:7px; background:#eeebe4; color:#76634c; }
+.staff-slot-menu-icon { display:grid; place-items:center; width:36px; height:36px; flex:0 0 36px; border-radius:7px; background:#f5f2eb; color:#76634c; }
 .staff-slot-menu-icon svg { width:20px; height:20px; }
 .staff-slot-menu-content.is-empty .staff-slot-menu-icon { background:#efefeb; color:#727870; }
 .staff-slot-menu-copy { display:grid; gap:3px; min-width:0; text-align:left; }
@@ -193,7 +193,7 @@
 @media(max-width:600px){.staff-slot-wizard-steps{gap:4px;padding:6px}.staff-wizard-step{flex-direction:column;text-align:center;padding:8px 3px;font-size:.76rem}.staff-wizard-footer>small{width:100%}}
 
 /* Compact schedule and a single, predictable action hierarchy. */
-.staff-daily-slot-content .staff-daily-scroll { display:grid; grid-auto-flow:column; grid-template-columns:none; grid-auto-columns:clamp(240px,27%,310px); overflow-x:auto; scroll-snap-type:x proximity; padding:2px 2px 14px; scrollbar-width:thin; scrollbar-color:#91aa96 #edf1eb; }
+.staff-daily-slot-content .staff-daily-scroll { display:grid; grid-auto-flow:column; grid-template-columns:none; grid-auto-columns:clamp(240px,27%,310px); overflow-x:auto; scroll-snap-type:x proximity; scroll-padding-inline:6px; padding:5px 6px 14px; scrollbar-width:thin; scrollbar-color:#91aa96 #edf1eb; }
 .staff-daily-scroll .staff-slot-card { scroll-snap-align:start; display:flex; flex-direction:column; }
 .staff-daily-scroll .staff-slot-menu-summary { margin-top:auto; padding-top:14px; }
 .staff-daily-scroll .staff-slot-tables { margin-bottom:12px; }
@@ -243,8 +243,11 @@
 .staff-menu-daily-wrapper > .staff-panel,.staff-page > .staff-panel { min-width:0; }
 .staff-shell .staff-page,.staff-menu-daily-wrapper { grid-template-columns:minmax(0,1fr); }
 .staff-slots-page .staff-daily-slot-content { width:100%; max-width:100%; margin:0; }
-.staff-shell .staff-panel .staff-daily-scroll { display:grid; grid-auto-flow:column; grid-template-columns:none; grid-auto-columns:clamp(225px,27%,285px); gap:13px; width:100%; min-width:0; max-width:100%; overflow-x:auto; scroll-snap-type:x proximity; padding:2px 2px 14px; scrollbar-width:thin; scrollbar-color:#91aa96 #edf1eb; }
-.staff-daily-scroll > .staff-slot-card { min-width:0; overflow-wrap:anywhere; }
+.staff-shell .staff-panel .staff-daily-scroll { display:grid; grid-auto-flow:column; grid-template-columns:none; grid-auto-columns:clamp(225px,27%,285px); gap:13px; width:100%; min-width:0; max-width:100%; overflow-x:auto; scroll-snap-type:x proximity; scroll-padding-inline:6px; padding:5px 6px 14px; scrollbar-width:thin; scrollbar-color:#91aa96 #edf1eb; }
+.staff-daily-scroll > .staff-slot-card { min-width:0; overflow-wrap:anywhere; background:linear-gradient(145deg,#fff,#fbfdf9); background-clip:padding-box; border-color:#cdd8cc; }
+.staff-daily-scroll > .staff-slot-card > h3 { margin-top:16px; margin-bottom:4px; }
+.staff-daily-scroll > .staff-slot-card > p { margin-bottom:15px; }
+.staff-daily-scroll > .staff-slot-card--created { background:#ecf6ec; border-color:#4e8c63; }
 .staff-shell .staff-content { width:100%; box-sizing:border-box; }
 .staff-assignment-panel .staff-choice-card { display:grid; gap:9px; background:#fffefa; }
 .staff-choice-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
@@ -280,7 +283,7 @@
 .staff-menu-drawer .btn-close { filter:invert(1) grayscale(1); opacity:.9; }
 .staff-menu-drawer .offcanvas-body { padding:clamp(14px,2.5vw,26px); overscroll-behavior:contain; }
 .staff-drawer-theme.staff-shell { display:block; min-height:0; background:transparent; width:100%; min-width:0; }
-.staff-drawer-theme .staff-menu-preview { background:#eeeae0; padding:12px; }
+.staff-drawer-theme .staff-menu-preview { background:#f8f6f1; padding:12px; }
 .staff-drawer-theme .staff-drawer-preview .staff-menu-paper { min-height:0; padding:32px 22px; }
 .staff-drawer-theme .staff-menu-editor-host > .staff-panel { padding:clamp(15px,2vw,24px); box-shadow:none; background:#fff; }
 .staff-drawer-theme .staff-menu-editor-host .staff-panel-heading { margin-bottom:18px; }
@@ -311,7 +314,7 @@
 .staff-shell .staff-table-action-add:hover:not(:disabled) { background:#e3ede0; }
 .staff-shell .staff-table-action-remove:hover:not(:disabled),.staff-shell .staff-table-action-remove[aria-pressed=true] { background:#f3e5e0; }
 .staff-shell .staff-table-action:disabled { opacity:.55; cursor:not-allowed; }
-.staff-weekly-copy-dialog .alert-warning { --bs-alert-color:#765025; --bs-alert-bg:#f5ead9; --bs-alert-border-color:#ddc39e; color:#765025; background:#f5ead9; border-color:#ddc39e; }
+
 .staff-shell .staff-page > .staff-panel,.staff-slots-page .staff-slot-operation-detail,.staff-menu-daily-wrapper { width:100%; max-width:100%; box-sizing:border-box; min-width:0; }
 .staff-shell .staff-panel .staff-daily-scroll { contain:inline-size; grid-auto-columns:clamp(225px,27%,285px); }
 .staff-daily-scroll .staff-slot-menu-summary { margin-top:auto; }
@@ -381,7 +384,7 @@
 .staff-slot-operation-detail[hidden] { display:none !important; }
 
 /* Restore the inset divider and keep the original action beneath the menu. */
-.staff-daily-scroll .staff-slot-menu-summary { display:flex; flex-direction:column; align-items:stretch; gap:12px; padding-top:12px; }
+.staff-daily-scroll .staff-slot-menu-summary { display:flex; flex-direction:column; align-items:stretch; gap:13px; padding-top:14px; }
 .staff-shell .staff-daily-scroll .staff-slot-menu-summary > .staff-slot-menu-action { margin-top:auto; flex-shrink:0; min-height:40px; }
 
 .staff-shell .staff-assignment-panel .staff-choice-card.is-selected { background:#e9f1e5; border-color:#a9bea7; }
@@ -428,7 +431,7 @@
 .staff-menu-drawer.is-management .staff-assignment-browse[aria-expanded=true]::after { transform:rotate(-135deg); margin:4px 3px 0; }
 .staff-menu-drawer.is-management .staff-shell .staff-assignment-browse:hover { background:#f2f5ef; border-color:#a9bea7; }
 .staff-menu-drawer.is-management .staff-shell .staff-assignment-browse:focus-visible { outline:2px solid #304d3c; outline-offset:3px; }
-.staff-menu-drawer.is-management .staff-drawer-preview { background:#f1f4f0; }
+.staff-menu-drawer.is-management .staff-drawer-preview { background:#fafaf8; border-color:#e0e3de; }
 .staff-menu-drawer.is-management .staff-menu-paper { background:#fff; }
 
 /* Warm service metadata on the white management drawer only. */
@@ -436,3 +439,139 @@
 
 /* A preview is an action, not an external navigation link. */
 .staff-menu-drawer.is-management .staff-menu-preview-button svg { display:none; }
+
+/* Compact menu editor: inline feedback stays attached to the relevant column. */
+.staff-menu-content-field { min-width:0; display:flex; flex-direction:column; gap:4px; }
+.staff-menu-content-field .staff-menu-editor { flex:1; }
+.staff-menu-content-field .staff-menu-editor:has(textarea[aria-invalid=true]) { border-color:#b04a4e; }
+.staff-menu-content-field .staff-field-error { margin:.25rem 0 .1rem; }
+.staff-menu-editor textarea { min-height:340px; }
+.staff-menu-editor textarea::placeholder { color:#6b756d; opacity:1; }
+.staff-menu-editor textarea:focus { outline-offset:-2px; }
+.staff-menu-workspace.is-split .staff-menu-preview { align-self:stretch; }
+.staff-menu-paper { min-height:100%; }
+
+/* One service card, followed by a single expandable library in both contexts. */
+.staff-shell .staff-assignment-panel .staff-assignment-grid {
+  grid-template-columns:minmax(0,1fr); gap:18px;
+}
+.staff-shell .staff-assignment-panel .staff-assignment-selected,
+.staff-menu-drawer.is-management .staff-shell .staff-assignment-panel .staff-assignment-selected {
+  background:#fff; border:1px solid #cbd7c9; border-radius:12px; padding:18px 20px; gap:0;
+}
+.staff-shell .staff-assignment-panel .staff-assignment-service-heading {
+  margin:0; padding:0 0 14px; min-width:0; flex-wrap:wrap;
+}
+.staff-assignment-service-heading h2 { font-size:var(--eh-type-section,1.53rem); }
+.staff-shell .staff-assignment-panel .staff-assignment-service-heading .staff-assignment-service-label,
+.staff-menu-drawer.is-management .staff-shell .staff-assignment-panel .staff-assignment-service-heading .staff-assignment-service-label {
+  color:#54735e; margin:7px 0 0; letter-spacing:.06em;
+}
+.staff-shell .staff-assignment-panel .staff-assignment-empty {
+  color:#516357; font-size:.9rem; margin:0; padding-top:13px; border-top:1px solid #cfdacd;
+}
+.staff-assignment-selected > .staff-muted { margin:0; padding-bottom:10px; font-size:.85rem; }
+.staff-shell .staff-assignment-panel .staff-assignment-selected .staff-menu-stacked,
+.staff-menu-drawer.is-management .staff-shell .staff-assignment-panel .staff-assignment-selected .staff-menu-stacked {
+  background:transparent; border:0; border-top:1px solid #cfdacd; border-radius:0; padding:13px 0 0; gap:12px;
+}
+.staff-shell .staff-assignment-panel .staff-assignment-selected .staff-menu-stacked + .staff-menu-stacked { margin-top:12px; }
+.staff-shell .staff-assignment-panel .staff-menu-stacked .staff-menu-actions { margin-left:auto; justify-content:flex-end; }
+.staff-shell .staff-assignment-panel .staff-menu-stacked button { min-height:36px; }
+.staff-shell .staff-assignment-panel .staff-assignment-sources {
+  background:#f6f8f5; border:1px solid #cbd7c9; border-radius:12px; padding:0; gap:0; overflow:hidden;
+}
+.staff-shell .staff-assignment-panel .staff-assignment-browse,
+.staff-menu-drawer.is-management .staff-shell .staff-assignment-panel .staff-assignment-browse {
+  display:flex; align-items:center; justify-content:space-between; width:100%; gap:14px;
+  padding:15px 20px; background:#edf2eb; color:#304d3c; border:0; border-radius:11px;
+  text-align:left; font-weight:650;
+}
+.staff-shell .staff-assignment-panel .staff-assignment-browse::after {
+  content:''; width:9px; height:9px; border-right:2px solid currentColor; border-bottom:2px solid currentColor;
+  transform:rotate(45deg); flex:none; margin:0 3px 4px;
+}
+.staff-shell .staff-assignment-panel .staff-assignment-browse[aria-expanded=true],
+.staff-menu-drawer.is-management .staff-shell .staff-assignment-panel .staff-assignment-browse[aria-expanded=true] {
+  background:#e9efe6; border-radius:11px 11px 0 0; border-bottom:1px solid #cbd7c9;
+}
+.staff-shell .staff-assignment-panel .staff-assignment-browse[aria-expanded=true]::after { transform:rotate(-135deg); margin:4px 3px 0; }
+.staff-shell .staff-assignment-panel .staff-assignment-browse:hover,
+.staff-menu-drawer.is-management .staff-shell .staff-assignment-panel .staff-assignment-browse:hover { background:#e4ece1; }
+.staff-shell .staff-assignment-panel .staff-assignment-browse:focus-visible { outline:2px solid #304d3c; outline-offset:-3px; }
+
+/* Icon and input occupy separate flex items: shared staff input padding cannot
+   place the placeholder underneath the magnifying glass. */
+.staff-assignment-library { display:grid; min-width:0; padding:16px 20px 18px; gap:12px; }
+.staff-assignment-library[hidden] { display:none !important; }
+.staff-assignment-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:10px; min-width:0; }
+.staff-assignment-search {
+  display:flex; align-items:center; gap:10px; flex:1 1 200px; min-width:0;
+  padding:0 13px; background:#fff; border:1px solid #cbd7c9; border-radius:9px;
+}
+.staff-assignment-search:focus-within { border-color:#639474; box-shadow:0 0 0 3px #7da68a29; }
+.staff-assignment-search > svg { flex:none; width:18px; height:18px; color:#657269; pointer-events:none; }
+.staff-shell .staff-assignment-panel .staff-assignment-search > input.staff-menu-search[type="search"] {
+  flex:1 1 0; width:100%; min-width:0; min-height:46px; margin:0; padding:8px 0;
+  background:transparent; border:0; border-radius:0; outline:0; box-shadow:none;
+}
+.staff-assignment-panel .staff-assignment-create { min-height:46px; white-space:nowrap; padding-inline:14px; }
+.staff-assignment-browse-note { color:#516357; font-size:.85rem; margin:0; }
+
+/* The list owns the complete rounded contour; transparent rows cannot paint over it. */
+.staff-assignment-list {
+  display:grid; list-style:none; margin:0; padding:0; background:#fff;
+  border:1px solid #cbd7c9; border-radius:10px; min-width:0; overflow:hidden;
+}
+.staff-shell .staff-assignment-panel .staff-choice-card.staff-assignment-option,
+.staff-menu-drawer.is-management .staff-shell .staff-assignment-panel .staff-choice-card.staff-assignment-option {
+  display:flex; align-items:center; gap:12px; min-width:0;
+  background:transparent; border:0; border-bottom:1px solid #dce5da; border-radius:0; padding:12px 14px; box-shadow:none;
+}
+.staff-shell .staff-assignment-panel .staff-choice-card.staff-assignment-option:last-child,
+.staff-menu-drawer.is-management .staff-shell .staff-assignment-panel .staff-choice-card.staff-assignment-option:last-child { border-bottom:0; }
+.staff-assignment-option-main { display:flex; align-items:center; gap:12px; min-width:0; flex:1 1 0; }
+.staff-assignment-book { width:34px; height:34px; flex:none; display:grid; place-items:center; border-radius:7px; color:#587260; background:#e9efe6; }
+.staff-assignment-book svg { width:19px; height:19px; }
+.staff-assignment-option-name { font-weight:650; overflow-wrap:anywhere; min-width:0; line-height:1.35; }
+.staff-shell .staff-assignment-panel .staff-assignment-add {
+  flex:none; min-height:35px; border:1px solid #cdd9ca; border-radius:8px; padding:7px 11px;
+  background:#f0f4ee; color:#304d3c; font-weight:650; white-space:nowrap;
+}
+.staff-shell .staff-assignment-panel .staff-assignment-add:not(:disabled):hover { background:#e5eee1; border-color:#a9bea7; }
+.staff-assignment-list button:focus-visible { outline:2px solid #64856e; outline-offset:1px; }
+.staff-assignment-no-results { color:#657269; font-size:.9rem; margin:0; padding:12px 0 4px; }
+
+/* Preview is the last action in the markup and remains on the right, with its
+   chevron visible in the management drawer as well as the wizard. */
+.staff-shell .staff-assignment-panel .staff-menu-stacked .staff-menu-preview-button,
+.staff-shell .staff-assignment-panel .staff-assignment-option .staff-menu-preview-button,
+.staff-menu-drawer.is-management .staff-shell .staff-assignment-panel .staff-menu-preview-button {
+  flex:none; display:inline-flex; justify-content:flex-end; align-items:center; gap:7px;
+  background:transparent; border-color:transparent; color:#304d3c; padding-inline:8px 0; white-space:nowrap;
+  min-height:36px; font-size:.8rem;
+}
+.staff-shell .staff-assignment-panel .staff-menu-stacked .staff-menu-preview-button:hover,
+.staff-shell .staff-assignment-panel .staff-assignment-option .staff-menu-preview-button:hover,
+.staff-menu-drawer.is-management .staff-shell .staff-assignment-panel .staff-menu-preview-button:hover {
+  background:#e6eee2; color:#304d3c; border-color:transparent;
+}
+.staff-shell .staff-assignment-panel .staff-menu-preview-button svg,
+.staff-menu-drawer.is-management .staff-shell .staff-assignment-panel .staff-menu-preview-button svg { display:block; width:15px; height:15px; flex:none; }
+@container (max-width:480px) {
+  .staff-shell .staff-assignment-panel .staff-assignment-selected,
+  .staff-menu-drawer.is-management .staff-shell .staff-assignment-panel .staff-assignment-selected { padding:14px; }
+  .staff-shell .staff-assignment-panel .staff-assignment-browse,
+  .staff-menu-drawer.is-management .staff-shell .staff-assignment-panel .staff-assignment-browse { padding-inline:14px; }
+  .staff-assignment-library { padding:12px; }
+  .staff-assignment-toolbar { gap:8px; }
+  .staff-assignment-search { flex-basis:100%; }
+  .staff-assignment-book { width:30px; height:30px; }
+  .staff-assignment-option-main { gap:8px; }
+  .staff-shell .staff-assignment-panel .staff-choice-card.staff-assignment-option,
+  .staff-menu-drawer.is-management .staff-shell .staff-assignment-panel .staff-choice-card.staff-assignment-option { gap:8px; padding:10px; flex-wrap:wrap; }
+  .staff-assignment-option:has(.staff-assignment-add) .staff-assignment-option-main { flex-basis:100%; }
+  .staff-assignment-option .staff-menu-preview-button { margin-left:auto; }
+  .staff-shell .staff-assignment-panel .staff-assignment-add { padding:7px 8px; }
+  .staff-shell .staff-assignment-panel .staff-menu-stacked .staff-menu-actions { margin-left:auto; justify-content:flex-end; }
+}

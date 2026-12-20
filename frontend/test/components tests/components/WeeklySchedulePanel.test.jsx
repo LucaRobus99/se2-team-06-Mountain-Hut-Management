@@ -104,7 +104,7 @@ describe('Weekly schedule confirmation', () => {
     previewWeeklyCopy.mockResolvedValue({ ...preview, targetCount: 2, targetSlotIds: [2, 3] });
 
     const dialog = await selectWeeks(user);
-    expect(await within(dialog).findByText('Existing schedule will be replaced')).toBeInTheDocument();
+    expect(await within(dialog).findByText('Existing schedule will be replaced.')).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Replace and copy' })).toBeEnabled();
 
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
@@ -206,8 +206,7 @@ describe('Weekly schedule confirmation', () => {
     listStaffSlots.mockResolvedValue({ slots: [] });
     await user.click(screen.getByRole('button', { name: /try again/i }));
 
-    await waitFor(() => expect(screen.getByText('No slots to copy')).toBeInTheDocument());
-    expect(screen.getByText(/source week has no slots to copy/i)).toBeInTheDocument();
+    expect(await screen.findByText(/source week has no slots to copy/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /review weekly copy/i })).toBeDisabled();
   });
 

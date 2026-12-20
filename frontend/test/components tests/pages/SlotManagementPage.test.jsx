@@ -3,6 +3,8 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import SlotManagementPage from '../../../src/pages/SlotManagementPage.jsx';
+
+vi.mock('../../../src/utils/bookingList.js', async importOriginal => ({ ...(await importOriginal()), hutNowKey: () => '2026-11-15T08:00' }));
 import {
   listStaffSlots,
   createStaffSlot,
@@ -171,7 +173,7 @@ describe('SlotManagementPage Component Integration Tests', () => {
           status: 'available',
           startTime: '12:00',
           endTime: '13:00',
-          tables: [{ tableId: 10, tableIdentifier: 'T1', seats: 4 }],
+          tables: [{ tableId: 10, tableIdentifier: 'T1', seats: 4, freeSeats: 0 }],
         },
         {
           id: 2,
@@ -193,7 +195,8 @@ describe('SlotManagementPage Component Integration Tests', () => {
 
     expect(await screen.findByText('12:00')).toBeInTheDocument();
     expect(screen.getByText('T1: 4')).toBeInTheDocument();
-    expect(screen.getByText('Off')).toBeInTheDocument();
+    expect(screen.getByText('Not bookable')).toBeInTheDocument();
+    expect(screen.getByText('Full')).toBeInTheDocument();
     expect(screen.getByText(/No tables assigned/i)).toBeInTheDocument();
 
     const menuButtons = screen.getAllByRole('button', { name: /\+ add menus/i });
@@ -506,6 +509,8 @@ describe('SlotManagementPage Component Integration Tests', () => {
     await user.type(screen.getByLabelText('Fixed seats'), '0');
     expect(screen.getByRole('button', { name: /^create table$/i })).toBeDisabled();
     expect(await screen.findByText(/positive whole number of seats/i)).toBeInTheDocument();
+    expect(screen.queryByText('Enter a table identifier.')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Fixed seats')).toHaveAttribute('aria-invalid', 'true');
     expect(createCatalogTable).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: /close new table form/i }));
 
@@ -575,6 +580,7 @@ describe('SlotManagementPage Component Integration Tests', () => {
 
     expect(await screen.findByText('Table in use')).toBeInTheDocument();
     await user.click(within(removeModal).getByRole('button', { name: /cancel/i }));
-    expect(await screen.findByText(/Cannot remove · used by an existing slot/i)).toBeInTheDocument();
+    expect(await screen.findByText('Tables used by an existing slot cannot be removed.')).toBeInTheDocument();
+    expect(screen.getByText('In use')).toBeInTheDocument();
   });
 });

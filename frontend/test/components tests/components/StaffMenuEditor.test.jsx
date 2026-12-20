@@ -61,13 +61,20 @@ describe('StaffMenuEditor - Component Tests', () => {
     render(<StaffMenuEditor onBusyChange={onBusyChange} />);
 
     expect(screen.getByRole('button', { name: /save menu/i })).toBeDisabled();
-    expect(
-      screen.getByText('Enter a menu name, select a meal and write the menu content.')
-    ).toBeInTheDocument();
+    expect(screen.getByText('Enter a menu name.')).toBeInTheDocument();
+    expect(screen.getByText('Choose a meal.', { selector: 'p' })).toBeInTheDocument();
+    expect(screen.getByText('Write the menu content.')).toBeInTheDocument();
     expect(menusApi.createMenu).not.toHaveBeenCalled();
 
     await user.type(screen.getByLabelText('Menu name'), 'Mountain Lunch');
+    expect(screen.queryByText('Enter a menu name.')).not.toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText('Meal'), 'lunch');
+    expect(screen.queryByText('Choose a meal.', { selector: 'p' })).not.toBeInTheDocument();
+    expect(screen.getAllByText('Write the menu content.')).toHaveLength(1);
+    expect(screen.getByLabelText('Menu content')).toHaveAttribute('aria-invalid', 'true');
+    await user.click(screen.getByRole('button', { name: 'Preview', exact: true }));
+    expect(screen.getAllByText('Write the menu content.')).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: 'Both', exact: true }));
     await user.type(screen.getByLabelText('Menu content'), '**FIRST COURSES**\n- Polenta');
 
     expect(screen.getByText('EDELWEISS HUT · LUNCH')).toBeInTheDocument();

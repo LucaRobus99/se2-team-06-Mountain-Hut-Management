@@ -17,17 +17,17 @@
   overflow-wrap: anywhere;
 }
 .eh-diet-card.is-allergy {
-  border-color: #e8baaa;
-  border-left: 3px solid #b4442f;
-  background: #fcf0e9;
+  border-color: #dfc99e;
+  border-left: 3px solid #a47736;
+  background: #f9f1df;
 }
 .eh-diet-label {
-  color: #242424;
+  color: #745a45;
   font: 700 .69rem/1.4 system-ui, sans-serif;
   letter-spacing: .055em;
   text-transform: uppercase;
 }
-.eh-diet-card.is-allergy .eh-diet-label { color: #963a2b; }
+.eh-diet-card.is-allergy .eh-diet-label { color: #78531d; }
 .eh-diet-description {
   color: #242424;
   font: 700 1rem/1.5 Georgia, 'Palatino Linotype', serif;
@@ -38,29 +38,77 @@
 .eh-manage-dietary h4,
 .sr-receipt .sr-receipt-requirements h3,
 .sr-dietary-section .sr-section-heading h2,
-.eh-edit-requirements-title h4,
-.eh-party-requirements .eh-party-requirements-heading h2 {
+.eh-party-requirements .eh-party-title {
   color: #242424;
 }
 .eh-confirmation-dietary-heading { margin-bottom: 1rem; }
-.eh-party-requirements .eh-party-optional { color: #765034; background: #efe6d9; }
-.eh-party-requirements .eh-party-entry,
-.eh-edit-requirement {
-  background: #f4eee5;
+/* One editor across create, edit and staff reservations. */
+.eh-party-requirements {
+  --diet-brown: #745a45;
+  --diet-focus: #947454;
+  --diet-border: #cfbfae;
+  --diet-amber: #78531d;
+}
+.eh-party-requirements .eh-party-title { color: #242424; }
+.eh-party-requirements .eh-party-entry {
+  background: #f6f3ed;
   border-color: #e0d4c3;
 }
-.eh-party-entry:has(input:checked),
-.eh-edit-requirement:has(input:checked) {
-  background: #fcf0e9;
-  border-color: #e8baaa;
+.eh-party-entry .eh-diet-label { color: var(--diet-brown); font-size: .78rem; margin: 0; min-width: 0; }
+.eh-party-entry:has(input:checked) {
+  background: #f9f1df;
+  border-color: #dfc99e;
+  box-shadow: inset 3px 0 #a47736;
 }
-.eh-party-entry h3,
-.eh-party-entry .eh-party-label,
-.eh-edit-requirement .eh-edit-requirement-head label { color: #242424; }
-.eh-party-allergy input,
-.eh-edit-allergy input { accent-color: #b4442f; }
-.eh-party-allergy:has(input:checked) strong,
-.eh-edit-allergy.is-checked { color: #963a2b; }
+.eh-party-entry:has(input:checked) .eh-diet-label,
+.eh-party-entry:has(input:checked) .eh-party-allergy strong { color: var(--diet-amber); }
+.eh-party-entry .eh-party-label { color: #242424; }
+.eh-party-requirements .eh-party-optional,
+.eh-party-requirements .eh-party-remove,
+.eh-party-requirements .eh-party-allergy strong { color: var(--diet-brown); }
+.eh-party-requirements .eh-party-textarea { border-color: var(--diet-border); }
+.eh-party-requirements .eh-party-textarea:focus,
+.eh-party-requirements :is(.eh-party-add, .eh-party-remove, .eh-party-allergy input):focus-visible {
+  outline: 2px solid var(--diet-focus);
+  outline-offset: 2px;
+}
+.eh-party-requirements .eh-party-textarea:focus { border-color: var(--diet-focus); }
+.eh-party-requirements .eh-party-textarea.is-invalid,
+.eh-party-requirements .eh-party-textarea.is-invalid:focus { border-color: #b34c3d; outline-color: #b34c3d; }
+.eh-party-requirements .eh-party-allergy input {
+  appearance: none;
+  display: grid;
+  place-content: center;
+  border: 1px solid #a68d75;
+  border-radius: .2rem;
+  background: #fffefa;
+  accent-color: #91662b;
+  cursor: pointer;
+}
+.eh-party-requirements .eh-party-allergy input:checked { background: #91662b; border-color: #91662b; }
+.eh-party-requirements .eh-party-allergy input:checked::before {
+  content: "";
+  width: 6px;
+  height: 11px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-1px) rotate(45deg);
+}
+.eh-party-requirements .eh-party-allergy input[aria-invalid="true"] { border-color: #b34c3d; }
+.eh-party-requirements .eh-party-add {
+  background: #fffefa;
+  border-color: #c6b5a2;
+  color: var(--diet-brown);
+}
+.eh-party-requirements .eh-party-add:hover:not(:disabled) { background: #f3ece2; border-color: #a68d75; }
+.eh-party-requirements .eh-party-remove:hover:not(:disabled) { color: #4e3929; }
+.eh-edit-booking-form .eh-party-requirements { margin: 1rem 0 0; padding-top: 1rem; }
+.eh-edit-booking-form .eh-party-title { font: 700 1.15rem/1.35 Georgia, serif; margin: 0; }
+.sr-dietary-section .eh-party-requirements { border: 0; margin: 0; padding: 0; }
+@media (forced-colors: active) {
+  .eh-party-requirements .eh-party-allergy input { appearance: auto; }
+  .eh-party-requirements .eh-party-allergy input:checked::before { content: none; }
+}
 @media (max-width: 480px) {
   .eh-diet-card { padding: .75rem .85rem; }
 }
