@@ -67,7 +67,7 @@ describe('SlotManagementPage confirmation popup', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: /next step/i })).toBeEnabled());
     await user.click(screen.getByRole('button', { name: /next step/i }));
     await user.click(await screen.findByRole('button',{name:/remove a table/i}));
-    expect(screen.getByText(/cannot remove · used by an existing slot/i)).toBeInTheDocument();
+    expect(screen.getByText(/Tables used by an existing slot cannot be removed/i)).toBeInTheDocument();
     expect(screen.queryByRole('button',{name:'Remove T1'})).not.toBeInTheDocument();
     expect(screen.getByRole('button',{name:'Remove T2'})).toBeEnabled();
   });
@@ -117,6 +117,7 @@ describe('SlotManagementPage confirmation popup', () => {
     expect(await within(dialog).findByText(/this table is used/i)).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await user.click(screen.getByRole('button', { name: /finish removing tables/i }));
     expect(screen.getByRole('checkbox', { name: 'T1 4 seats' })).toBeInTheDocument();
   });
 
