@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import StaffMenusPage from '../../../src/pages/StaffMenusPage.jsx';
 import {
@@ -258,7 +258,7 @@ describe('StaffMenusPage - Component Tests', () => {
     });
   });
 
-  it('assigns a menu template to compatible slots, disables already assigned or non-editable slots, and handles errors', async () => {
+  it('assigns a menu template to compatible slots, handles stale/occupied slots on save, toggles checkboxes, and closes modal', async () => {
     const slotMenusById = {
       10: {
         slotId: 10,
@@ -274,7 +274,13 @@ describe('StaffMenusPage - Component Tests', () => {
         editable: false,
         menus: [],
       },
-      14: { slotId: 14, startTime: '16:00', endTime: '17:00', editable: true, menus: [{ id: 98, name: 'Other menu', sourceMenuId: 42 }] },
+      14: {
+        slotId: 14,
+        startTime: '16:00',
+        endTime: '17:00',
+        editable: true,
+        menus: [{ id: 98, name: 'Other menu', sourceMenuId: 42 }],
+      },
       13: {
         slotId: 13,
         startTime: '15:00',
@@ -332,22 +338,38 @@ describe('StaffMenusPage - Component Tests', () => {
     expect(checkboxes[2]).toBeDisabled();
     expect(checkboxes[3]).toBeDisabled();
 
+    // Toggle check and uncheck before final selection
     await user.click(checkboxes[0]);
     expect(checkboxes[0]).toBeChecked();
+    await user.click(checkboxes[0]);
+    expect(checkboxes[0]).not.toBeChecked();
+    await user.click(checkboxes[0]);
+    expect(checkboxes[0]).toBeChecked();
+
     await user.click(screen.getByRole('button', { name: /confirm assignment/i }));
     expect(await screen.findByText(/assignment failed/i)).toBeInTheDocument();
 
-    expect(checkboxes[0]).toBeChecked();
+    // Simulate slot 10 becoming occupied when save runs
+    slotMenusById[10] = {
+      slotId: 10,
+      startTime: '12:00',
+      endTime: '13:30',
+      editable: true,
+      menus: [{ id: 105, name: 'Concurrent Menu', sourceMenuId: 7 }],
+    };
     await user.click(screen.getByRole('button', { name: /confirm assignment/i }));
+    expect(
+      await screen.findByText(/This service already has a menu or has started\. Choose an empty future slot\./i)
+    ).toBeInTheDocument();
+    expect(checkboxes[0]).toBeDisabled();
 
-    await waitFor(() => {
-      expect(addSlotMenu).toHaveBeenLastCalledWith(10, { sourceMenuId: 1 });
-      expect(screen.getByText(/menu assigned to 1 service\./i)).toBeInTheDocument();
-    });
-
+    // Change date via fireEvent.change to avoid input[type="date"] typing stall
     const dateInput = document.getElementById('assign-template-date');
-    await user.clear(dateInput);
-    await user.type(dateInput, '2026-12-05');
+    fireEvent.change(dateInput, { target: { value: '2026-12-05' } });
     expect(await screen.findByText(/no compatible services/i)).toBeInTheDocument();
+
+    const dialog = screen.getByRole('dialog');
+    await user.click(dialog.querySelector('.modal-footer .staff-outline-button'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });

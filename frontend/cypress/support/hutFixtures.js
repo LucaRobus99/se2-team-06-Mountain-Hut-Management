@@ -82,3 +82,153 @@ export function searchAvailability(date, mealLabel, guests) {
     expect(params.get('meal')).to.equal(mealLabel === 'Aperitif' ? 'aperitivo' : mealLabel.toLowerCase());
   });
 }
+
+/**
+ * Creates a slot on a free date and attaches a menu copy to it, then logs out.
+ * Yields `{ date, slotId, menuId, menuName }`.
+ */
+export function createSlotWithMenuOnFreeDate({
+  meal = 'lunch',
+  startTime = '12:00',
+  endTime = '13:00',
+  tables,
+  menuName = `E2E ${meal} menu`,
+  menuContent = '<p>Polenta with cheese and a dessert</p>',
+}) {
+  return createSlotOnFreeDate({ meal, startTime, endTime, tables }).then(({ date, slotId }) => {
+    api('/auth/login', { method: 'POST', body: { email: 'employee@hut.test', password: 'password' } });
+
+    return api('/menus', {
+      method: 'POST',
+      body: { meal, name: menuName, content: menuContent },
+    }).then(({ body: template }) =>
+      api(`/slots/${slotId}/menus`, {
+        method: 'POST',
+        body: {
+          sourceMenuId: template.id,
+          name: menuName,
+          content: menuContent,
+        },
+      }).then(({ body: slotMenu }) =>
+        api('/auth/logout', { method: 'POST' }).then(() => ({
+          date,
+          slotId,
+          menuId: slotMenu.id,
+          menuName,
+        }))
+      )
+    );
+  });
+}
+
+/**
+ * Creates a slot on a free date and populates it with hiker bookings so some
+ * tables are occupied while others stay free, then logs out.
+ * Yields `{ date, slotId, bookingIds }`.
+ */
+export function createSlotWithBookingsOnFreeDate({
+  meal = 'lunch',
+  startTime = '12:00',
+  endTime = '13:00',
+  tables,
+  bookings = [{ email: 'hiker@hut.test', partySize: 2 }],
+}) {
+  return createSlotOnFreeDate({ meal, startTime, endTime, tables }).then(({ date, slotId }) => {
+    const bookingIds = [];
+
+    const chain = bookings.reduce(
+      (acc, booking) =>
+        acc.then(() => {
+          const email = booking.email ?? 'hiker@hut.test';
+          api('/auth/login', { method: 'POST', body: { email, password: 'password' } });
+
+          return api('/bookings', {
+            method: 'POST',
+            body: {
+              slotId,
+              partySize: booking.partySize,
+              ...(booking.requirements ? { requirements: booking.requirements } : {}),
+            },
+          })
+            .then(({ body }) => {
+              if (body?.id != null) bookingIds.push(body.id);
+            })
+            .then(() => api('/auth/logout', { method: 'POST' }));
+        }),
+      cy.wrap(null)
+    );
+
+    return chain.then(() => ({ date, slotId, bookingIds }));
+  });
+}
+
+/**
+ * Registers one or more planned hikes as a hiker on future non-overlapping
+ * dates, then logs out so the shared cookie jar stays clean.
+ * Yields an array of created hike responses.
+ */
+export function createHikesForHiker({
+  email = 'hiker@hut.test',
+  hikes = [
+    {
+      destination: 'Cima Bianca',
+      routeDescription: 'Ridge trail from Edelweiss Hut',
+      departureDate: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
+      departureTime: '08:00',
+      returnDate: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
+      returnTime: '14:00',
+      passages: [{ name: 'Passo Alto' }],
+    },
+  ],
+}) {
+  api('/auth/login', { method: 'POST', body: { email, password: 'password' } });
+
+  const created = [];
+  const chain = hikes.reduce(
+    (acc, hike) =>
+      acc.then(() =>
+        api('/hikes', {
+          method: 'POST',
+          body: hike,
+        }).then(({ body }) => {
+          created.push(body);
+        })
+      ),
+    cy.wrap(null)
+  );
+
+  return chain.then(() =>
+    api('/auth/logout', { method: 'POST' }).then(() => created)
+  );
+}
+
+/**
+ * E2E-only fixture: inserts one or more already-active hikes directly via the
+ * isolated server hook so they appear in staff Manage Hikes without touching
+ * the browser session cookie jar. Yields an array of inserted rows.
+ */
+export function createActiveHikesForE2E(hikes = []) {
+  const created = [];
+  const chain = hikes.reduce(
+    (acc, hike) =>
+      acc.then(() =>
+        api('/e2e/active-hike', {
+          method: 'POST',
+          body: hike,
+        }).then(({ body }) => {
+          created.push(body);
+        })
+      ),
+    cy.wrap(null)
+  );
+
+  return chain.then(() => created);
+}
+
+export function cleanupE2EHikes() {
+  return cy.request({
+    method: 'DELETE',
+    url: '/api/e2e/hikes',
+    failOnStatusCode: false,
+  });
+}

@@ -44,7 +44,9 @@ describe('predefinedHikeDao - Integration Tests', () => {
 
     expect(executedQueries).toHaveLength(1);
     expect(executedQueries[0].target).toBe('pool');
-    expect(executedQueries[0].sql).toMatch(/SELECT\s+id,\s*destination,\s*departure_location,\s*route,\s*passage_points,\s*estimated_duration_min\s+FROM\s+predefined_hikes\s+ORDER\s+BY\s+destination,\s*id/i);
+    expect(executedQueries[0].sql).toMatch(
+      /SELECT\s+id,\s*destination,\s*departure_location,\s*route,\s*passage_points,\s*estimated_duration_min\s+FROM\s+predefined_hikes\s+ORDER\s+BY\s+destination,\s*id/i
+    );
 
     expect(hikes).toEqual([
       {
@@ -85,5 +87,14 @@ describe('predefinedHikeDao - Integration Tests', () => {
     expect(executedQueries[0].target).toBe('client');
     expect(hikes).toHaveLength(1);
     expect(hikes[0].departureLocation).toBe('Passo Sella');
+  });
+
+  it('maps null or undefined rows to null via toRow', async () => {
+    const { pool } = createInMemoryHikeDb([null, undefined]);
+    const dao = createPredefinedHikeDao(pool);
+
+    const hikes = await dao.listAll();
+
+    expect(hikes).toEqual([null, null]);
   });
 });
