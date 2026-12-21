@@ -61,7 +61,7 @@
 
 ### 1.4.1 Estimation Error Ratio — Estimated / Spent
 
-This measures the difference between estimated and actual total time **relative to the time actually spent**. A positive value means that the team spent less time than estimated; this is the convention used to compare the four sprints in Section 1.4.4 and to assess estimation accuracy in Section 3.3.
+This measures the difference between estimated and actual total time **relative to the time actually spent**. A positive value means that the team spent less time than estimated; this is the convention used to compare the four sprints in Section 1.4.4 and to assess estimation accuracy in Section 3.1.
 
 $$
 \frac{Total\ Hours\ Estimated}{Total\ Hours\ Spent}-1
@@ -180,7 +180,7 @@ Compared with Sprint 3, the overall estimation error increased from +1.05% to +1
 | Lines of code | 34,522 | 50,046 |
 | Cognitive complexity | 2,772 | 3,523 |
 
-*Note: the 2 December values were taken during Sprint 3, so part of the improvement comes from fixes made in that sprint.*
+*Note: the 2 December values were taken during Sprint 3, so part of the improvement comes from fixes made in that sprint. The SonarCloud technical debt index is the estimated time needed to fix issues, not the actual time spent by the team.*
 
 **Repaid in this sprint:**
 
@@ -204,7 +204,7 @@ Full backlog and plan: [TD_strategy.md](../TD_strategy.md)
 # 3. GENERAL ASSESSMENT
 
 ## 3.1 What caused your errors in estimation (if any)?
-Overall the estimates were accurate: we spent 62h 15m of the 64h planned (+2.81%, against +1.05% in Sprint 3). At task level the average error was 5.34%, slightly lower than in Sprint 3 (5.52%). 32 of the 44 tasks took exactly the estimated time. The differences came from:
+Overall, our estimates were good: we spent 62h 55m out of the 64h planned (+1.72%, compared with +1.05% in Sprint 3). The average absolute task estimation error increased from 5.52% to 6.86%. Still, 31 of the 44 tasks took exactly the estimated time. The main reasons for the differences were:
 
 - **UI consistency and accessibility (MHM-178):** we spent 1h 40m instead of 1h because we had to make changes and check accessibility on several pages.
 - **Hike status projection (MHM-188):** we spent 1h 30m instead of 1h because of merge conflicts.
@@ -231,7 +231,7 @@ Overall the estimates were accurate: we spent 62h 15m of the 64h planned (+2.81%
 
 ## 3.4 Which ones were you not able to achieve? Why?
 
-- **Automated tests before deployment:** the pipeline publishes the images without running the test suites first, so tests are still run manually. The 2h planned for this task covered learning GitHub Actions and automating the image publishing. Running the tests in the pipeline was not included.
+- **Automated tests before deployment:** the pipeline publishes the images without running the test suites first, so tests are still run manually. We planned 2h and spent 1h 50m learning GitHub Actions and automating image publishing. Running the tests in the pipeline was not included.
 
 ## 3.5 Improvement goals for the next sprint and how to achieve them (technical tasks, team coordination, etc.)
 
